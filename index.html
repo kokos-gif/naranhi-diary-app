@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>아빠 길 호위 비행</title>
+<link rel="stylesheet" href="./style.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.js","three/addons/":"./vendor/addons/"}}</script>
+</head>
+<body>
+<div class="synthetic">시연용 가상 주행 기록 · 실차 데이터 아님</div>
+
+<section id="record" class="screen">
+  <div class="card">
+    <p class="eyebrow">오늘의 주행 기록</p>
+    <h1 id="recTitle">불러오는 중…</h1>
+    <div class="tabs">
+      <button data-log="A" class="on">기록 A · 맑은 토요일</button>
+      <button data-log="B">기록 B · 비 오는 일요일</button>
+    </div>
+    <canvas id="recMap" width="560" height="560"></canvas>
+    <ul id="recSummary" class="summary"></ul>
+    <p class="charge">⚡ 충전 중 · 충전하는 동안 한 판(3분) 할 수 있어요</p>
+    <button id="play" class="primary">충전하는 동안 아빠 길 따라가기</button>
+    <p class="hint">드래그(마우스는 움직이기)로 날고, 물풍선은 저절로 나가요. 고리를 지나면 점수, 터널의 금색 고리를 지나면 '아빠 별'이 생겨요.</p>
+  </div>
+</section>
+
+<section id="game" class="screen" hidden>
+  <canvas id="view"></canvas>
+  <div class="hud">
+    <div class="timebox"><span id="phase">조작 익히기</span><strong id="clock">3:00</strong><div class="bar"><i id="bar"></i></div><em id="chargeInfo"></em></div>
+    <div class="lives" id="lives">♥♥♥</div>
+    <div class="scorebox"><small>점수</small><strong id="score">0</strong><span id="combo"></span></div>
+  </div>
+  <canvas id="mini" width="300" height="300"></canvas>
+  <button id="star" class="star">아빠 별<b id="starN">0</b></button>
+  <div id="toast" class="toast"></div>
+  <div id="flash" class="flash"></div>
+</section>
+
+<section id="result" class="screen" hidden>
+  <div class="card">
+    <p class="eyebrow">충전소 착륙 완료</p>
+    <div id="stars" class="stars"></div>
+    <h2 id="resTitle"></h2>
+    <ul id="resList" class="summary"></ul>
+    <p id="journey" class="journey"></p>
+    <div class="row"><button id="again" class="primary">다시 하기</button><button id="back">기록 보기</button></div>
+  </div>
+</section>
+
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
