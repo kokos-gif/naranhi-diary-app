@@ -1,103 +1,195 @@
-// 화면 흐름(기록 → 게임 → 결과), 입력, 효과음, HUD.
+// 화면 흐름(기록 → 게임 → 결과·카드), 입력, 효과음, HUD, 정차 잠금, 개발 확인 표(?qa).
 import { loadLog } from './source.js';
-import { buildLevel } from './level.js';
+import { buildLevel, MODES, clockOf } from './level.js';
 import { Game } from './game.js';
 import { Stage } from './scene.js';
 import { makeMap } from './map2d.js';
+import { makeSignals, panelText } from './signals.js';
+import { CARDS, issue, possible, loadAlbum, addToAlbum } from './cards.js';
 import { STYLE1 as SKIN } from './skins.js';
+import { loadModels } from './models.js';
+import { sfx, setMusic, stopMusic } from './fx.js';
 
 const $ = id => document.getElementById(id);
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
-const input = { tx: 0, ty: 0, star: false };
+const input = { tx: 0, star: false, tap: false };
+const BOSS_NAME = { bronto: '브론토', trike: '트리케라', stego: '스테고' };
+const BOSS_TIP = { bronto: '빨간 차선을 피하고 톡톡 연타!', trike: '옆 차선에서 나란히 달리며 톡톡!', stego: '꼬리를 들 때(노란 바)만 맞아요' };
+let slowT = 0;
+// 아이 탈것: 'car' 자동차 · 'plane' 비행기(하늘에서 호위). 기록 화면에서 고르고 이 기기에 기억한다
+let vehicle = (() => { try { return localStorage.getItem('escort-vehicle') === 'plane' ? 'plane' : 'car'; } catch { return 'car'; } })();
 const keys = new Set();
-let log, level, game, stage, mini, raf = 0, last = 0, logId = 'A', paused = false, frames = 0, fpsT = 0, fps = 0;
+const QA = new URLSearchParams(location.search).has('qa');
+const sig = makeSignals();
+let log, level, game, stage, mini, raf = 0, last = 0, journey = 'A', leg = 1, paused = false, frames = 0, fpsT = 0, fps = 0, lockAt = 0, lockMs = null;
 
-function show(id) { for (const s of ['record', 'game', 'result']) $(s).hidden = s !== id; }
+function show(id) { for (const s of ['record', 'game', 'result', 'album']) $(s).hidden = s !== id; }
+const logId = () => `${journey}${leg}`;
 
-async function openRecord(id) {
-  logId = id;
-  log = await loadLog(id);
-  document.querySelectorAll('[data-log]').forEach(b => b.classList.toggle('on', b.dataset.log === id));
+async function openRecord(j = journey, l = leg) {
+  journey = j; leg = l;
+  log = await loadLog(logId());
+  document.querySelectorAll('[data-journey]').forEach(b => b.classList.toggle('on', b.dataset.journey === j));
+  document.querySelectorAll('[data-leg]').forEach(b => b.classList.toggle('on', Number(b.dataset.leg) === l));
   $('recTitle').textContent = `${log.date} · ${log.title}`;
   makeMap($('recMap'), log, { big: true }).draw(null);
   const s = log.summary, h = Math.floor(log.durationMin / 60), m = Math.round(log.durationMin % 60);
+  const stop = { charge: `충전 ${log.stop.from}% → ${log.stop.to}%`, fuel: `주유 ${log.stop.min}분`, park: '도착 주차' }[log.stop.kind];
   $('recSummary').innerHTML = [
-    ['서울 → 대전', `${h}시간 ${m}분 · ${log.totalKm.toFixed(0)}km`],
+    [`${log.from} → ${log.to}`, `${log.start} 출발 · ${h}시간 ${m}분 · ${log.totalKm.toFixed(0)}km`],
     ['터널', `${s.tunnels}개`],
     ['휴게소', `${s.rests}곳`],
     ['비 온 구간', s.rains ? `${s.rains}곳` : '없음'],
-    ['충전', s.charge ? `${s.charge.from}% → ${s.charge.to}%` : '없음'],
+    ['구간 끝 정차', stop],
+    ['차', log.vehicle?.energy === 'ev' ? '전기차' : '휘발유차'],
     ['기록 종류', '시연용 가상 기록'],
   ].map(([k, v]) => `<li><span>${k}</span><b>${v}</b></li>`).join('');
+  const mode = MODES[l === 2 ? 'follow' : 'dino'];
+  $('modeName').textContent = mode.name;
+  $('modeGoal').textContent = mode.goal;
+  level = buildLevel(log);
+  if (QA) qaTable();
   show('record');
 }
 
-// 효과음: 파일 없이 브라우저에서 바로 만든다
-let ac;
-function tone(f, d = 0.12, type = 'sine', vol = 0.12, f2 = f) {
-  try {
-    ac ??= new AudioContext();
-    const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime;
-    o.type = type; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f2, t + d);
-    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + d);
-    o.connect(g).connect(ac.destination); o.start(t); o.stop(t + d);
-  } catch { /* 소리가 막혀도 게임은 계속한다 */ }
-}
-const sfx = {
-  ring: gold => { if (gold) { tone(880, 0.12, 'triangle', 0.12, 1320); setTimeout(() => tone(1320, 0.15, 'triangle', 0.1, 1760), 80); } else tone(990, 0.08, 'sine', 0.07, 1180); },
-  hit: () => tone(190, 0.28, 'sawtooth', 0.12, 70),
-  friend: () => tone(520, 0.18, 'square', 0.05, 1040),
-  star: () => tone(400, 0.5, 'triangle', 0.12, 1600),
-  land: () => [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => tone(f, 0.25, 'triangle', 0.1), i * 120)),
-};
-
-let toastTimer = 0;
+let toastTimer = 0, chipTimer = 0;
 function toast(text, ms = 2200) {
   $('toast').textContent = text;
   $('toast').classList.add('on');
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => $('toast').classList.remove('on'), ms);
 }
+// 사건 칩: 기록 사건이 화면에 뜨는 자리. "기록 때문"임을 문구에 적는다.
+function chip(c) {
+  $('chip').innerHTML = `<small>주행 기록</small>${c.text}`;
+  $('chip').classList.add('on');
+  sfx.chip();
+  clearTimeout(chipTimer);
+  chipTimer = setTimeout(() => $('chip').classList.remove('on'), 3600);
+}
+function blink(id, cls = 'on') { const el = $(id); el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); }
 function flash() { $('flash').classList.add('on'); requestAnimationFrame(() => requestAnimationFrame(() => $('flash').classList.remove('on'))); }
+// 점수 팝업: 월드 좌표(s, x, y)를 화면 좌표로 바꿔 띄우고 위로 사라진다
+function pop(s, x, y, text, cls = '') {
+  const p = stage.project(s, x, y);
+  if (!p) return;
+  const el = document.createElement('div');
+  el.className = `pop ${cls}`; el.textContent = text;
+  el.style.left = `${p.x}px`; el.style.top = `${p.y}px`;
+  $('pops').appendChild(el);
+  setTimeout(() => el.remove(), 850);
+}
 
 const hooks = {
   toast: text => toast(text),
+  chip,
   ring: r => sfx.ring(!!r.gold),
   hit: () => { sfx.hit(); stage.shake = 0.35; flash(); },
+  // 출발 3초: 3·2·1 → 출발! + 가족 차 경적, 아이 차 앞바퀴 들썩
+  count: n => {
+    sfx.count(n);
+    $('count').classList.toggle('go', n === 0);
+    $('count').textContent = n ? String(n) : '출발!';
+    if (n === 0) { sfx.horn(); stage.wheelie = 0.5; setMusic('calm'); setTimeout(() => { $('count').textContent = ''; }, 700); }
+  },
+  tapHint: nudge => { if (nudge) sfx.horn(); toast(nudge ? '빵! 공룡이 오면 화면을 톡 눌러요' : '공룡이 오면 화면을 톡! 물풍선을 던져요', 2600); },
+  // 예고 1.5초: 화면 가장자리 화살표 + 공룡 울음
+  warn: e => { sfx.growl(); blink(e.side < 0 ? 'warnL' : 'warnR'); stage.dust(e); },
+  shot: tapped => (tapped ? sfx.big() : sfx.shot()),
+  splashAt: (s, x, y) => stage.splash(s, x, (y ?? 0) + 0.6, 0.5),
+  splash: (e, boss) => { sfx.splash(); stage.splash(e.s, e.cx, (e.y ?? 0) + (boss ? 4 : 2)); stage.bump = 0.15; },
+  // 잡기: 거품에 갇혀 트레일러로. 가족 차 바로 앞이면 아슬아슬(슬로모·감사 경적)
+  capture: (e, pts, save) => {
+    sfx.catch();
+    if (save) { sfx.save(); setTimeout(sfx.thanks, 200); slowT = 0.3; pop(e.s, e.cx, (e.y ?? 0) + 3, `아슬아슬! +${pts}`, 'save'); }
+    else pop(e.s, e.cx, (e.y ?? 0) + 2.8, `잡았다! +${pts}`);
+    if (e.practice && game.caught === 1) toast('잡았다! 잡은 공룡은 트레일러에 타고, 끝나면 도감 카드가 돼요', 3200);
+    if (game.combo === 5 || game.combo === 10 || (save && (game.combo === 6 || game.combo === 11))) sfx.combo(game.combo);
+  },
+  dadHit: () => { sfx.dadHit(); blink('vignette'); setTimeout(() => $('vignette').classList.remove('on'), 60); stage.dadSurprise(); },
+  // 실패를 보이게(P0-3): 점수가 붉게 깎여 내려가고 아이 차에 "괜찮아" 하트
+  wipe: (before, after, msg) => {
+    toast(msg, 2000); stage.cheer();
+    const t0 = performance.now(), tick = () => {
+      const k = Math.min(1, (performance.now() - t0) / 800);
+      $('penalty').textContent = `점수 ${Math.round(before + (after - before) * k).toLocaleString()} (−20%)`;
+      if (k < 1) requestAnimationFrame(tick); else setTimeout(() => { $('penalty').textContent = ''; }, 900);
+    };
+    tick();
+  },
+  boss: (B, ev, pts) => {
+    const name = BOSS_NAME[B.kind];
+    if (ev === 'start') { sfx.bossIn(); setMusic('rush'); toast(`${name} 등장! ${BOSS_TIP[B.kind]}`, 3200); $('bossBox').hidden = false; $('bossName').textContent = name; $('bossTip').textContent = BOSS_TIP[B.kind]; }
+    else if (ev === 'bounce') { sfx.bounce(); toast('팅! 꼬리를 들 때 맞혀요', 1200); }
+    else {
+      $('bossBox').hidden = true; setMusic(PHASES_MUSIC());
+      if (ev === 'down') { sfx.bossDown(); sfx.catch(); toast(`잡았다! ${name}가 거품에 갇혀 따라와요`, 2600); pop(B.s, B.cx, 6, `+${pts}`, 'boss'); }
+      else toast(`${name}가 숲으로 돌아갔어요. 다음엔 꼭!`, 2000);
+    }
+  },
   friend: () => { sfx.friend(); toast(SKIN.friendText, 900); },
-  star: () => { sfx.star(); toast('아빠 별! 5초 동안 물풍선이 넓게 나가고 고리가 끌려와요'); },
-  phase: (i, name) => { $('phase').textContent = name; },
-  finish: g => { sfx.land(); setTimeout(() => showResult(g), 1000); },
+  star: () => { sfx.star(); toast('응원 별! 5초 동안 물풍선이 넓게 나가고 고리가 끌려와요'); },
+  phase: (i, name, music) => { $('phase').textContent = name; if (!game.boss) setMusic(music); },
+  finish: g => { stopMusic(); sfx.park(); $('bossBox').hidden = true; setTimeout(() => showResult(g), 1000); },
 };
+const PHASES_MUSIC = () => (game.phase === 3 ? 'rush' : 'calm');
 
-function start() {
+async function start() {
+  if (sig.gear !== 'P') { lock(); return; }
+  $('play').innerHTML = '불러오는 중…';
+  await loadModels();
+  $('play').innerHTML = '출발하기 <small>정차 중 3분</small>';
   level = buildLevel(log);
-  game = new Game(level, hooks);
+  game = new Game(level, hooks, { vehicle });
   show('game');
   stage ??= new Stage($('view'), SKIN);
+  stage.vehicle = vehicle;
   stage.resize();
   stage.load(level);
   mini = makeMap($('mini'), log);
-  Object.assign(input, { tx: 0, ty: 0, star: false });
+  Object.assign(input, { tx: 0, star: false, tap: false });
   $('phase').textContent = '조작 익히기';
-  $('chargeInfo').textContent = level.charge.from != null ? `⚡ 충전 ${level.charge.from}% → ${level.charge.to}% 동안 한 판` : '';
-  paused = false;
-  toast('아빠 비행기(반투명)를 따라 고리를 지나가요!', 3000);
+  $('trailBox').hidden = level.mode !== 'follow';
+  $('star').hidden = level.mode !== 'dino';
+  $('bossBox').hidden = true; $('penalty').textContent = ''; $('count').textContent = '';
+  $('scoreLabel').textContent = level.mode === 'dino' ? '잡은 공룡' : '점수';
+  stopMusic(); slowT = 0;
   cancelAnimationFrame(raf);
+  // 카드 소개(수집 게임임을 처음에 보여 준다): 오늘 모을 수 있는 카드 3장 → 출발 누르면 3·2·1
+  stage.render(game, 0);
+  showIntro();
+}
+function go() {
+  $('intro').hidden = true;
+  paused = false;
+  toast(level.mode === 'dino' ? '공룡이 가족 차로 달려와요! 좌우로 움직이고 화면을 톡!' : '빛나는 바퀴 자국 위를 달려요!', 3000);
   last = performance.now();
   raf = requestAnimationFrame(loop);
+}
+function showIntro() {
+  paused = true;
+  const ids = possible(level), pick = [...ids.filter(i => i.startsWith('city')).slice(0, 1), ...ids.filter(i => i.startsWith('dex')).slice(1, 2), ...ids.filter(i => i.startsWith('boss')).slice(0, 1)];
+  const how = { city: '이 도시를 지나면', dex: '공룡을 잡으면', boss: '보스를 잡으면' };
+  $('introCards').innerHTML = pick.map(id => {
+    const c = CARDS.find(x => x.id === id);
+    return `<figure class="ic"><div class="ic-art"><img src="./assets/cards/web/${c.art}.webp" alt=""></div><figcaption><b>${c.name}</b><span>${how[id.split('-')[0]]}</span></figcaption></figure>`;
+  }).join('');
+  $('introTitle').textContent = level.mode === 'dino' ? (vehicle === 'plane' ? '하늘에서 공룡을 잡아 카드를 모아요' : '공룡을 잡아 카드를 모아요') : '바퀴 자국을 따라 카드를 모아요';
+  $('introSub').textContent = `${log.from} → ${log.to} · 오늘 받을 수 있는 카드 ${ids.length}장`;
+  $('intro').hidden = false;
 }
 
 function loop(now) {
   raf = requestAnimationFrame(loop);
-  const dt = Math.min(0.05, (now - last) / 1000);
+  let dt = Math.min(0.05, (now - last) / 1000);
   last = now;
+  // 아슬아슬 슬로모(P1-1): 0.3초 동안 시간이 0.3배로 흐른다
+  if (slowT > 0) { slowT -= dt; dt *= 0.3; }
   frames++; fpsT += dt;
   if (fpsT >= 1) { fps = Math.round(frames / fpsT); frames = 0; fpsT = 0; }
   if (document.hidden || paused) return;
   const kx = (keys.has('ArrowRight') || keys.has('KeyD') ? 1 : 0) - (keys.has('ArrowLeft') || keys.has('KeyA') ? 1 : 0);
-  const ky = (keys.has('ArrowUp') || keys.has('KeyW') ? 1 : 0) - (keys.has('ArrowDown') || keys.has('KeyS') ? 1 : 0);
-  if (kx || ky) { input.tx = clamp(input.tx + kx * dt * 1.8, -1, 1); input.ty = clamp(input.ty + ky * dt * 1.8, -1, 1); }
+  if (kx) input.tx = clamp(input.tx + kx * dt * 1.8, -1, 1);
   game.update(dt, input);
   stage.render(game, dt);
   hud();
@@ -105,64 +197,196 @@ function loop(now) {
 
 const cache = {};
 function setText(id, v) { v = String(v); if (cache[id] !== v) { cache[id] = v; $(id).textContent = v; } }
+function setHtml(id, v) { if (cache[id] !== v) { cache[id] = v; $(id).innerHTML = v; } }
 function hud() {
   const rem = Math.max(0, level.T_END - game.t);
   setText('clock', `${Math.floor(rem / 60)}:${String(Math.floor(rem % 60)).padStart(2, '0')}`);
   $('bar').style.width = `${(game.t / level.T_END) * 100}%`;
-  setText('lives', '♥'.repeat(game.lives) + '♡'.repeat(3 - game.lives));
-  setText('score', game.score.toLocaleString());
-  setText('combo', game.combo >= 3 ? `고리 연속 ${game.combo}` : '');
+  setHtml('lives', [0, 1, 2].map(i => `<i class="${i < game.lives ? 'on' : ''}"></i>`).join(''));
+  // HUD는 "잡은 수"(신규 ⑥): 주행 중엔 잡은 공룡 수만 크게, 점수는 결과 화면에서
+  setText('score', level.mode === 'dino' ? game.caught : game.score.toLocaleString());
+  setText('combo', game.combo >= 3 ? `콤보 ${game.combo}` : '');
+  if (game.boss) {
+    $('bossBar').style.width = `${(game.boss.hp / game.boss.max) * 100}%`;
+    $('bossBox').classList.toggle('vuln', game.boss.kind === 'stego' && game.boss.vuln);
+  }
   setText('starN', game.stars);
+  setText('stopInfo', panelText(sig, log));
+  if (level.mode === 'follow') $('trailBar').style.width = `${game.trail * 100}%`;
   $('star').classList.toggle('ready', game.stars > 0 && game.starTime === 0);
   $('star').classList.toggle('active', game.starTime > 0);
-  mini.draw((game.s / level.L) * log.chargeDist);
+  mini.draw(Math.min(1, game.s / (level.V * level.T_DRIVE)) * log.endDist);
 }
 
+function cardHtml(c, open = true) {
+  if (!open || !c.art) return `<div class="tcard ${c.grade}${open ? '' : ' locked'}"><i>${c.kind}</i><b>${open ? c.name : '?'}</b>${open && c.why ? `<p>${c.why}</p>` : ''}</div>`;
+  // 그림 카드: 앞면 그림·반짝임, 누르면 뒷면(받은 까닭·소개·내 기록)
+  return `<div class="tcard art ${c.grade}" data-flip><div class="tc-in">
+    <div class="tc-face tc-front"><img src="./assets/cards/web/${c.art}.webp" alt=""><span class="tc-shine"></span><i>${c.kind}</i><b>${c.name}</b></div>
+    <div class="tc-face tc-back"><div class="tc-panel"><b>${c.name}</b><em>받은 까닭</em><p>${c.why ?? '—'}</p>${c.line ? `<em>${c.kind === '도시' ? '이 도시는' : '이 친구는'}</em><p>${c.line}</p>` : ''}<em>내 기록</em><p>${c.rec ?? '—'}</p></div></div>
+  </div></div>`;
+}
+document.addEventListener('click', e => { const t = e.target.closest('[data-flip]'); if (t) { t.classList.toggle('flipped'); sfx.flip(); } });
+
+// 한 줄 자랑(신규 ④): 잡은 수·아슬아슬 수·보스 이름 중 가장 큰 것 하나를 아이가 가족에게 말하게
+function brag(g) {
+  if (level.mode !== 'dino') return `내가 바퀴 자국을 ${Math.round(g.onTrailTime)}초나 따라갔어!`;
+  if (g.bossesBeaten.length) return `내가 ${g.bossesBeaten.map(k => BOSS_NAME[k]).join('·')}를 잡았어!`;
+  if (g.saves >= 5) return `가족 차 바로 앞에서 ${g.saves}번이나 잡았어!`;
+  return `내가 공룡 ${g.caught}마리 잡았어!`;
+}
+
+// 결과 화면 연출(P2-4): 점수 카운트업 → 별 하나씩 → 친구 행렬 → 카드가 뒷면으로 깔린 뒤 0.5초 간격으로 뒤집힘
+let resultTimers = [];
+function later(ms, fn) { resultTimers.push(setTimeout(fn, ms)); }
 function showResult(g) {
   cancelAnimationFrame(raf);
+  resultTimers.forEach(clearTimeout); resultTimers = [];
   const s = log.summary;
-  $('stars').textContent = '★'.repeat(g.grade) + '☆'.repeat(3 - g.grade);
-  $('resTitle').textContent = ['', '아빠 길을 따라왔어요', '아빠와 나란히 날았어요', '아빠 길을 완벽하게 지켰어요'][g.grade];
+  $('stars').textContent = '☆☆☆';
+  for (let i = 1; i <= g.grade; i++) later(1200 + i * 350, () => { $('stars').textContent = '★'.repeat(i) + '☆'.repeat(3 - i); sfx.count(0); });
+  $('resTitle').textContent = level.mode === 'dino'
+    ? ['', '가족 차를 따라왔어요', '가족 차를 잘 지켰어요', '가족 차를 완벽하게 지켰어요'][g.grade]
+    : ['', '가족 차 길을 따라왔어요', '가족 차 바퀴 자국을 잘 따라갔어요', '가족 차 길을 똑같이 달렸어요'][g.grade];
+  $('brag').textContent = brag(g);
   $('resList').innerHTML = [
-    ['점수', g.score.toLocaleString()],
-    ['함께 완주율', `${Math.round(g.rate * 100)}%`],
+    ['점수', '<b id="scoreUp">0</b>'],
     ['지난 고리', `${g.ringsHit} / ${g.totalRings}`],
-    ['친구가 된 익룡', `${g.friends}마리`],
-    ['착륙 보너스', `${g.landingBonus}`],
+    ...(level.mode === 'dino' ? [['잡은 공룡', `${g.caught}마리`], ['아슬아슬', `${g.saves}번`]] : [['자국 위에 있던 시간', `${Math.round(g.onTrailTime)}초`]]),
+    ['주차 보너스', `${g.parkBonus}`],
     ['다시 출발', `${g.respawns}번`],
   ].map(([k, v]) => `<li><span>${k}</span><b>${v}</b></li>`).join('');
+  const t0 = performance.now(), up = () => {
+    const k = Math.min(1, (performance.now() - t0) / 1200), el = $('scoreUp');
+    if (!el) return;
+    el.textContent = Math.round(g.score * (1 - Math.pow(1 - k, 3))).toLocaleString();
+    if (k < 1) requestAnimationFrame(up);
+  };
+  up();
+  // 트레일러에 탄 공룡: 잡은 보스 + 잡은 랩터 종류별
+  const RN = { small: '꼬마 랩터', mid: '랩터', big: '큰 랩터' };
+  const parade = [...g.bossFriends.map(k => BOSS_NAME[k]), ...Object.entries(g.caughtBy).filter(([, n]) => n).map(([k, n]) => `${RN[k]} ×${n}`)];
+  $('friends').innerHTML = '';
+  parade.forEach((p, i) => later(2400 + i * 300, () => { $('friends').insertAdjacentHTML('beforeend', `<span>${p}</span>`); sfx.friend(); }));
+  const cards = issue(level, g.result());
+  const fresh = addToAlbum(cards, `${log.date} ${logId()}`);
+  $('cards').innerHTML = cards.length ? cards.map(c => cardHtml(c).replace('tcard', `tcard${fresh.includes(c.id) ? ' new' : ''} facedown`)).join('') : '<p class="hint">이번 판에는 새 카드가 없어요</p>';
+  const start = 2600 + parade.length * 300;
+  [...$('cards').querySelectorAll('.tcard')].forEach((el, i) => later(start + i * 500, () => {
+    el.classList.remove('facedown');
+    if (el.classList.contains('new')) { el.classList.add('fresh'); sfx.newCard(); } else sfx.flip();
+  }));
   const places = [`터널 ${s.tunnels}개`, s.rests ? `휴게소 ${s.rests}곳` : '', s.rains ? '비 오는 길' : ''].filter(Boolean).join(', ');
-  $('journey').textContent = `${log.date}, 아빠가 달린 서울→대전 ${Math.round(log.chargeDist / 1000)}km를 함께 날았어. ${places}을 지나 아빠 차가 충전 중인 충전소에 내렸어.`;
+  const endTxt = { charge: '충전 중인', fuel: '주유 중인', park: '주차한' }[log.stop.kind];
+  $('journey').textContent = `${log.date} ${log.start}, 가족 차가 달린 ${log.from}→${log.to} ${Math.round(log.endDist / 1000)}km를 함께 달렸어. ${places}을 지나 가족 차가 ${endTxt} ${log.to}에 도착했어.`;
   show('result');
 }
 
-// 입력: 마우스는 움직이기만 해도, 터치는 누른 채로 따라간다
+function openAlbum() {
+  const album = loadAlbum();
+  const n = CARDS.filter(c => album[c.id]).length;
+  $('albumCount').textContent = `${n} / ${CARDS.length}장`;
+  $('albumGrid').innerHTML = CARDS.map(c => cardHtml({ ...c, why: album[c.id]?.why, rec: album[c.id]?.rec }, !!album[c.id])).join('');
+  show('album');
+}
+
+// 정차 잠금: D가 되면 게임을 멈추고(상태는 그대로 둔다) 잠금 화면을 띄운다
+function lock() { $('lock').hidden = false; $('lockMsg').textContent = '차가 달리는 중이에요. 멈추면 다시 열려요'; $('resume').hidden = true; }
+sig.on(gear => {
+  $('gear').textContent = gear;
+  $('gear').classList.toggle('d', gear === 'D');
+  $('play').disabled = gear !== 'P';
+  if (gear === 'D') {
+    lockAt = performance.now();
+    if (game && !game.finished && !$('game').hidden) paused = true;
+    lock();
+    lockMs = Math.round(performance.now() - lockAt);
+  } else {
+    $('lockMsg').textContent = '차가 멈췄어요! 다시 놀 수 있어요';
+    $('resume').hidden = !(game && !game.finished && !$('game').hidden);
+    if ($('resume').hidden) $('lock').hidden = true;
+  }
+});
+$('resume').addEventListener('click', () => { $('lock').hidden = true; paused = false; last = performance.now(); });
+$('gearBtn').addEventListener('click', () => sig.toggle());
+setInterval(() => { if (log && !$('record').hidden) $('panelText').textContent = panelText(sig, log); }, 500);
+
+// 입력: 좌우 이동 + 탭 하나(재미 지침 1절 5). 드래그 = 이동, 150ms·8px 미만으로 짧게 누르면 = 큰 물풍선.
+// 마우스는 움직이기만 해도 따라가고, 클릭이 탭이다.
 const view = $('view');
-let dragging = false;
+let dragging = false, downAt = 0, downX = 0, downY = 0;
 function aim(e) {
   const r = view.getBoundingClientRect();
   input.tx = clamp((((e.clientX - r.left) / r.width) * 2 - 1) * 1.3, -1, 1);
-  input.ty = clamp((1 - ((e.clientY - r.top) / r.height) * 2) * 1.3 + 0.25, -1, 1);
 }
-view.addEventListener('pointerdown', e => { dragging = true; view.setPointerCapture(e.pointerId); aim(e); });
-view.addEventListener('pointermove', e => { if (dragging || e.pointerType === 'mouse') aim(e); });
-view.addEventListener('pointerup', () => { dragging = false; });
+view.addEventListener('pointerdown', e => {
+  dragging = true; downAt = performance.now(); downX = e.clientX; downY = e.clientY;
+  view.setPointerCapture(e.pointerId);
+  if (e.pointerType === 'mouse') aim(e);
+});
+view.addEventListener('pointermove', e => {
+  if (e.pointerType === 'mouse' || (dragging && Math.hypot(e.clientX - downX, e.clientY - downY) >= 8)) aim(e);
+});
+view.addEventListener('pointerup', e => {
+  if (dragging && performance.now() - downAt < 150 && Math.hypot(e.clientX - downX, e.clientY - downY) < 8) input.tap = true;
+  dragging = false;
+});
 $('star').addEventListener('pointerdown', e => { e.stopPropagation(); input.star = true; });
 addEventListener('keydown', e => {
-  if (e.code === 'Space') { input.star = true; e.preventDefault(); }
+  if (e.code === 'Space') { input.tap = true; e.preventDefault(); }
+  else if (e.code === 'KeyS') input.star = true;
+  else if (e.code === 'KeyG') sig.toggle();
   else if (e.code === 'Escape' && game && !game.finished) { paused = !paused; toast(paused ? '일시정지 · Esc로 계속' : '계속!', paused ? 60000 : 800); }
   else keys.add(e.code);
 });
 addEventListener('keyup', e => keys.delete(e.code));
 
-document.querySelectorAll('[data-log]').forEach(b => b.addEventListener('click', () => openRecord(b.dataset.log)));
+document.querySelectorAll('[data-journey]').forEach(b => b.addEventListener('click', () => openRecord(b.dataset.journey, leg)));
+document.querySelectorAll('[data-leg]').forEach(b => b.addEventListener('click', () => openRecord(journey, Number(b.dataset.leg))));
 $('play').addEventListener('click', start);
+$('introGo').addEventListener('click', () => { sfx.count(1); go(); });
+// 탈것 고르기(기록 화면): 자동차 · 비행기
+function markVehicle() { document.querySelectorAll('[data-vehicle]').forEach(b => b.classList.toggle('on', b.dataset.vehicle === vehicle)); }
+document.querySelectorAll('[data-vehicle]').forEach(b => b.addEventListener('click', () => {
+  vehicle = b.dataset.vehicle;
+  try { localStorage.setItem('escort-vehicle', vehicle); } catch { /* 저장이 막혀도 이번 화면 동안은 기억한다 */ }
+  markVehicle();
+}));
+markVehicle();
 $('again').addEventListener('click', start);
-$('back').addEventListener('click', () => openRecord(logId));
+$('back').addEventListener('click', () => openRecord());
+$('albumBtn').addEventListener('click', openAlbum);
+$('albumBack').addEventListener('click', () => openRecord());
 
-// 개발 확인용: 주소 끝에 ?qa
-if (new URLSearchParams(location.search).has('qa')) {
-  window.__pleos = { get game() { return game; }, get level() { return level; }, get fps() { return fps; }, skip(t) { game.t = t; }, start, openRecord };
+// 개발 확인 표(?qa): 5절 매핑표 — 기록 항목이 화면 어디에 나오는지
+function qaTable() {
+  const lv = level, s = log.summary, ok = v => (v ? '✔' : '—');
+  const rows = [
+    ['좌표 궤적', `${log.records.length}점 · ${log.totalKm.toFixed(1)}km`, `도로 곡선 · 가족 차 차선 · 미니맵`, '—'],
+    ['출발 시각', `${log.start}`, `하늘 ${({ day: '낮', dusk: '노을', night: '밤' })[lv.daypart]}`, lv.chips[0].text],
+    ['터널', `${s.tunnels}개`, `터널 ${lv.tunnels.length} · 금색 고리 ${lv.rings.filter(r => r.gold === 'tunnel').length} · 브론토 ${ok(lv.bosses.some(b => b.kind === 'bronto'))}`, lv.chips.find(c => c.key === 'tunnel')?.text ?? '—'],
+    ['휴게소', `${s.rests}곳`, `휴게소 장면 · 보급 고리 ${lv.rings.filter(r => r.gold === 'rest').length}`, lv.chips.find(c => c.key === 'rest')?.text ?? '—'],
+    ['비', `${s.rains}구간`, `비·흐림 · 스테고 ${ok(lv.bosses.some(b => b.kind === 'stego'))} · 물웅덩이 ${lv.obstacles.filter(o => o.kind === 'puddle').length}`, lv.chips.find(c => c.key === 'rain')?.text ?? '—'],
+    ['창문', `${s.windows}번`, `깃발 ${lv.marks.filter(m => m.kind === 'window_open').length * 4}개`, lv.chips.find(c => c.key === 'window')?.text ?? '—'],
+    ['급제동', `${lv.marks.filter(m => m.kind === 'hard_brake').length}번`, '가족 차 브레이크등 · 구름 띠(연출만)', '칩 없음(운전 행동)'],
+    ['기어 P/D', sig.gear, 'P면 놀이 열림 · D면 잠금', `잠금까지 ${lockMs ?? '-'}ms`],
+    ['구간 끝 정차', log.stop.kind, `신호 패널 "${panelText(sig, log)}" · 도착 장소`, lv.chips.find(c => c.key === 'end')?.text],
+    ['주행거리', `${log.totalKm.toFixed(1)}km`, `랩터 ${lv.enemies.length}마리(×${lv.crowd.toFixed(2)})`, '—'],
+    ['긴 직선(좌표 계산)', lv.straight ? `${lv.straight.km.toFixed(1)}km` : '없음', `트리케라 ${ok(lv.bosses.some(b => b.kind === 'trike'))}`, lv.chips.find(c => c.key === 'straight')?.text ?? '—'],
+    ['카드(나올 수 있는 것)', `${possible(lv).length}장`, possible(lv).join(' '), '—'],
+  ];
+  $('qa').hidden = false;
+  $('qa').innerHTML = `<b>?qa 기록→화면 매핑 · ${logId()} · ${MODES[lv.mode].name}</b><table>${rows.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('')}</table>`;
 }
 
-openRecord('A').catch(err => { $('recTitle').textContent = `기록을 불러오지 못했습니다: ${err.message}`; });
+if (QA) {
+  window.__pleos = {
+    get game() { return game; }, get level() { return level; }, get fps() { return fps; }, get lockMs() { return lockMs; },
+    sig, skip(t) { game.t = t; }, start, openRecord, issue, clockOf,
+    // 화면이 숨어 프레임이 안 돌 때(캡처용): n프레임을 직접 돌린다
+    step(n = 60, dt = 1 / 60) { for (let i = 0; i < n; i++) { game.update(dt, input); stage.render(game, dt); } hud(); },
+  };
+}
+
+loadModels().catch(err => console.error('모델을 불러오지 못했습니다', err));
+openRecord('A', 1).catch(err => { $('recTitle').textContent = `기록을 불러오지 못했습니다: ${err.message}`; });

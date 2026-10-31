@@ -42,6 +42,7 @@ export function makeMap(canvas, log, { big = false } = {}) {
     if (e.event === 'tunnel_in') icon(e, '#3b4048', '굴');
     else if (e.event === 'stop' && e.place === 'rest_area') icon(e, '#2f7de1', 'P');
     else if (e.event === 'charge_start') icon(e, '#e3a400', '⚡');
+    else if (e.event === 'fuel_start') icon(e, '#d9534f', '주');
     else if (e.event === 'rain_on') icon(e, '#4aa3df', '비');
   }
   const tag = (r, text) => {
@@ -50,11 +51,12 @@ export function makeMap(canvas, log, { big = false } = {}) {
     b.lineWidth = 5; b.strokeStyle = '#fff'; b.strokeText(text, x + 14, y); b.fillStyle = '#1f2a33'; b.fillText(text, x + 14, y);
     b.fillStyle = '#1f2a33'; b.beginPath(); b.arc(x, y, big ? 7 : 8, 0, Math.PI * 2); b.fill();
   };
-  tag(recs[0], '서울');
-  tag(recs.at(-1), '대전');
+  const short = name => (name || '').replace('시청', '');
+  tag(recs[0], short(log.from));
+  tag(recs.at(-1), short(log.to));
   if (big) {
     b.font = '13px "Malgun Gothic", sans-serif'; b.fillStyle = '#6b7068'; b.textAlign = 'left';
-    b.fillText('굴 터널 · P 휴게소 · 비 비 온 구간 · ⚡ 충전 · 북쪽이 위', 16, H - 16);
+    b.fillText('굴 터널 · P 휴게소 · 비 비 온 구간 · ⚡ 충전 · 주 주유 · 북쪽이 위 · © OpenStreetMap', 16, H - 16);
   }
 
   return {

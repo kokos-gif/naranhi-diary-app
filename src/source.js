@@ -1,7 +1,7 @@
 // 주행 기록 공급. 지금은 시연용 가상 기록 파일을 읽는다.
 // 게임과 화면은 여기서 정리한 기록만 받는다. 실차와 연결할 수 있는지는 아직 확인하지 않았다(V4 기준서 10절).
-// 한 여정 = 1구간(서울→평택) + 2구간(평택→대전). 지금 게임은 1구간만 읽는다(1단계에서 구간 선택을 붙인다).
-export const LOGS = { A: './data/drive-log-A1.json', B: './data/drive-log-B1.json', A2: './data/drive-log-A2.json', B2: './data/drive-log-B2.json' };
+// 한 여정 = 1구간(서울→평택) + 2구간(평택→대전). 기록 이름은 여정 글자 + 구간 번호(A1·A2·B1·B2).
+export const LOGS = { A1: './data/drive-log-A1.json', A2: './data/drive-log-A2.json', B1: './data/drive-log-B1.json', B2: './data/drive-log-B2.json' };
 
 export async function loadLog(id) {
   const res = await fetch(LOGS[id]);
@@ -9,26 +9,33 @@ export async function loadLog(id) {
   return normalize(id, await res.json());
 }
 
-function normalize(id, raw) {
+export function normalize(id, raw) {
   let dist = 0;
   const records = raw.records.map((r, i, all) => {
     if (i) dist += haversine(all[i - 1], r);
     return { ...r, dist };
   });
   const events = records.filter(r => r.event);
+  const find = name => events.find(e => e.event === name);
   const count = name => events.filter(e => e.event === name).length;
-  const charge = events.find(e => e.event === 'charge_start');
-  const chargeEnd = events.find(e => e.event === 'charge_end');
+  const charge = find('charge_start'), chargeEnd = find('charge_end'), fuel = find('fuel_start'), fuelEnd = find('fuel_end');
+  // 구간 끝 정차: 충전·주유·도착 주차. 게임은 이 정차 동안 한 판이다.
+  const stop = charge ? { kind: 'charge', from: charge.value, to: chargeEnd?.value ?? null, min: Math.round(((chargeEnd?.t ?? charge.t) - charge.t) / 60) }
+    : fuel ? { kind: 'fuel', min: Math.round(((fuelEnd?.t ?? fuel.t) - fuel.t) / 60) }
+    : { kind: 'park' };
+  const endEvent = charge || fuel || find('arrive');
   return {
-    id, title: raw.title, date: raw.date, label: raw.label, synthetic: raw.synthetic === true,
+    id, journey: raw.journey, leg: raw.leg, title: raw.title, date: raw.date, start: raw.start, from: raw.from, to: raw.to,
+    vehicle: raw.vehicle, label: raw.label, synthetic: raw.synthetic === true,
     records, events, totalKm: dist / 1000,
     durationMin: (records.at(-1).t - records[0].t) / 60,
-    chargeDist: charge ? charge.dist : dist,
+    endDist: endEvent ? endEvent.dist : dist,
+    stop,
     summary: {
       tunnels: count('tunnel_in'),
       rests: events.filter(e => e.event === 'stop' && e.place === 'rest_area').length,
       rains: count('rain_on'),
-      charge: charge ? { from: charge.value, to: chargeEnd?.value ?? null } : null,
+      windows: count('window_open'),
     },
   };
 }

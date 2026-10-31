@@ -3,52 +3,126 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
-<title>아빠 길 호위 비행</title>
+<title>가족 차 호위대</title>
+<link rel="icon" href="data:,">
 <link rel="stylesheet" href="./style.css">
 <script type="importmap">{"imports":{"three":"./vendor/three.module.js","three/addons/":"./vendor/addons/"}}</script>
 </head>
 <body>
 <div class="synthetic">시연용 가상 주행 기록 · 실차 데이터 아님</div>
 
+<!-- 기록 화면: 왼쪽 오늘의 길, 오른쪽 놀이 고르기 -->
 <section id="record" class="screen">
-  <div class="card">
-    <p class="eyebrow">오늘의 주행 기록</p>
-    <h1 id="recTitle">불러오는 중…</h1>
-    <div class="tabs">
-      <button data-log="A" class="on">기록 A · 맑은 토요일</button>
-      <button data-log="B">기록 B · 비 오는 일요일</button>
+  <div class="sheet record">
+    <div class="pane map-pane">
+      <header class="head">
+        <p class="eyebrow">오늘의 주행 기록</p>
+        <h1 id="recTitle">불러오는 중…</h1>
+      </header>
+      <canvas id="recMap" width="560" height="560"></canvas>
+      <ul id="recSummary" class="facts"></ul>
     </div>
-    <canvas id="recMap" width="560" height="560"></canvas>
-    <ul id="recSummary" class="summary"></ul>
-    <p class="charge">⚡ 충전 중 · 충전하는 동안 한 판(3분) 할 수 있어요</p>
-    <button id="play" class="primary">충전하는 동안 아빠 길 따라가기</button>
-    <p class="hint">드래그(마우스는 움직이기)로 날고, 물풍선은 저절로 나가요. 고리를 지나면 점수, 터널의 금색 고리를 지나면 '아빠 별'이 생겨요.</p>
+    <div class="pane setup-pane">
+      <div class="field">
+        <span class="label">여정</span>
+        <div class="seg">
+          <button data-journey="A" class="on">A · 맑은 토요일 낮</button>
+          <button data-journey="B">B · 비 오는 일요일 저녁</button>
+        </div>
+      </div>
+      <div class="field">
+        <span class="label">구간</span>
+        <div class="seg legs">
+          <button data-leg="1" class="on"><b>서울 → 평택</b><small>공룡 잡기</small></button>
+          <button data-leg="2"><b>평택 → 대전</b><small>길 따라가기</small></button>
+        </div>
+      </div>
+      <div class="field">
+        <span class="label">내 탈것</span>
+        <div class="vehicles">
+          <button data-vehicle="car" class="vehicle on">
+            <svg viewBox="0 0 64 40" aria-hidden="true"><rect x="6" y="16" width="52" height="14" rx="7" fill="#ffc233"/><path d="M18 16 L24 7 H40 L46 16 Z" fill="#ffc233"/><path d="M24.5 9 H31 V15 H20.5 Z M33 9 H39.5 L43.5 15 H33 Z" fill="#cfeaff"/><circle cx="18" cy="31" r="5.5" fill="#23304a"/><circle cx="46" cy="31" r="5.5" fill="#23304a"/><circle cx="18" cy="31" r="2" fill="#fff"/><circle cx="46" cy="31" r="2" fill="#fff"/></svg>
+            <b>자동차</b><small>길 위에서 공룡을 잡아요</small>
+          </button>
+          <button data-vehicle="plane" class="vehicle">
+            <svg viewBox="0 0 64 40" aria-hidden="true"><rect x="12" y="15" width="40" height="11" rx="5.5" fill="#ffc233"/><rect x="24" y="9" width="10" height="24" rx="3" fill="#2f8cff"/><path d="M12 20 L5 12 H10 L16 17 Z" fill="#2f8cff"/><circle cx="46" cy="20" r="3.2" fill="#cfeaff"/><rect x="52" y="12" width="3" height="17" rx="1.5" fill="#5a6782"/></svg>
+            <b>비행기</b><small>하늘에서 익룡을 잡아요</small>
+          </button>
+        </div>
+      </div>
+      <div class="mode"><b id="modeName">공룡 잡기</b><span id="modeGoal"></span></div>
+      <div class="signal">
+        <span class="gear" id="gear">P</span>
+        <div><small>가상 차량 신호</small><b id="panelText">주차 중</b></div>
+        <button id="gearBtn" class="ghost">P ↔ D</button>
+      </div>
+      <button id="play" class="primary">출발하기 <small>정차 중 3분</small></button>
+      <button id="albumBtn" class="secondary">카드 도감</button>
+      <p class="hint">좌우로 끌어 차선을 옮기고, 공룡이 오면 화면을 톡 눌러 물풍선을 던져요. 키보드: ←→ 이동 · 스페이스 던지기 · S 응원 별 · G 기어</p>
+    </div>
   </div>
 </section>
 
 <section id="game" class="screen" hidden>
   <canvas id="view"></canvas>
   <div class="hud">
-    <div class="timebox"><span id="phase">조작 익히기</span><strong id="clock">3:00</strong><div class="bar"><i id="bar"></i></div><em id="chargeInfo"></em></div>
-    <div class="lives" id="lives">♥♥♥</div>
-    <div class="scorebox"><small>점수</small><strong id="score">0</strong><span id="combo"></span></div>
+    <div class="glass timebox"><span id="phase">조작 익히기</span><strong id="clock">3:00</strong><div class="bar"><i id="bar"></i></div><em id="stopInfo"></em></div>
+    <div class="glass lives" id="lives"></div>
+    <div class="glass trailbox" id="trailBox" hidden><span>따라가기</span><div class="bar"><i id="trailBar"></i></div></div>
+    <div id="bossBox" class="glass bossbox" hidden><b id="bossName"></b><div class="bar"><i id="bossBar"></i></div><span id="bossTip"></span></div>
+    <div class="glass scorebox"><small id="scoreLabel">잡은 공룡</small><strong id="score">0</strong><span id="combo"></span><em id="penalty" class="penalty"></em></div>
   </div>
+  <div id="chip" class="chip"></div>
   <canvas id="mini" width="300" height="300"></canvas>
-  <button id="star" class="star">아빠 별<b id="starN">0</b></button>
+  <button id="star" class="star"><small>응원 별</small><b id="starN">0</b></button>
   <div id="toast" class="toast"></div>
   <div id="flash" class="flash"></div>
+  <div id="vignette" class="vignette"></div>
+  <div id="warnL" class="warn left"></div><div id="warnR" class="warn right"></div>
+  <div id="count" class="count"></div>
+  <div id="pops" class="pops"></div>
+  <!-- 카드 소개: 수집 게임임을 처음에 보여 준다 -->
+  <div id="intro" class="intro" hidden>
+    <div class="intro-box">
+      <p class="eyebrow">오늘 모을 수 있는 카드</p>
+      <h2 id="introTitle"></h2>
+      <p id="introSub" class="sub"></p>
+      <div id="introCards" class="intro-cards"></div>
+      <button id="introGo" class="primary">출발!</button>
+    </div>
+  </div>
 </section>
 
 <section id="result" class="screen" hidden>
-  <div class="card">
-    <p class="eyebrow">충전소 착륙 완료</p>
-    <div id="stars" class="stars"></div>
-    <h2 id="resTitle"></h2>
-    <ul id="resList" class="summary"></ul>
-    <p id="journey" class="journey"></p>
-    <div class="row"><button id="again" class="primary">다시 하기</button><button id="back">기록 보기</button></div>
+  <div class="sheet result">
+    <div class="pane">
+      <p class="eyebrow">도착 주차 완료</p>
+      <div id="stars" class="stars"></div>
+      <h2 id="resTitle"></h2>
+      <p id="brag" class="brag"></p>
+      <ul id="resList" class="facts"></ul>
+      <div id="friends" class="friends"></div>
+      <p id="journey" class="journey"></p>
+    </div>
+    <div class="pane">
+      <p class="eyebrow">새로 받은 카드</p>
+      <div id="cards" class="cardgrid"></div>
+      <div class="row"><button id="again" class="primary">다시 하기</button><button id="back" class="secondary">기록 보기</button></div>
+    </div>
   </div>
 </section>
+
+<section id="album" class="screen" hidden>
+  <div class="sheet album">
+    <header class="head row-head"><div><p class="eyebrow">카드 도감</p><h1 id="albumCount">0 / 18장</h1></div><button id="albumBack" class="secondary">기록 보기</button></header>
+    <div id="albumGrid" class="cardgrid"></div>
+  </div>
+</section>
+
+<div id="lock" class="lock" hidden>
+  <div><b id="lockMsg">차가 달리는 중이에요. 멈추면 다시 열려요</b><button id="resume" class="primary" hidden>이어서 하기</button></div>
+</div>
+<div id="qa" class="qa" hidden></div>
 
 <script type="module" src="./src/main.js"></script>
 </body>
