@@ -8,6 +8,7 @@ import { PHASES, phaseAt } from './level.js';
 const MAX_STARS = 3, MAX_SUPPLY = 2, TRAIL_W = 1.6;
 const THROW_CD = 0.38, AUTO_CD = 2.2, FLIGHT = 0.55;       // 탭 던지기 간격 · 도우미 자동 던지기 간격(1.3→2.2, 방치 점수비) · 풍선 비행 시간(초)
 const WARN_GAP = 150, CHARGE_GAP = 80, SAVE_GAP = 20;       // 가족 차 앞 거리(m): 예고 · 달려들기 · 아슬아슬(이 안에서 잡으면)
+const Z_FWD = 18, Z_BACK = 10;                              // 앞뒤 이동 폭(m): 기준 자리에서 앞으로 18(가족 차 12m 뒤까지) · 뒤로 10
 // 점수(실측 뒤 조정, 진행기록 10/30): 잡기 110·보스 700, 고리 80·금색 240
 const CATCH_PTS = 110, BOSS_PTS = 700, RING_PTS = 80, GOLD_PTS = 240;
 
@@ -17,7 +18,7 @@ export class Game {
     this.hooks = hooks;
     this.vehicle = vehicle;
     Object.assign(this, {
-      t: 0, s: 0, x: 0, y: vehicle === 'plane' ? 9 : 0, vx: 0, lives: 3, score: 0, combo: 0, stars: 0, starsEarned: 0, starTime: 0, inv: 0, dadInv: 0,
+      t: 0, s: 0, x: 0, z: 0, y: vehicle === 'plane' ? 9 : 0, vx: 0, vz: 0, lives: 3, score: 0, combo: 0, stars: 0, starsEarned: 0, starTime: 0, inv: 0, dadInv: 0,
       ringsHit: 0, respawns: 0, supplies: 0, parkBonus: 0, finished: false, phase: 0, rain: false, hits: 0,
       balloons: [], throwCd: 0, autoCd: AUTO_CD, lastTap: -9, taps: 0, ringIdx: 0, chipIdx: 0, grade: 0, rate: 0,
       trail: 1, offTrail: 0, onTrailTime: 0, dadWait: 0,
@@ -30,6 +31,8 @@ export class Game {
 
   get totalRings() { return this.lv.rings.length; }
   get dadS() { return this.s + this.lv.DAD_AHEAD; }
+  // 아이 탈것의 실제 자리(기준 자리 s + 앞뒤 이동 z)
+  get ks() { return this.s + this.z; }
   get mult() { return 1 + Math.min(this.combo, 10) * 0.1; }
   // 콤보 무지개 풍선(신규 ⑤): 0 보통 · 1 큰 풍선(5) · 2 무지개(10)
   get comboTier() { return this.combo >= 10 ? 2 : this.combo >= 5 ? 1 : 0; }
@@ -52,11 +55,15 @@ export class Game {
     const p = phaseAt(this.t);
     if (p !== this.phase) { this.phase = p; this.hooks.phase?.(p, PHASES[p].name, PHASES[p].music); }
 
-    // 좌우 차선 이동만 한다
+    // 좌우 차선 이동 + 앞뒤 이동(10/31 대표 피드백)
     const tx = input.tx * lv.LANE * 1.5;
     const nx = this.x + (tx - this.x) * Math.min(1, dt * 6);
     this.vx = (nx - this.x) / Math.max(dt, 1e-3);
     this.x = nx;
+    const tz = input.tz ?? 0, gz = tz >= 0 ? tz * Z_FWD : tz * Z_BACK;
+    const nz = this.z + (gz - this.z) * Math.min(1, dt * 3.5);
+    this.vz = (nz - this.z) / Math.max(dt, 1e-3);
+    this.z = nz;
 
     this.inv = Math.max(0, this.inv - dt);
     this.dadInv = Math.max(0, this.dadInv - dt);
@@ -91,13 +98,13 @@ export class Game {
 
   checkRings() {
     const rings = this.lv.rings, magnet = this.starTime > 0;
-    while (this.ringIdx < rings.length && rings[this.ringIdx].s <= this.s) {
+    while (this.ringIdx < rings.length && rings[this.ringIdx].s <= this.ks) {
       const r = rings[this.ringIdx++];
       if (Math.abs(this.x - r.x) < (magnet ? 7 : 2)) {
         r.state = 1; this.ringsHit++; this.combo++; this.partHit[this.partOf(r.s)]++;
         this.score += Math.round((r.gold ? GOLD_PTS : RING_PTS) * this.mult);
         if (r.gold) this.goldHit[r.gold]++;
-        if ((r.gold === 'tunnel' || r.gold === 'night') && this.starsEarned < MAX_STARS) { this.stars++; this.starsEarned++; this.hooks.toast?.('응원 별을 얻었어요! 별 버튼(S)을 눌러요'); }
+        if ((r.gold === 'tunnel' || r.gold === 'night') && this.starsEarned < MAX_STARS) { this.stars++; this.starsEarned++; this.hooks.toast?.('응원 별을 얻었어요! 별 버튼(E)을 눌러요'); }
         if (r.gold === 'rest' && this.supplies < MAX_SUPPLY) {
           this.supplies++;
           if (this.lives < 3) { this.lives++; this.hooks.toast?.('보급! 생명 +1'); } else { this.score += 100; this.hooks.toast?.('보급! 생명이 가득해서 점수 +100'); }
@@ -111,25 +118,33 @@ export class Game {
 
   // 길 따라가기: 자국 위면 게이지가 차고, 3초 넘게 벗어나면 줄어든다. 0이면 가족 차가 비상등을 켜고 기다린다.
   followTrail(dt) {
-    const on = Math.abs(this.x - this.lv.dad(this.s)) < TRAIL_W;
+    const on = Math.abs(this.x - this.lv.dad(this.ks)) < TRAIL_W;
     if (on) { this.offTrail = 0; this.onTrailTime += dt; this.trail = Math.min(1, this.trail + dt * 0.15); this.score += Math.round(dt * 20); }
     else { this.offTrail += dt; if (this.offTrail > 3) this.trail = Math.max(0, this.trail - dt * 0.25); }
     if (this.trail <= 0) {
       const before = this.score;
       this.respawns++; this.score = Math.floor(this.score * 0.8); this.trail = 0.6; this.offTrail = 0; this.dadWait = this.t;
-      this.x = this.lv.dad(this.s);
+      this.x = this.lv.dad(this.ks);
       this.hooks.wipe?.(before, this.score, '가족 차가 비상등을 켜고 기다려 줬어요');
     }
   }
 
-  // 던질 상대: 달려드는 공룡 중 가장 가까운 것(없으면 보스). 앞 20~170m
+  // 던질 상대: 달려드는 공룡 중 가장 가까운 것(없으면 보스). 앞 8~170m
   target() {
     let best = null;
+    const ks = this.ks;
     for (const e of this.lv.enemies) {
-      if (e.s > this.s + 170) break;
-      if (e.state === 'charge' && e.s > this.s + 8 && (!best || e.s < best.s)) best = e;
+      if (e.s > ks + 170) break;
+      if (e.state === 'charge' && e.s > ks + 8 && (!best || e.s < best.s)) best = e;
     }
-    return best ?? (this.boss && this.boss.s > this.s + 8 ? this.boss : null);
+    return best ?? (this.boss && this.boss.s > ks + 8 ? this.boss : null);
+  }
+  // 다음 물풍선이 떨어질 자리(화면의 과녁). locked = 공룡을 겨눔
+  aimPoint() {
+    const target = this.target();
+    if (!target) return { s: this.ks + 24, x: this.x, y: 0, locked: false };
+    const l = this.leadOf(target);
+    return { s: l.s, x: l.x, y: target.y ?? 0, locked: true, boss: target === this.boss };
   }
 
   // 물풍선 던지기: 포물선으로 0.55초 날아가 상대가 그때 있을 자리에 떨어진다(살짝 따라가며 휜다)
@@ -138,9 +153,9 @@ export class Game {
     const target = this.target();
     if (!target && !tapped) return false;
     this.throwCd = THROW_CD;
-    const star = this.starTime > 0, lead = target ? this.leadOf(target) : { s: this.s + 45, x: this.x };
+    const star = this.starTime > 0, lead = target ? this.leadOf(target) : { s: this.ks + 24, x: this.x }, ks = this.ks;   // 상대가 없으면 가족 차 앞이 아니라 아이 앞 24m(과녁이 보이는 자리)
     for (const dx of star ? [-2.2, 0, 2.2] : [0]) {
-      this.balloons.push({ s0: this.s + 1.5, x0: this.x, y0: this.y + 1.6, s: this.s + 1.5, x: this.x, y: this.y + 1.6, ts: lead.s, tx: lead.x + dx, ty: target?.y ?? 0, age: 0, life: FLIGHT, target, tier: this.comboTier });
+      this.balloons.push({ s0: ks + 1.5, x0: this.x, y0: this.y + 1.6, s: ks + 1.5, x: this.x, y: this.y + 1.6, ts: lead.s, tx: lead.x + dx, ty: target?.y ?? 0, age: 0, life: FLIGHT, target, tier: this.comboTier });
     }
     this.hooks.shot?.(tapped);
     return true;
@@ -253,7 +268,7 @@ export class Game {
       // 옆 차선에서 나란히 달리다 가족 차 차선으로 돌진(7초마다). 측면에서만 맞는다
       const cyc = Math.floor(el / 7), c = el % 7, side = cyc % 2 ? 1 : -1, dadX = lv.dad(dadS);
       if (cyc !== B.cyc) { B.cyc = cyc; B.cycleHit = false; }
-      B.s = this.s + 16;
+      B.s = this.ks + 16;
       const home = dadX + side * LANE, rush = c > 4 && c < 5.2;
       B.cx += ((rush ? dadX : home) - B.cx) * Math.min(1, dt * (rush ? 4 : 2));
       B.sweep = rush;
@@ -266,7 +281,8 @@ export class Game {
       B.tail = el % 2 < 0.8; B.vuln = B.tail; B.safe = B.cx;
     }
     for (const b of this.balloons) {
-      if (!b.land || Math.abs(b.s - B.s) > 4 || Math.abs(b.x - B.cx) > 3.5) continue;
+      // 보스가 커져서(10/31) 맞는 범위도 넓힌다
+      if (!b.land || Math.abs(b.s - B.s) > 6 || Math.abs(b.x - B.cx) > 4.5) continue;
       if (!B.vuln) {
         if (B.kind === 'stego') { this.balloons.push({ s: b.s, x: b.x, y: 2, age: 0, life: 1, back: true }); this.hooks.boss?.(B, 'bounce'); }
         continue;
@@ -276,7 +292,7 @@ export class Game {
       if (B.hp <= 0) break;
     }
     // 되돌아온 풍선이 아이 탈것에 닿으면 피격
-    for (const b of this.balloons) if (b.back && Math.abs(b.s - this.s) < 2 && Math.abs(b.x - this.x) < 1.8) { b.age = 9; this.hit(); }
+    for (const b of this.balloons) if (b.back && Math.abs(b.s - this.ks) < 2 && Math.abs(b.x - this.x) < 1.8) { b.age = 9; this.hit(); }
     if (B.hp <= 0) {
       const pts = Math.round(BOSS_PTS * this.mult);
       this.score += pts; this.catchScore += pts; this.combo += 3;
@@ -291,10 +307,11 @@ export class Game {
   }
 
   checkObstacles() {
+    const ks = this.ks;
     for (const o of this.lv.obstacles) {
-      if (o.s < this.s - 3) continue;
-      if (o.s > this.s + 3) break;
-      if (Math.abs(o.s - this.s) < 1.6 && Math.abs(this.x - o.x) < (o.kind === 'puddle' ? 1.9 : 1.4)) this.hit();
+      if (o.s < ks - 3) continue;
+      if (o.s > ks + 3) break;
+      if (Math.abs(o.s - ks) < 1.6 && Math.abs(this.x - o.x) < (o.kind === 'puddle' ? 1.9 : 1.4)) this.hit();
     }
   }
 
@@ -323,7 +340,7 @@ export class Game {
     if (this.lives > 0) return;
     const before = this.score;
     this.respawns++; this.score = Math.floor(this.score * 0.8); this.lives = 3; this.inv = 2.5;
-    this.x = this.lv.dad(this.s + 30);
+    this.x = this.lv.dad(this.s + 30); this.z = 0;
     this.hooks.wipe?.(before, this.score, '괜찮아! 가족 차 옆에서 다시 출발');
   }
 

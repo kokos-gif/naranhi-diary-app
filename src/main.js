@@ -12,7 +12,7 @@ import { sfx, setMusic, stopMusic } from './fx.js';
 
 const $ = id => document.getElementById(id);
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
-const input = { tx: 0, star: false, tap: false };
+const input = { tx: 0, tz: 0, star: false, tap: false };
 const BOSS_NAME = { bronto: '브론토', trike: '트리케라', stego: '스테고' };
 const BOSS_TIP = { bronto: '빨간 차선을 피하고 톡톡 연타!', trike: '옆 차선에서 나란히 달리며 톡톡!', stego: '꼬리를 들 때(노란 바)만 맞아요' };
 let slowT = 0;
@@ -147,7 +147,9 @@ async function start() {
   stage.resize();
   stage.load(level);
   mini = makeMap($('mini'), log);
-  Object.assign(input, { tx: 0, star: false, tap: false });
+  Object.assign(input, { tx: 0, tz: 0, star: false, tap: false });
+  const short = n => (n || '').replace('시청', '');
+  $('fromName').textContent = short(log.from); $('toName').textContent = short(log.to);
   $('phase').textContent = '조작 익히기';
   $('trailBox').hidden = level.mode !== 'follow';
   $('star').hidden = level.mode !== 'dino';
@@ -162,7 +164,7 @@ async function start() {
 function go() {
   $('intro').hidden = true;
   paused = false;
-  toast(level.mode === 'dino' ? '공룡이 가족 차로 달려와요! 좌우로 움직이고 화면을 톡!' : '빛나는 바퀴 자국 위를 달려요!', 3000);
+  toast(level.mode === 'dino' ? '공룡이 가족 차로 달려와요! 노란 과녁에 들어오면 톡!' : '빛나는 바퀴 자국 위를 달려요!', 3000);
   last = performance.now();
   raf = requestAnimationFrame(loop);
 }
@@ -190,6 +192,8 @@ function loop(now) {
   if (document.hidden || paused) return;
   const kx = (keys.has('ArrowRight') || keys.has('KeyD') ? 1 : 0) - (keys.has('ArrowLeft') || keys.has('KeyA') ? 1 : 0);
   if (kx) input.tx = clamp(input.tx + kx * dt * 1.8, -1, 1);
+  const kz = (keys.has('ArrowUp') || keys.has('KeyW') ? 1 : 0) - (keys.has('ArrowDown') || keys.has('KeyS') ? 1 : 0);
+  if (kz) input.tz = clamp(input.tz + kz * dt * 1.6, -1, 1);
   game.update(dt, input);
   stage.render(game, dt);
   hud();
@@ -201,11 +205,13 @@ function setHtml(id, v) { if (cache[id] !== v) { cache[id] = v; $(id).innerHTML 
 function hud() {
   const rem = Math.max(0, level.T_END - game.t);
   setText('clock', `${Math.floor(rem / 60)}:${String(Math.floor(rem % 60)).padStart(2, '0')}`);
-  $('bar').style.width = `${(game.t / level.T_END) * 100}%`;
+  const prog = Math.min(1, game.s / (level.V * level.T_DRIVE));
+  $('bar').style.width = `${prog * 100}%`;
+  $('barCar').style.left = `${prog * 100}%`;
   setHtml('lives', [0, 1, 2].map(i => `<i class="${i < game.lives ? 'on' : ''}"></i>`).join(''));
+  setText('combo', game.combo >= 3 ? `콤보 ${game.combo}` : '');
   // HUD는 "잡은 수"(신규 ⑥): 주행 중엔 잡은 공룡 수만 크게, 점수는 결과 화면에서
   setText('score', level.mode === 'dino' ? game.caught : game.score.toLocaleString());
-  setText('combo', game.combo >= 3 ? `콤보 ${game.combo}` : '');
   if (game.boss) {
     $('bossBar').style.width = `${(game.boss.hp / game.boss.max) * 100}%`;
     $('bossBox').classList.toggle('vuln', game.boss.kind === 'stego' && game.boss.vuln);
@@ -311,32 +317,47 @@ $('resume').addEventListener('click', () => { $('lock').hidden = true; paused = 
 $('gearBtn').addEventListener('click', () => sig.toggle());
 setInterval(() => { if (log && !$('record').hidden) $('panelText').textContent = panelText(sig, log); }, 500);
 
-// 입력: 좌우 이동 + 탭 하나(재미 지침 1절 5). 드래그 = 이동, 150ms·8px 미만으로 짧게 누르면 = 큰 물풍선.
-// 마우스는 움직이기만 해도 따라가고, 클릭이 탭이다.
+// 입력: 앞뒤·좌우 이동 + 탭 하나(재미 지침 1절 5). 드래그 = 이동, 150ms·8px 미만으로 짧게 누르면 = 큰 물풍선.
+// 마우스는 움직이기만 해도 따라가고(화면 위쪽 = 앞으로, 아래쪽 = 뒤로), 클릭이 탭이다.
+// 시야: 휠 · 두 손가락 벌리기/모으기 · 오른쪽 ▲▼ 버튼(차 화면엔 휠이 없다)
 const view = $('view');
 let dragging = false, downAt = 0, downX = 0, downY = 0;
+const touches = new Map();
+let pinch0 = 0;
 function aim(e) {
-  const r = view.getBoundingClientRect();
+  const r = view.getBoundingClientRect(), yn = (e.clientY - r.top) / r.height;
   input.tx = clamp((((e.clientX - r.left) / r.width) * 2 - 1) * 1.3, -1, 1);
+  input.tz = clamp(1 - ((yn - 0.3) / 0.55) * 2, -1, 1);
 }
 view.addEventListener('pointerdown', e => {
+  touches.set(e.pointerId, [e.clientX, e.clientY]);
+  if (touches.size === 2) { const [a, b] = [...touches.values()]; pinch0 = Math.hypot(a[0] - b[0], a[1] - b[1]); dragging = false; return; }
   dragging = true; downAt = performance.now(); downX = e.clientX; downY = e.clientY;
   view.setPointerCapture(e.pointerId);
   if (e.pointerType === 'mouse') aim(e);
 });
 view.addEventListener('pointermove', e => {
+  if (touches.has(e.pointerId)) touches.set(e.pointerId, [e.clientX, e.clientY]);
+  if (touches.size === 2 && stage) { const [a, b] = [...touches.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); stage.zoom((pinch0 - d) * 0.003); pinch0 = d; return; }
   if (e.pointerType === 'mouse' || (dragging && Math.hypot(e.clientX - downX, e.clientY - downY) >= 8)) aim(e);
 });
-view.addEventListener('pointerup', e => {
+const lift = e => {
+  touches.delete(e.pointerId);
   if (dragging && performance.now() - downAt < 150 && Math.hypot(e.clientX - downX, e.clientY - downY) < 8) input.tap = true;
   dragging = false;
-});
+};
+view.addEventListener('pointerup', lift);
+view.addEventListener('pointercancel', lift);
+view.addEventListener('wheel', e => { e.preventDefault(); stage?.zoom(e.deltaY * 0.0012); }, { passive: false });
+for (const [id, d] of [['viewUp', 0.15], ['viewDown', -0.15]]) $(id).addEventListener('pointerdown', e => { e.stopPropagation(); stage?.zoom(d); });
 $('star').addEventListener('pointerdown', e => { e.stopPropagation(); input.star = true; });
 addEventListener('keydown', e => {
   if (e.code === 'Space') { input.tap = true; e.preventDefault(); }
-  else if (e.code === 'KeyS') input.star = true;
+  else if (e.code === 'KeyE') input.star = true;
   else if (e.code === 'KeyG') sig.toggle();
   else if (e.code === 'Escape' && game && !game.finished) { paused = !paused; toast(paused ? '일시정지 · Esc로 계속' : '계속!', paused ? 60000 : 800); }
+  else if (e.code === 'Equal' || e.code === 'NumpadAdd') stage?.zoom(0.1);
+  else if (e.code === 'Minus' || e.code === 'NumpadSubtract') stage?.zoom(-0.1);
   else keys.add(e.code);
 });
 addEventListener('keyup', e => keys.delete(e.code));
@@ -381,7 +402,7 @@ function qaTable() {
 
 if (QA) {
   window.__pleos = {
-    get game() { return game; }, get level() { return level; }, get fps() { return fps; }, get lockMs() { return lockMs; },
+    get game() { return game; }, get level() { return level; }, get stage() { return stage; }, get fps() { return fps; }, get lockMs() { return lockMs; },
     sig, skip(t) { game.t = t; }, start, openRecord, issue, clockOf,
     // 화면이 숨어 프레임이 안 돌 때(캡처용): n프레임을 직접 돌린다
     step(n = 60, dt = 1 / 60) { for (let i = 0; i < n; i++) { game.update(dt, input); stage.render(game, dt); } hud(); },

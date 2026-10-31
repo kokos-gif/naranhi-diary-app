@@ -25,7 +25,7 @@ export function normalize(id, raw) {
     : { kind: 'park' };
   const endEvent = charge || fuel || find('arrive');
   return {
-    id, journey: raw.journey, leg: raw.leg, title: raw.title, date: raw.date, start: raw.start, from: raw.from, to: raw.to,
+    id, journey: raw.journey, leg: raw.leg, title: raw.title, date: raw.date, start: raw.start, from: raw.from, to: raw.to, road: raw.road ?? null,
     vehicle: raw.vehicle, label: raw.label, synthetic: raw.synthetic === true,
     records, events, totalKm: dist / 1000,
     durationMin: (records.at(-1).t - records[0].t) / 60,

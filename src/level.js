@@ -8,7 +8,7 @@ export const MODES = {
 };
 // 페이즈(재미 지침 P1-4): 랩터 파도 간격(초)·마릿수·양쪽 동시 돌진·음악
 export const PHASES = [
-  { until: 20, name: '조작 익히기', waveGap: 0, waveN: 0, music: 'calm' },
+  { until: 12, name: '조작 익히기', waveGap: 0, waveN: 0, music: 'calm' },   // 20→12초(10/31: 초반이 지루함)
   { until: 80, name: '출발!', waveGap: 6.5, waveN: 3, music: 'calm' },
   { until: 140, name: '집중 구간', waveGap: 4.3, waveN: 3, both: true, music: 'calm' },
   { until: 165, name: '마지막 도전', waveGap: 2.5, waveN: 3, both: true, music: 'rush' },
@@ -103,15 +103,15 @@ export function buildLevel(log) {
   const OBS_GAP = [0, 3.4, 2.4, 1.5];
   if (mode === 'dino') {
     for (let t = 22; t < 162;) { const s = V * t; obstacles.push({ kind: 'cone', s, x: dad(s) + (rng() < 0.5 ? -1 : 1) * LANE }); t += OBS_GAP[phaseAt(t)] * (0.8 + rng() * 0.4); }
-    // 연습 공룡(조작 익히기): 4·9·14초에 한 마리씩 천천히 길로 나온다. 가족 차에 닿아도 생명은 그대로
-    for (const t of [4, 9, 14]) {
-      const sd = t === 9 ? 1 : -1;
-      enemies.push({ s: V * t + DAD_AHEAD + 150, side: sd, x: sd * 9, y: 0, kind: 'small', ...RAPTOR.small, speed: 5, run: 3, practice: true, state: 'wait', off: rng() * 6, ft: 0, wave: -1 });
+    // 연습 공룡(조작 익히기): 3초 랩터 · 6초 꼬마 랩터 둘(양쪽) · 9초 큰 랩터. 천천히 길로 나오고, 가족 차에 닿아도 생명은 그대로
+    // (10/31: 꼬마 랩터만 셋이라 지루했다 → 세 종류를 처음부터 다 보여 준다)
+    for (const [t, kind, sides] of [[3, 'mid', [-1]], [6, 'small', [1, -1]], [9, 'big', [1]]]) {
+      for (const sd of sides) enemies.push({ s: V * t + DAD_AHEAD + 150, side: sd, x: sd * 9, y: 0, kind, ...RAPTOR[kind], speed: 5, run: 3, practice: true, state: 'wait', off: rng() * 6, ft: 0, wave: -1 });
     }
     // 공룡 파도(P0-1): 길가 풀숲(x=±9)에서 기다리다 가족 차가 다가오면 가족 차로 달려든다.
     // 파도 시각 t에 예고가 뜨도록 자리 s = 그때 가족 차 위치 + 예고 거리(150m)
     let w = 0;
-    for (let t = 20; t < 158; w++) {
+    for (let t = 12; t < 158; w++) {
       const ph = PHASES[phaseAt(t)], s0 = V * t + DAD_AHEAD + 150;
       if (!bossZone(s0)) {
         const kind = w % 5 === 4 ? 'big' : w % 4 === 3 ? 'small' : 'mid';
@@ -217,7 +217,8 @@ function makeCourse(recs, L) {
     return out;
   };
   xs = ext(xs); zs = ext(zs);
-  for (let pass = 0; pass < 3; pass++) { xs = smooth(xs, 40); zs = smooth(zs, 40); }
+  // 다듬는 폭 40→24(10/31): 실제 길(경부고속도로 굽이·나들목)이 보이게 덜 뭉갠다
+  for (let pass = 0; pass < 3; pass++) { xs = smooth(xs, 24); zs = smooth(zs, 24); }
   const sample = s => {
     const u = s / DS + E, i = Math.max(0, Math.min(N - 2, Math.floor(u))), f = u - i;
     const x = xs[i] + (xs[i + 1] - xs[i]) * f, z = zs[i] + (zs[i + 1] - zs[i]) * f;

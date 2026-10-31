@@ -117,11 +117,12 @@ function bronto() {
   face(head, { x: 0.24, y: 0.12, z: 0.36, r: 0.14 });
   const tl = tail(body, [0, 0.1, -1.4], C, 4, 0.75, 0.6, 0.1);
   return { root, pose(mode, t) {
-    const walk = mode === 'run', w = walk ? 5 : 1.2;
+    // 'tail' = 꼬리로 차선 휩쓸기(게임 보스 패턴)
+    const sweep = mode === 'tail', walk = mode === 'run' || sweep, w = walk ? 5 : 1.2;
     legs.forEach((l, i) => { l.rotation.x = walk ? Math.sin(t * w + (i === 0 || i === 3 ? 0 : Math.PI)) * 0.4 : 0; });
     body.position.y = 2.05 + (walk ? Math.abs(Math.sin(t * w)) * 0.08 : Math.sin(t) * 0.03);
     neck.forEach((s, i) => { s.rotation.x = -0.38 + Math.sin(t * w * 0.5 - i * 0.4) * (mode === 'caught' ? 0.25 : 0.06); s.rotation.y = mode === 'idle' ? Math.sin(t * 0.6) * 0.12 : 0; });
-    tl.forEach((s, i) => { s.rotation.y = Math.sin(t * 1.6 - i * 0.6) * 0.15; });
+    tl.forEach((s, i) => { s.rotation.y = sweep ? Math.sin(t * 9 - i * 0.5) * 0.5 : Math.sin(t * 1.6 - i * 0.6) * 0.15; });
     body.rotation.z = mode === 'caught' ? Math.sin(t * 7) * 0.12 : 0;
   } };
 }
@@ -219,15 +220,15 @@ function bubble() {
   return { root, pose(mode, t) { const k = 1 + Math.sin(t * 6) * 0.04; root.scale.set(k, 2 - k, k); } };
 }
 
-// 가족 차가 끄는 우리 트레일러: 잡은 공룡이 여기 탄다
+// 가족 차가 끄는 낮은 짐칸 트레일러: 잡은 공룡이 여기 탄다. 지붕·높은 창살을 뺐다(10/31: 가족 차를 가렸다)
 function trailer() {
   const root = new THREE.Group(), R = '#e94b3c', Y = '#ffd23f';
-  P(root, 'rbox', R, [0, 0.75, 0], [2.3, 0.4, 3.2], [0, 0, 0], 's');
-  for (const x of [-1.05, 1.05]) for (const z of [-0.9, 0.9]) P(root, 'cyl', '#2b2b2b', [x, 0.42, z], [0.7, 0.3, 0.7], [0, 0, Math.PI / 2]);
-  for (const x of [-1.05, 1.05]) for (let z = -1.4; z <= 1.41; z += 0.47) P(root, 'cyl', Y, [x, 1.6, z], [0.09, 1.3, 0.09]);
-  for (let x = -0.7; x <= 0.71; x += 0.47) for (const z of [-1.5, 1.5]) P(root, 'cyl', Y, [x, 1.6, z], [0.09, 1.3, 0.09]);
-  P(root, 'rbox', R, [0, 2.3, 0], [2.4, 0.2, 3.3], [0, 0, 0], 's');
-  P(root, 'cyl', '#5b6275', [0, 0.7, 2.1], [0.12, 1.2, 0.12], [Math.PI / 2, 0, 0]);
+  P(root, 'rbox', R, [0, 0.62, 0], [2.3, 0.36, 3.2], [0, 0, 0], 's');
+  for (const x of [-1.05, 1.05]) for (const z of [-0.9, 0.9]) P(root, 'cyl', '#2b2b2b', [x, 0.38, z], [0.62, 0.3, 0.62], [0, 0, Math.PI / 2]);
+  for (const x of [-1.08, 1.08]) for (let z = -1.4; z <= 1.41; z += 0.7) P(root, 'cyl', Y, [x, 1.05, z], [0.08, 0.55, 0.08]);
+  for (const x of [-1.08, 1.08]) P(root, 'rbox', Y, [x, 1.32, 0], [0.12, 0.1, 3.0], [0, 0, 0], 's');
+  for (const z of [-1.55, 1.55]) P(root, 'rbox', Y, [0, 1.32, z], [2.2, 0.1, 0.12], [0, 0, 0], 's');
+  P(root, 'cyl', '#5b6275', [0, 0.6, 2.1], [0.12, 1.2, 0.12], [Math.PI / 2, 0, 0]);
   return { root, pose() {} };
 }
 
@@ -258,7 +259,7 @@ export const KINDS = {
   'ptero': { name: '익룡', make: () => ptero('mid'), h: 1.3 },
   'ptero-big': { name: '큰 익룡', make: () => ptero('big'), h: 1.7 },
   'bubble': { name: '물방울 거품', make: bubble, h: 2 },
-  'trailer': { name: '공룡 트레일러', make: trailer, h: 2.4 },
+  'trailer': { name: '공룡 트레일러', make: trailer, h: 1.4 },
   'kid-plane': { name: '아이 비행기', make: kidPlane, h: 1.5 },
 };
 export function make(kind) { return KINDS[kind].make(); }

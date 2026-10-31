@@ -62,8 +62,13 @@ export function buildToys(view, groundH, distToCourse) {
   }
   block(r0, r1, RAIL_U - 6, RAIL_U + 6);
 
-  // 4) 가로등: 양쪽 울타리 바깥
-  for (let s = 0; s < lv.L; s += 48) for (const u of [-12.2, 12.2]) { const p = pos(s, u); K.frame(p.px, p.gy, p.pz, 0, () => K.lampPost(0, 0, 3.2), S); }
+  // 4) 고속도로 가로등: 갓길 밖 기둥 + 길 쪽으로 뻗은 팔 + 등(10/31: 공 모양 가로등 → 고속도로식)
+  for (let s = 0; s < lv.L; s += 60) for (const u of [-9.6, 9.6]) {
+    const p = pos(s, u), q = pos(s, u - Math.sign(u) * 1.4), h = pos(s, u - Math.sign(u) * 2.7), ry = along(p.c);
+    K.P('cyl', p.px, p.gy + 4.6, p.pz, 0.24, 9.2, 0.24, '#8d96a6', 0, 'm');
+    K.P('box', q.px, p.gy + 9.1, q.pz, 0.16, 0.16, 2.8, '#8d96a6', ry, 'm');
+    K.P('rbox', h.px, p.gy + 8.95, h.pz, 0.5, 0.2, 1.1, '#f4f6fa', ry, 'l');
+  }
 
   // 5) 휴게소 건물(주차장·주차 차량은 scene.js가 놓는다) · 작은 마을 집
   for (const r of lv.rests) for (let i = 0; i < 3; i++) put(r.s - 16 + i * 16, 35, () => K.shop(5, 4, 3.4, K.pick(WALL), AWN[i % 4]));
@@ -76,11 +81,13 @@ export function buildToys(view, groundH, distToCourse) {
     }
   }
 
-  // 6) 도로변 나무 울타리(3m마다 기둥, 가로대 두 줄)
-  for (let s = 0; s < lv.L; s += 3) for (const u of [-10.4, 10.4]) {
-    const a = pos(s, u), b = pos(s + 3, u), ry = along(lv.course.sample(s + 1.5));
-    K.P('sbox', a.px, a.gy + 0.5, a.pz, 0.22, 1.0, 0.22, '#8a5a3a');
-    for (const y of [0.42, 0.8]) K.P('sbox', (a.px + b.px) / 2, (a.gy + b.gy) / 2 + y, (a.pz + b.pz) / 2, 3.05, 0.1, 0.08, '#a8744a', ry);
+  // 6) 고속도로 가드레일(4m마다 기둥 + 물결 철판 두 줄)(10/31: 나무 울타리 → 고속도로식)
+  for (let s = 0; s < lv.L; s += 4) for (const u of [-8.4, 8.4]) {
+    const a = pos(s, u), b = pos(s + 4, u), ry = along(lv.course.sample(s + 2));
+    K.P('sbox', a.px, a.gy + 0.45, a.pz, 0.16, 0.9, 0.16, '#7d8694', 0, 'm');
+    const mx = (a.px + b.px) / 2, mz = (a.pz + b.pz) / 2, my = (a.gy + b.gy) / 2;
+    K.P('sbox', mx, my + 0.72, mz, 4.04, 0.3, 0.07, '#d5dbe3', ry, 'm');
+    K.P('sbox', mx, my + 0.6, mz, 4.04, 0.06, 0.1, '#aab3bf', ry, 'm');
   }
 
   // 7) 숲·덤불·바위·꽃·풀: 길 양쪽에 무리 지어 깐다. 키트가 차지한 자리는 비운다
@@ -90,11 +97,17 @@ export function buildToys(view, groundH, distToCourse) {
     // [그리는 함수(x, z, 배율), 개수, 높이(m), 원래 높이, 길에서 거리 최소·최대, 무리 크기]
     [(x, z, k) => K.treeRound(x, z, k, K.pick(ROUND)), 1500, [6, 11], 3.6, [13, 200], 8],
     [(x, z, k) => K.treePine(x, z, k, K.pick(['#2f7d4f', '#3a8a55', '#2a6e48'])), 1600, [8, 14], 4.5, [24, 220], 10],
-    [(x, z, k) => K.bush(x, z, k), 1000, [1.2, 2.4], 1.2, [10.5, 40], 4],
+    // 덤불은 숲 가장자리에만(10/31: 빈 들판 한가운데 덩그러니 있던 것 정리)
+    [(x, z, k) => K.bush(x, z, k), 500, [1.4, 2.6], 1.2, [22, 70], 6],
+    // 들판의 곤포 사일리지(흰 비닐로 싼 '마시멜로')와 노란 건초 더미: 3~5개씩 모여 있다
+    [(x, z, k) => { const white = rng() < 0.7, ry = rng() * 6; K.P('cyl', x, 0.75 * k, z, 1.5 * k, 1.3 * k, 1.5 * k, white ? '#f3f5f2' : '#e2be5e', ry, white ? 's' : 'f', Math.PI / 2); if (white) K.P('cyl', x, 0.75 * k, z, 1.53 * k, 0.12 * k, 1.53 * k, '#c9d2c6', ry, 's', Math.PI / 2); }, 260, [1.2, 1.5], 1, [26, 80], 4],
     [(x, z, k) => K.rock(x, z, k), 260, [2.5, 6], 0.7, [16, 160], 2],
     [(x, z, k) => K.rock(x, z, k, '#a8a29a'), 500, [0.5, 1.2], 0.7, [10.5, 30], 3],
-    [(x, z, k) => { K.P('cyl8', x, 0.3 * k, z, 0.08 * k, 0.6 * k, 0.08 * k, '#3f9a45', 0, 'f'); K.P('sph8', x, 0.65 * k, z, 0.45 * k, 0.38 * k, 0.45 * k, K.pick(['#ff5d73', '#ffd23f', '#ff8fb3', '#b18cff', '#ffffff'])); }, 2000, [0.6, 1.0], 1, [10.2, 22], 6],
-    [(x, z, k) => K.P('cone8', x, 0.3 * k, z, 0.35 * k, 0.6 * k, 0.35 * k, K.pick(['#5aa64a', '#6cbf55', '#4c9a44']), rng() * 6, 'f'), 1800, [0.6, 1.0], 1, [10.2, 26], 6],
+    // 꽃·풀은 high 품질이면 gfx/grass.js(실제 풀잎·꽃잎 + 바람)가 깐다. low만 예전 도형
+    ...(view.quality === 'low' ? [
+      [(x, z, k) => { K.P('cyl8', x, 0.3 * k, z, 0.08 * k, 0.6 * k, 0.08 * k, '#3f9a45', 0, 'f'); K.P('sph8', x, 0.65 * k, z, 0.45 * k, 0.38 * k, 0.45 * k, K.pick(['#ff5d73', '#ffd23f', '#ff8fb3', '#b18cff', '#ffffff'])); }, 2000, [0.6, 1.0], 1, [10.2, 22], 6],
+      [(x, z, k) => K.P('cone8', x, 0.3 * k, z, 0.35 * k, 0.6 * k, 0.35 * k, K.pick(['#5aa64a', '#6cbf55', '#4c9a44']), rng() * 6, 'f'), 1800, [0.6, 1.0], 1, [10.2, 26], 6],
+    ] : []),
   ];
   for (const [draw, total, [h0, h1], base, [u0, u1], cluster] of kinds) {
     let n = 0;

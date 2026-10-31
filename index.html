@@ -19,7 +19,7 @@
         <p class="eyebrow">오늘의 주행 기록</p>
         <h1 id="recTitle">불러오는 중…</h1>
       </header>
-      <canvas id="recMap" width="560" height="560"></canvas>
+      <canvas id="recMap" width="1120" height="1120"></canvas>
       <ul id="recSummary" class="facts"></ul>
     </div>
     <div class="pane setup-pane">
@@ -58,22 +58,37 @@
       </div>
       <button id="play" class="primary">출발하기 <small>정차 중 3분</small></button>
       <button id="albumBtn" class="secondary">카드 도감</button>
-      <p class="hint">좌우로 끌어 차선을 옮기고, 공룡이 오면 화면을 톡 눌러 물풍선을 던져요. 키보드: ←→ 이동 · 스페이스 던지기 · S 응원 별 · G 기어</p>
+      <p class="hint">끌어서 앞뒤·좌우로 움직이고, 노란 과녁에 공룡이 들어오면 톡! 물풍선을 던져요. 두 손가락·휠·▲▼로 시야를 바꿔요.<br>키보드: 방향키·WASD 이동 · 스페이스 던지기 · E 응원 별 · G 기어</p>
     </div>
   </div>
 </section>
 
 <section id="game" class="screen" hidden>
   <canvas id="view"></canvas>
+  <!-- 위 띠 하나에 다 모은다(차 화면: 운전석에서 한눈에) — 시간 · 오늘의 길 진행 · 생명 · 잡은 공룡 -->
   <div class="hud">
-    <div class="glass timebox"><span id="phase">조작 익히기</span><strong id="clock">3:00</strong><div class="bar"><i id="bar"></i></div><em id="stopInfo"></em></div>
-    <div class="glass lives" id="lives"></div>
-    <div class="glass trailbox" id="trailBox" hidden><span>따라가기</span><div class="bar"><i id="trailBar"></i></div></div>
-    <div id="bossBox" class="glass bossbox" hidden><b id="bossName"></b><div class="bar"><i id="bossBar"></i></div><span id="bossTip"></span></div>
-    <div class="glass scorebox"><small id="scoreLabel">잡은 공룡</small><strong id="score">0</strong><span id="combo"></span><em id="penalty" class="penalty"></em></div>
+    <div class="topbar">
+      <div class="tb-time"><span id="phase">조작 익히기</span><strong id="clock">3:00</strong></div>
+      <div class="tb-route">
+        <div class="tb-ends"><b id="fromName">서울</b><em id="stopInfo"></em><b id="toName">평택</b></div>
+        <div class="route-bar"><i id="bar"></i><span id="barCar" class="bar-car"></span></div>
+      </div>
+      <div class="tb-lives" id="lives"></div>
+      <div class="tb-score"><span class="dino-ico" aria-hidden="true"></span><div><small id="scoreLabel">잡은 공룡</small><strong id="score">0</strong></div></div>
+    </div>
+    <div class="subbar">
+      <span id="combo" class="combo"></span>
+      <em id="penalty" class="penalty"></em>
+      <div class="trailbox" id="trailBox" hidden><span>따라가기</span><div class="bar"><i id="trailBar"></i></div></div>
+    </div>
+    <div id="bossBox" class="bossbox" hidden><b id="bossName"></b><div class="bar"><i id="bossBar"></i></div><span id="bossTip"></span></div>
   </div>
   <div id="chip" class="chip"></div>
-  <canvas id="mini" width="300" height="300"></canvas>
+  <div class="minibox"><canvas id="mini" width="640" height="640"></canvas></div>
+  <div class="viewctl" aria-label="시야">
+    <button id="viewUp" title="멀리 보기"><span>▲</span><small>멀리</small></button>
+    <button id="viewDown" title="가까이 보기"><span>▼</span><small>가까이</small></button>
+  </div>
   <button id="star" class="star"><small>응원 별</small><b id="starN">0</b></button>
   <div id="toast" class="toast"></div>
   <div id="flash" class="flash"></div>
