@@ -47,6 +47,7 @@ async function openRecord(j = journey, l = leg) {
   const mode = MODES[l === 2 ? 'follow' : 'dino'];
   $('modeName').textContent = mode.name;
   $('modeGoal').textContent = mode.goal;
+  $('modeArt').src = `./assets/cards/web/${l === 2 ? 'city-daejeon' : 'raptor'}.webp`;
   level = buildLevel(log);
   if (QA) qaTable();
   show('record');
@@ -225,9 +226,9 @@ function hud() {
 }
 
 function cardHtml(c, open = true) {
-  if (!open || !c.art) return `<div class="tcard ${c.grade}${open ? '' : ' locked'}"><i>${c.kind}</i><b>${open ? c.name : '?'}</b>${open && c.why ? `<p>${c.why}</p>` : ''}</div>`;
+  if (!open || !c.art) return `<div class="tcard ${c.grade}${open ? '' : ' locked'}" data-kind="${c.kind}"><i>${c.kind}</i><b>${open ? c.name : '?'}</b>${open && c.why ? `<p>${c.why}</p>` : ''}</div>`;
   // 그림 카드: 앞면 그림·반짝임, 누르면 뒷면(받은 까닭·소개·내 기록)
-  return `<div class="tcard art ${c.grade}" data-flip><div class="tc-in">
+  return `<div class="tcard art ${c.grade}" data-kind="${c.kind}" data-flip><div class="tc-in">
     <div class="tc-face tc-front"><img src="./assets/cards/web/${c.art}.webp" alt=""><span class="tc-shine"></span><i>${c.kind}</i><b>${c.name}</b></div>
     <div class="tc-face tc-back"><div class="tc-panel"><b>${c.name}</b><em>받은 까닭</em><p>${c.why ?? '—'}</p>${c.line ? `<em>${c.kind === '도시' ? '이 도시는' : '이 친구는'}</em><p>${c.line}</p>` : ''}<em>내 기록</em><p>${c.rec ?? '—'}</p></div></div>
   </div></div>`;
@@ -292,6 +293,7 @@ function openAlbum() {
   const album = loadAlbum();
   const n = CARDS.filter(c => album[c.id]).length;
   $('albumCount').textContent = `${n} / ${CARDS.length}장`;
+  $('albumBar').style.width = `${(n / CARDS.length) * 100}%`;
   $('albumGrid').innerHTML = CARDS.map(c => cardHtml({ ...c, why: album[c.id]?.why, rec: album[c.id]?.rec }, !!album[c.id])).join('');
   show('album');
 }

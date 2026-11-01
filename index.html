@@ -11,7 +11,7 @@
 <body>
 <div class="synthetic">시연용 가상 주행 기록 · 실차 데이터 아님</div>
 
-<!-- 기록 화면: 왼쪽 오늘의 길, 오른쪽 놀이 고르기 -->
+<!-- 기록 화면(티켓 한 장): 왼쪽 오늘의 길, 오른쪽 오늘의 놀이 -->
 <section id="record" class="screen">
   <div class="sheet record">
     <div class="pane map-pane">
@@ -23,6 +23,18 @@
       <ul id="recSummary" class="facts"></ul>
     </div>
     <div class="pane setup-pane">
+      <div class="play-hero">
+        <p class="eyebrow">오늘의 놀이</p>
+        <div><b id="modeName">공룡 잡기</b><span id="modeGoal"></span></div>
+        <img id="modeArt" src="./assets/cards/web/raptor.webp" alt="">
+      </div>
+      <div class="signal">
+        <span class="gear" id="gear">P</span>
+        <div><small>가상 차량 신호</small><b id="panelText">주차 중</b></div>
+        <button id="gearBtn" class="ghost">P ↔ D</button>
+      </div>
+      <button id="play" class="primary">출발하기 <small>정차 중 3분</small></button>
+      <p class="divider">기록 · 탈것 고르기</p>
       <div class="field">
         <span class="label">여정</span>
         <div class="seg">
@@ -50,13 +62,7 @@
           </button>
         </div>
       </div>
-      <div class="mode"><b id="modeName">공룡 잡기</b><span id="modeGoal"></span></div>
-      <div class="signal">
-        <span class="gear" id="gear">P</span>
-        <div><small>가상 차량 신호</small><b id="panelText">주차 중</b></div>
-        <button id="gearBtn" class="ghost">P ↔ D</button>
-      </div>
-      <button id="play" class="primary">출발하기 <small>정차 중 3분</small></button>
+      <div class="mode" hidden></div>
       <button id="albumBtn" class="secondary">카드 도감</button>
       <p class="hint">끌어서 앞뒤·좌우로 움직이고, 노란 과녁에 공룡이 들어오면 톡! 물풍선을 던져요. 두 손가락·휠·▲▼로 시야를 바꿔요.<br>키보드: 방향키·WASD 이동 · 스페이스 던지기 · E 응원 별 · G 기어</p>
     </div>
@@ -129,7 +135,7 @@
 
 <section id="album" class="screen" hidden>
   <div class="sheet album">
-    <header class="head row-head"><div><p class="eyebrow">카드 도감</p><h1 id="albumCount">0 / 18장</h1></div><button id="albumBack" class="secondary">기록 보기</button></header>
+    <header class="head row-head"><div><p class="eyebrow">카드 도감</p><h1 id="albumCount">0 / 18장</h1><div class="album-bar"><i id="albumBar"></i></div></div><button id="albumBack" class="secondary">기록 보기</button></header>
     <div id="albumGrid" class="cardgrid"></div>
   </div>
 </section>
