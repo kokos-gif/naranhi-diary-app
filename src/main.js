@@ -23,7 +23,31 @@ const QA = new URLSearchParams(location.search).has('qa');
 const sig = makeSignals();
 let log, level, game, stage, mini, raf = 0, last = 0, journey = 'A', leg = 1, paused = false, frames = 0, fpsT = 0, fps = 0, lockAt = 0, lockMs = null;
 
-function show(id) { for (const s of ['record', 'game', 'result', 'album']) $(s).hidden = s !== id; }
+function show(id) { for (const s of ['shelf', 'record', 'game', 'result', 'album']) $(s).hidden = s !== id; }
+// 보관함: 여정마다 한 장. 2구간(길 따라가기)은 미완성이라 개발 확인(?qa) 때만 보인다(11/02 대표 결정: 1구간만).
+const SHELF = QA ? ['A1', 'A2', 'B1', 'B2'] : ['A1', 'B1'];
+const playsKey = 'escort-plays';
+const loadPlays = () => { try { return JSON.parse(localStorage.getItem(playsKey) || '{}'); } catch { return {}; } };
+async function openShelf() {
+  const plays = loadPlays(), album = loadAlbum();
+  const logs = await Promise.all(SHELF.map(id => loadLog(id).catch(() => null)));
+  const cards = id => Object.values(album).filter(a => String(a.first || '').endsWith(id)).length;   // 앨범의 first = '날짜 기록id'
+  $('shelfList').innerHTML = logs.map((lg, i) => {
+    if (!lg) return '';
+    const id = SHELF[i], h = Math.floor(lg.durationMin / 60), m = Math.round(lg.durationMin % 60), n = plays[id] || 0;
+    const stop = { charge: `충전 ${lg.stop.from}% → ${lg.stop.to}%`, fuel: `주유 ${lg.stop.min}분`, park: '도착 주차' }[lg.stop.kind];
+    const facts = [`${lg.start} 출발`, `${h ? h + '시간 ' : ''}${m}분`, `${lg.totalKm.toFixed(0)}km`, stop, lg.summary.rains ? '비' : '', lg.summary.tunnels ? `터널 ${lg.summary.tunnels}` : '', lg.summary.rests ? `휴게소 ${lg.summary.rests}` : ''].filter(Boolean);
+    return `<button class="trip${n ? '' : ' fresh'}" data-trip="${id}">
+      <span class="trip-date"><b>${lg.date.slice(5).replace('-', '/')}</b><small>${['일', '월', '화', '수', '목', '금', '토'][new Date(lg.date + 'T00:00:00').getDay()]}</small></span>
+      <span class="trip-body"><b>${lg.from} → ${lg.to}</b><span class="trip-facts">${facts.map(f => `<i>${f}</i>`).join('')}</span><small>${lg.vehicle?.energy === 'ev' ? '전기차' : '휘발유차'} · ${lg.synthetic ? '시연용 가상 기록' : '차가 기록'} · ${lg.leg === 2 ? '길 따라가기' : '공룡 잡기'}</small></span>
+      <span class="trip-tail">${n ? `<em>${n}번 놀았어</em><b>카드 ${cards(id)}장</b>` : '<em class="new">새 판!</em><b>아직 안 한 길</b>'}<i class="chev"></i></span>
+    </button>`;
+  }).join('');
+  const total = logs.filter(Boolean).length;
+  $('shelfTitle').textContent = `차가 기록한 길 ${total}개`;
+  show('shelf');
+}
+document.addEventListener('click', e => { const t = e.target.closest('[data-trip]'); if (t) openRecord(t.dataset.trip[0], Number(t.dataset.trip[1])); });
 const logId = () => `${journey}${leg}`;
 
 async function openRecord(j = journey, l = leg) {
@@ -277,6 +301,7 @@ function showResult(g) {
   parade.forEach((p, i) => later(2400 + i * 300, () => { $('friends').insertAdjacentHTML('beforeend', `<span>${p}</span>`); sfx.friend(); }));
   const cards = issue(level, g.result());
   const fresh = addToAlbum(cards, `${log.date} ${logId()}`);
+  try { const p = loadPlays(); p[logId()] = (p[logId()] || 0) + 1; localStorage.setItem(playsKey, JSON.stringify(p)); } catch { /* 저장이 막혀도 계속 */ }
   $('cards').innerHTML = cards.length ? cards.map(c => cardHtml(c).replace('tcard', `tcard${fresh.includes(c.id) ? ' new' : ''} facedown`)).join('') : '<p class="hint">이번 판에는 새 카드가 없어요</p>';
   const start = 2600 + parade.length * 300;
   [...$('cards').querySelectorAll('.tcard')].forEach((el, i) => later(start + i * 500, () => {
@@ -412,4 +437,7 @@ if (QA) {
 }
 
 loadModels().catch(err => console.error('모델을 불러오지 못했습니다', err));
-openRecord('A', 1).catch(err => { $('recTitle').textContent = `기록을 불러오지 못했습니다: ${err.message}`; });
+document.querySelectorAll('.qa-only').forEach(el => { el.hidden = !QA; });
+$('shelfBtn').addEventListener('click', openShelf);
+$('shelfAlbum').addEventListener('click', openAlbum);
+openRecord('A', 1).then(openShelf).catch(err => { $('recTitle').textContent = `기록을 불러오지 못했습니다: ${err.message}`; show('record'); });

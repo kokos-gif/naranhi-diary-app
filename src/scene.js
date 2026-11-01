@@ -3,8 +3,8 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { place } from './models.js';
-import { make } from './dinos.js';
-import { buildToys } from './toyscene.js';
+import { make } from './creatures.js';   // Quaternius 공룡 + 장난감 키트(거품·트레일러·익룡·비행기)
+import { buildRoadside } from './roadside.js';   // 11/02: 실제 고속도로 문법(장난감 마을 toyscene.js 는 보관)
 import { rngFrom } from './level.js';
 import { G as GFX, patch } from './gfx/matlib.js';
 import { Post } from './gfx/post.js';
@@ -229,7 +229,7 @@ export class Stage {
     this.first = true;
     distToCourse = makeField(lv.course, lv.L);
     this.buildTerrain();
-    this.toys = buildToys(this, groundH, distToCourse);   // 숲·마을·도시·목장·철길·울타리(장난감 키트)
+    this.toys = buildRoadside(this, groundH, distToCourse);   // 가드레일·방음벽·숲 띠·논밭·비닐하우스·먼 아파트(장난감 키트 모양)
     if (this.quality === 'high') {
       // 풀밭·들꽃: 길 밖(곡선에서 다른 구간 길도 피함)·키트 자리·휴게소 주차장 밖
       const keep = (s, u) => { const c = lv.course.sample(s), px = c.x - c.tz * u, pz = c.z + c.tx * u; return distToCourse(px, pz) > 8.7 && !this.toys.blocked(s, u) && !lv.rests.some(r => Math.abs(r.s - s) < 40 && u > 8 && u < 46); };
@@ -273,8 +273,8 @@ export class Stage {
 
   // 풍경 속 공룡(놀이와 무관): 먼 들판에서 풀 뜯는 무리, 하늘을 도는 익룡 떼. 모델은 6마리만 만들어 돌려 쓴다
   buildDecor() {
-    const kinds = ['bronto', 'trike', 'bronto', 'stego', 'bronto', 'trike'];
-    this.herd = kinds.map(k => { const d = make(k); d.root.scale.setScalar(k === 'bronto' ? 1.5 : 2.0); d.root.visible = false; this.root.add(d.root); return d; });
+    const kinds = ['bronto', 'para', 'para', 'bronto', 'para', 'trike'];
+    this.herd = kinds.map(k => { const d = make(k); d.root.scale.setScalar(k === 'bronto' ? 1.3 : 1.6); d.root.visible = false; this.root.add(d.root); return d; });
     this.flock = this.vehicle === 'plane' ? [] : [0, 1, 2, 3, 4].map(i => { const d = make(i % 2 ? 'ptero' : 'ptero-big'); d.root.scale.multiplyScalar(1.6); this.root.add(d.root); return d; });
   }
 
@@ -821,7 +821,7 @@ export class Stage {
       d.root.visible = sj > s - 150 && sj < s + 700;
       if (!d.root.visible) return;
       this.ground(d.root, sj, u, 0);
-      d.pose(i % 3 ? 'idle' : 'run', clk * 0.35 + i);
+      d.pose(i % 3 ? 'walk' : 'idle', clk + i);
     });
     this.flock.forEach((d, i) => {
       const a = this.clock * 0.35 + (i / 5) * Math.PI * 2;

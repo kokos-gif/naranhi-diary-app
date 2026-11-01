@@ -8,11 +8,13 @@ const BASE = './assets/models/';
 // assets/models/nature·city 파일은 지우지 않고 그대로 둔다(불러오지만 않음).
 export const LIST = {
   car: ['suv', 'sedan', 'van', 'taxi', 'truck', 'delivery', 'kart-oobi', 'cone'],
-  // 공룡은 three.js 장난감 모델(dinos.js)로 바꿨다(10/30). assets/models/dino 파일은 보관만 한다.
+  // 공룡: 11/02 대표 결정으로 Quaternius 리깅 모델(CC0)로 되돌렸다. 감싸는 쪽은 creatures.js(툰 재질·외곽선·동작 매핑).
+  dino: ['Velociraptor', 'Apatosaurus', 'Triceratops', 'Stegosaurus', 'Parasaurolophus'],
 };
 
 const store = {};
 let ready = null;
+export const model = name => store[name];   // 불러온 glTF 원본(creatures.js가 뼈대째 복제한다)
 
 export function loadModels() {
   ready ??= (async () => {

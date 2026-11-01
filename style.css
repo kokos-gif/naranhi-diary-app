@@ -20,6 +20,7 @@
 }
 html { font-size: clamp(16px, 1.25vw, 26px); }
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }   /* .field 같은 display:flex 가 hidden 을 이기지 않게 */
 html, body { margin: 0; height: 100%; overflow: hidden; color: var(--ink); font-family: var(--font); -webkit-font-smoothing: antialiased; background: var(--paper);
   font-feature-settings: "tnum" 1, "ss01" 1; word-break: keep-all; }
 button { font: inherit; color: inherit; cursor: pointer; border: 0; background: none; padding: 0; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
@@ -118,6 +119,32 @@ h2 { margin: 0; font-size: 1.65rem; letter-spacing: -.025em; line-height: 1.2; f
 .vehicle small { font-size: .72rem; color: var(--ink-3); font-weight: 700; }
 .vehicle.on { background: var(--accent-soft); box-shadow: inset 0 0 0 .14rem var(--accent); }
 .mode { display: none; }
+
+/* ───────── 보관함(첫 화면): 여정 한 줄 = 티켓 한 장 ───────── */
+.sheet.shelf { width: min(62rem, 100%); }
+.sheet.shelf .row-head { align-items: flex-start; }
+.sheet.shelf .sub { margin-top: .35rem; font-size: .9rem; }
+.shelf-list { display: flex; flex-direction: column; gap: .7rem; padding: 1.2rem 1.8rem 1.8rem; }
+.trip { display: grid; grid-template-columns: 5.2rem 1fr auto; align-items: center; gap: 1rem; width: 100%; text-align: left; padding: .9rem 1.1rem .9rem .9rem; border-radius: var(--r-l);
+  background: var(--cream); box-shadow: inset 0 0 0 .08rem var(--line), var(--shadow-s); transition: transform .12s, box-shadow .12s; position: relative; overflow: hidden; }
+.trip:hover { transform: translateY(-.08rem); }
+.trip:active { transform: translateY(.1rem); box-shadow: inset 0 0 0 .08rem var(--line); }
+.trip.fresh { background: linear-gradient(135deg, var(--cream), #fff4ea); box-shadow: inset 0 0 0 .12rem rgba(255, 107, 74, .45), var(--shadow-s); }
+.trip-date { display: flex; flex-direction: column; align-items: center; justify-content: center; aspect-ratio: 1; border-radius: var(--r-m); background: var(--ink); color: #fff; line-height: 1; }
+.trip-date b { font-size: 1.25rem; letter-spacing: -.03em; }
+.trip-date small { font-size: .72rem; opacity: .75; margin-top: .3rem; font-weight: 800; }
+.trip.fresh .trip-date { background: var(--accent); }
+.trip-body { display: flex; flex-direction: column; gap: .35rem; min-width: 0; }
+.trip-body > b { font-size: 1.2rem; letter-spacing: -.02em; }
+.trip-body small { font-size: .74rem; color: var(--ink-3); font-weight: 700; }
+.trip-facts { display: flex; flex-wrap: wrap; gap: .3rem; }
+.trip-facts i { font-style: normal; font-size: .74rem; font-weight: 800; color: var(--ink-2); background: var(--paper-2); padding: .18rem .55rem; border-radius: 999px; }
+.trip-tail { display: flex; align-items: center; gap: .9rem; text-align: right; }
+.trip-tail > em { font-style: normal; display: block; font-size: .72rem; color: var(--ink-3); font-weight: 800; }
+.trip-tail > em.new { color: var(--accent); }
+.trip-tail > b { display: block; font-size: .95rem; }
+.trip-tail .chev { width: .8rem; height: .8rem; border: solid var(--ink-3); border-width: .2rem .2rem 0 0; transform: rotate(45deg); margin-right: .3rem; }
+.setup-pane .row { margin-top: 0; }
 
 /* ───────── 게임 화면 ───────── */
 #game { padding: 0; background: #a8dcfb; }
