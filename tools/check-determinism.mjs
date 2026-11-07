@@ -29,7 +29,7 @@ for (const id of ['A1', 'A2', 'B1', 'B2']) {
   const ca = issue(a, fixedResult(a)).map(c => c.id + ':' + c.why), cb = issue(b, fixedResult(b)).map(c => c.id + ':' + c.why);
   const cardOk = JSON.stringify(ca) === JSON.stringify(cb);
   // 추억 카드(놀이 없이 남는 한 장)도 같은 기록이면 같은 색이어야 한다
-  const [ma, mb] = [memoryCard(a.log), memoryCard(b.log)], memOk = ma.mood === mb.mood && ma.title === mb.title;
+  const [ma, mb] = [memoryCard(a.log), memoryCard(b.log)], memOk = ma.mood === mb.mood && ma.title === mb.title && ma.line === mb.line;
   if (ha !== hb || !cardOk || !memOk) fail++;
   seen[id] = { level: ha, cards: hash(JSON.stringify(ca)) };
   console.log(`${id} ${a.mode.padEnd(6)} 판 ${ha} ${ha === hb ? '=' : '≠'} ${hb} · 카드 ${ca.length}장 ${cardOk ? '같음' : '다름'} · 추억 ${ma.mood}${memOk ? '' : '(다름!)'} · 고리 ${a.rings.length} 익룡 ${a.enemies.length} 장애물 ${a.obstacles.length} 보스 ${a.bosses.map(x => x.kind).join(',') || '없음'} · 칩 ${a.chips.length} · 가능 카드 ${possible(a).join(' ')}`);

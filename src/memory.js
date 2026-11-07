@@ -16,13 +16,27 @@ export function moodOf(log) {
   return h >= 18 || h < 6 ? 'night' : h >= 16 ? 'dusk' : 'day';
 }
 const DOW = ['일', '월', '화', '수', '목', '금', '토'];
+// 차의 한 줄(글루온 11/07: 일기의 화자는 우리 차). 신호에서 온 사실만, 기록 → 문장 틀이라 같은 기록이면 같은 문장. 생성형 아님.
+// 규칙: 와이퍼는 추정이라 "같아", 얼굴·이모지 없음, 한 줄.
+const MOOD_LINE = { rain: '비 오는 길이었던 것 같아', night: '어두운 길을 달렸어', dusk: '노을 보며 달렸어', day: '맑은 낮에 달렸어' };
+export function carLine(log) {
+  const s = log.summary ?? {}, parts = [MOOD_LINE[moodOf(log)]];
+  if (s.tunnels) parts.push(`터널 ${['', '하나', '둘', '셋', '넷'][s.tunnels] ?? s.tunnels + '개'} 지났어`);
+  if (s.rests) parts.push(`휴게소에 들렀어`);
+  const st = log.stop ?? {};
+  if (st.kind === 'charge') parts.push(`${st.min ? st.min + '분 ' : ''}충전하며 쉬었어`);
+  else if (st.kind === 'fuel') parts.push(`주유하고 ${st.min ? st.min + '분 ' : ''}쉬었어`);
+  else parts.push(`${log.to}에 도착해서 주차했어`);
+  return parts.join(', ') + '.';
+}
+export const CAR_THANKS = '고마워, 오늘 길 잘 지켜줬어.';
 export function memoryCard(log) {
   const mood = moodOf(log), m = MOOD[mood];
   const h = Math.floor(log.durationMin / 60), mm = Math.round(log.durationMin % 60);
   return {
     id: `mem-${log.id}`, mood, moodName: m.name, tone: m.tone,
     date: log.date, dow: DOW[new Date(log.date + 'T00:00:00').getDay()], start: log.start,
-    title: `${log.to}에 간 길`, from: log.from, to: log.to,
+    title: `${log.to}에 간 길`, from: log.from, to: log.to, line: carLine(log),
     facts: [`${h ? h + '시간 ' : ''}${mm}분`, `${log.totalKm.toFixed(0)}km`, `${m.name} · ${m.tone}`],
   };
 }
@@ -34,5 +48,6 @@ export function memCardHtml(c, { stamped = false, plays = 0, size = 'mini', dela
     <small class="mem-date">${c.date.slice(5).replace('-', '/')} <i>${c.dow}</i></small>
     <b class="mem-title">${c.title}</b>
     <em class="mem-sub">${size === 'big' ? `${c.from} → ${c.to} · ${c.start} 출발` : c.moodName}</em>
+    ${size === 'big' ? `<q class="mem-line">${c.line}</q>` : ''}
     ${stamp}</div>`;
 }

@@ -6,7 +6,7 @@ import { Stage } from './scene.js';
 import { makeMap } from './map2d.js';
 import { makeSignals, panelText } from './signals.js';
 import { CARDS, issue, possible, loadAlbum, addToAlbum } from './cards.js';
-import { memoryCard, memCardHtml } from './memory.js';
+import { memoryCard, memCardHtml, CAR_THANKS } from './memory.js';
 import { STYLE1 as SKIN } from './skins.js';
 import { loadModels } from './models.js';
 import { sfx, setMusic, stopMusic } from './fx.js';
@@ -316,7 +316,8 @@ function showResult(g) {
   // 오늘의 추억 카드에 도장: 카드가 다 뒤집힌 뒤에 찍힌다
   const stampAt = start + cards.length * 500 + 500, plays = loadPlays()[logId()] || 1;
   $('memSlot').innerHTML = memCardHtml(memoryCard(log), { stamped: true, plays, size: 'big', delay: stampAt });
-  later(stampAt, () => sfx.newCard());
+  $('memSay').textContent = '';
+  later(stampAt, () => { sfx.newCard(); $('memSay').textContent = CAR_THANKS; });   // 도장이 찍히면 차가 답한다(글루온: 차가 화자)
   show('result');
 }
 
