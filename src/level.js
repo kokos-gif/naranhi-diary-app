@@ -1,10 +1,10 @@
-// 기록 → 도로·가족 차 경로·사건·상대·보스 배치. 규칙만 쓴다: 같은 기록이면 언제나 같은 판이 나온다.
+// 기록 → 도로·우리 차 경로·사건·상대·보스 배치. 규칙만 쓴다: 같은 기록이면 언제나 같은 판이 나온다.
 // 좌표계: s = 도로를 따라간 거리, x = 오른쪽(+) 옆 거리, y = 땅에서의 높이.
 // 1구간(서울→평택) = 공룡 잡기, 2구간(평택→대전) = 길 따라가기.
 export const V = 40, T_DRIVE = 165, T_END = 180, LANE = 3.5, DAD_AHEAD = 30;
 export const MODES = {
-  dino: { name: '공룡 잡기', goal: '가족 차로 달려오는 공룡을 물풍선으로 잡아 도감 카드를 모아요' },
-  follow: { name: '길 따라가기', goal: '가족 차가 남긴 빛나는 바퀴 자국을 그대로 따라가요' },
+  dino: { name: '공룡 잡기', goal: '우리 차로 달려오는 공룡을 물풍선으로 잡아 도감 카드를 모아요' },
+  follow: { name: '길 따라가기', goal: '우리 차가 남긴 빛나는 바퀴 자국을 그대로 따라가요' },
 };
 // 페이즈(재미 지침 P1-4): 랩터 파도 간격(초)·마릿수·양쪽 동시 돌진·음악
 export const PHASES = [
@@ -14,7 +14,7 @@ export const PHASES = [
   { until: 165, name: '마지막 도전', waveGap: 2.5, waveN: 3, both: true, music: 'rush' },
   { until: Infinity, name: '도착 주차', waveGap: 0, waveN: 0, music: 'calm' },
 ];
-// 공룡 종류(신규 ①): 체력(물풍선 몇 개면 잡히나)·옆으로 다가오는 속도·가족 차 쪽으로 달려오는 속도(m/s). 파도 번호로 정해진다(난수 없음)
+// 공룡 종류(신규 ①): 체력(물풍선 몇 개면 잡히나)·옆으로 다가오는 속도·우리 차 쪽으로 달려오는 속도(m/s). 파도 번호로 정해진다(난수 없음)
 // 실측 뒤 조정(10/30): 보통 hp 2→1, 큰 3→2 — 파도 3마리를 1.7초에 막으려면 풍선 6개가 필요해 숙련도 생명이 5번 바닥났다
 export const RAPTOR = { mid: { hp: 1, speed: 7, run: 6 }, small: { hp: 1, speed: 9, run: 8 }, big: { hp: 2, speed: 5, run: 4 } };
 // 보스(P1-3): 체력·패턴 길이(초)
@@ -71,7 +71,7 @@ export function buildLevel(log) {
   const straight = longestStraight(course, L);
   if (straight) straight.km = ((straight.s2 - straight.s1) / L) * (log.endDist / 1000);
 
-  // 고리: 가족 차 바퀴 자국 위. 길 따라가기는 더 촘촘하다.
+  // 고리: 우리 차 바퀴 자국 위. 길 따라가기는 더 촘촘하다.
   const rings = [];
   const gap = mode === 'follow' ? 40 : 60;
   for (let s = 80; s <= V * T_DRIVE - 20; s += gap) rings.push({ s, x: dad(s), y: 1.3, gold: null, state: 0 });
@@ -103,13 +103,13 @@ export function buildLevel(log) {
   const OBS_GAP = [0, 3.4, 2.4, 1.5];
   if (mode === 'dino') {
     for (let t = 22; t < 162;) { const s = V * t; obstacles.push({ kind: 'cone', s, x: dad(s) + (rng() < 0.5 ? -1 : 1) * LANE }); t += OBS_GAP[phaseAt(t)] * (0.8 + rng() * 0.4); }
-    // 연습 공룡(조작 익히기): 3초 랩터 · 6초 꼬마 랩터 둘(양쪽) · 9초 큰 랩터. 천천히 길로 나오고, 가족 차에 닿아도 생명은 그대로
+    // 연습 공룡(조작 익히기): 3초 랩터 · 6초 꼬마 랩터 둘(양쪽) · 9초 큰 랩터. 천천히 길로 나오고, 우리 차에 닿아도 생명은 그대로
     // (10/31: 꼬마 랩터만 셋이라 지루했다 → 세 종류를 처음부터 다 보여 준다)
     for (const [t, kind, sides] of [[3, 'mid', [-1]], [6, 'small', [1, -1]], [9, 'big', [1]]]) {
       for (const sd of sides) enemies.push({ s: V * t + DAD_AHEAD + 150, side: sd, x: sd * 9, y: 0, kind, ...RAPTOR[kind], speed: 5, run: 3, practice: true, state: 'wait', off: rng() * 6, ft: 0, wave: -1 });
     }
-    // 공룡 파도(P0-1): 길가 풀숲(x=±9)에서 기다리다 가족 차가 다가오면 가족 차로 달려든다.
-    // 파도 시각 t에 예고가 뜨도록 자리 s = 그때 가족 차 위치 + 예고 거리(150m)
+    // 공룡 파도(P0-1): 길가 풀숲(x=±9)에서 기다리다 우리 차가 다가오면 우리 차로 달려든다.
+    // 파도 시각 t에 예고가 뜨도록 자리 s = 그때 우리 차 위치 + 예고 거리(150m)
     let w = 0;
     for (let t = 12; t < 158; w++) {
       const ph = PHASES[phaseAt(t)], s0 = V * t + DAD_AHEAD + 150;
@@ -137,11 +137,11 @@ export function buildLevel(log) {
   obstacles.sort((a, b) => a.s - b.s);
 
   // 사건 칩: 기록 사건을 기록 시각과 함께 보여 준다. 급제동은 운전 행동이라 칩으로 띄우지 않는다.
-  const chips = [{ s: 20, key: 'start', text: `가족 차는 ${log.start}에 ${log.from}을 출발했어` }];
-  tunnels.forEach(t => chips.push({ s: t.s1 - 30, key: 'tunnel', text: `가족 차: 터널 진입 (기록 ${clockOf(log, t.t)})` }));
-  rests.forEach(r => chips.push({ s: r.s - 120, key: 'rest', text: `가족 차: 휴게소 ${r.min}분 (기록 ${clockOf(log, r.t)})` }));
-  rains.forEach(r => chips.push({ s: r.s1, key: 'rain', text: `가족 차: 비 시작 (기록 ${clockOf(log, r.t)})` }));
-  marks.filter(m => m.kind === 'window_open').forEach(m => chips.push({ s: m.s - 40, key: 'window', text: `가족 차 창문이 열렸어 (기록 ${clockOf(log, m.t)})` }));
+  const chips = [{ s: 20, key: 'start', text: `우리 차는 ${log.start}에 ${log.from}을 출발했어` }];
+  tunnels.forEach(t => chips.push({ s: t.s1 - 30, key: 'tunnel', text: `우리 차: 터널 진입 (기록 ${clockOf(log, t.t)})` }));
+  rests.forEach(r => chips.push({ s: r.s - 120, key: 'rest', text: `우리 차: 휴게소 ${r.min}분 (기록 ${clockOf(log, r.t)})` }));
+  rains.forEach(r => chips.push({ s: r.s1, key: 'rain', text: `우리 차: 비 시작 (기록 ${clockOf(log, r.t)})` }));
+  marks.filter(m => m.kind === 'window_open').forEach(m => chips.push({ s: m.s - 40, key: 'window', text: `우리 차 창문이 열렸어 (기록 ${clockOf(log, m.t)})` }));
   if (straight && mode === 'dino') chips.push({ s: straight.s1, key: 'straight', text: `긴 직선 길 ${Math.round(straight.km * 10) / 10}km · 뭔가 달려와요!` });
   const end = log.stop;
   chips.push({ s: V * T_DRIVE - 10, key: 'end', text: end.kind === 'charge' ? `${log.to} 충전소 · 충전 ${end.from}% → ${end.to}%` : end.kind === 'fuel' ? `${log.to} 주유소 · 주유 ${end.min}분` : `${log.to} 도착 · 주차선 가운데에 세워요` });
@@ -153,7 +153,7 @@ export function buildLevel(log) {
   };
 }
 
-// 가족 차 차선: 기록 궤적의 굽은 정도에서 나온다. 많이 굽은 곳에서 옆 차선으로 옮긴다(속도·깜빡이는 쓰지 않는다).
+// 우리 차 차선: 기록 궤적의 굽은 정도에서 나온다. 많이 굽은 곳에서 옆 차선으로 옮긴다(속도·깜빡이는 쓰지 않는다).
 function makeDadLane(course, L) {
   const DS = 5, n = Math.ceil((L + 400) / DS), k = new Float64Array(n);
   const head = s => { const c = course.sample(s); return Math.atan2(c.tx, c.tz); };

@@ -6,6 +6,7 @@ import { Stage } from './scene.js';
 import { makeMap } from './map2d.js';
 import { makeSignals, panelText } from './signals.js';
 import { CARDS, issue, possible, loadAlbum, addToAlbum } from './cards.js';
+import { memoryCard, memCardHtml } from './memory.js';
 import { STYLE1 as SKIN } from './skins.js';
 import { loadModels } from './models.js';
 import { sfx, setMusic, stopMusic } from './fx.js';
@@ -37,10 +38,11 @@ async function openShelf() {
     const id = SHELF[i], h = Math.floor(lg.durationMin / 60), m = Math.round(lg.durationMin % 60), n = plays[id] || 0;
     const stop = { charge: `충전 ${lg.stop.from}% → ${lg.stop.to}%`, fuel: `주유 ${lg.stop.min}분`, park: '도착 주차' }[lg.stop.kind];
     const facts = [`${lg.start} 출발`, `${h ? h + '시간 ' : ''}${m}분`, `${lg.totalKm.toFixed(0)}km`, stop, lg.summary.rains ? '비' : '', lg.summary.tunnels ? `터널 ${lg.summary.tunnels}` : '', lg.summary.rests ? `휴게소 ${lg.summary.rests}` : ''].filter(Boolean);
+    // 왼쪽은 추억 카드(놀이 없이도 남는 한 장). 놀았으면 도장이 찍혀 있다
     return `<button class="trip${n ? '' : ' fresh'}" data-trip="${id}">
-      <span class="trip-date"><b>${lg.date.slice(5).replace('-', '/')}</b><small>${['일', '월', '화', '수', '목', '금', '토'][new Date(lg.date + 'T00:00:00').getDay()]}</small></span>
+      ${memCardHtml(memoryCard(lg), { stamped: n > 0, plays: n })}
       <span class="trip-body"><b>${lg.from} → ${lg.to}</b><span class="trip-facts">${facts.map(f => `<i>${f}</i>`).join('')}</span><small>${lg.vehicle?.energy === 'ev' ? '전기차' : '휘발유차'} · ${lg.synthetic ? '시연용 가상 기록' : '차가 기록'} · ${lg.leg === 2 ? '길 따라가기' : '공룡 잡기'}</small></span>
-      <span class="trip-tail">${n ? `<em>${n}번 놀았어</em><b>카드 ${cards(id)}장</b>` : '<em class="new">새 판!</em><b>아직 안 한 길</b>'}<i class="chev"></i></span>
+      <span class="trip-tail">${n ? `<em>${n}번 놀았어 · 도장 붙음</em><b>카드 ${cards(id)}장</b>` : '<em class="new">새 판!</em><b>추억 카드만 있어요</b>'}<i class="chev"></i></span>
     </button>`;
   }).join('');
   const total = logs.filter(Boolean).length;
@@ -110,7 +112,7 @@ const hooks = {
   chip,
   ring: r => sfx.ring(!!r.gold),
   hit: () => { sfx.hit(); stage.shake = 0.35; flash(); },
-  // 출발 3초: 3·2·1 → 출발! + 가족 차 경적, 아이 차 앞바퀴 들썩
+  // 출발 3초: 3·2·1 → 출발! + 우리 차 경적, 아이 차 앞바퀴 들썩
   count: n => {
     sfx.count(n);
     $('count').classList.toggle('go', n === 0);
@@ -123,7 +125,7 @@ const hooks = {
   shot: tapped => (tapped ? sfx.big() : sfx.shot()),
   splashAt: (s, x, y) => stage.splash(s, x, (y ?? 0) + 0.6, 0.5),
   splash: (e, boss) => { sfx.splash(); stage.splash(e.s, e.cx, (e.y ?? 0) + (boss ? 4 : 2)); stage.bump = 0.15; },
-  // 잡기: 거품에 갇혀 트레일러로. 가족 차 바로 앞이면 아슬아슬(슬로모·감사 경적)
+  // 잡기: 거품에 갇혀 트레일러로. 우리 차 바로 앞이면 아슬아슬(슬로모·감사 경적)
   capture: (e, pts, save) => {
     sfx.catch();
     if (save) { sfx.save(); setTimeout(sfx.thanks, 200); slowT = 0.3; pop(e.s, e.cx, (e.y ?? 0) + 3, `아슬아슬! +${pts}`, 'save'); }
@@ -189,7 +191,7 @@ async function start() {
 function go() {
   $('intro').hidden = true;
   paused = false;
-  toast(level.mode === 'dino' ? '공룡이 가족 차로 달려와요! 노란 과녁에 들어오면 톡!' : '빛나는 바퀴 자국 위를 달려요!', 3000);
+  toast(level.mode === 'dino' ? '공룡이 우리 차로 달려와요! 노란 과녁에 들어오면 톡!' : '빛나는 바퀴 자국 위를 달려요!', 3000);
   last = performance.now();
   raf = requestAnimationFrame(loop);
 }
@@ -263,7 +265,7 @@ document.addEventListener('click', e => { const t = e.target.closest('[data-flip
 function brag(g) {
   if (level.mode !== 'dino') return `내가 바퀴 자국을 ${Math.round(g.onTrailTime)}초나 따라갔어!`;
   if (g.bossesBeaten.length) return `내가 ${g.bossesBeaten.map(k => BOSS_NAME[k]).join('·')}를 잡았어!`;
-  if (g.saves >= 5) return `가족 차 바로 앞에서 ${g.saves}번이나 잡았어!`;
+  if (g.saves >= 5) return `우리 차 바로 앞에서 ${g.saves}번이나 잡았어!`;
   return `내가 공룡 ${g.caught}마리 잡았어!`;
 }
 
@@ -277,8 +279,8 @@ function showResult(g) {
   $('stars').textContent = '☆☆☆';
   for (let i = 1; i <= g.grade; i++) later(1200 + i * 350, () => { $('stars').textContent = '★'.repeat(i) + '☆'.repeat(3 - i); sfx.count(0); });
   $('resTitle').textContent = level.mode === 'dino'
-    ? ['', '가족 차를 따라왔어요', '가족 차를 잘 지켰어요', '가족 차를 완벽하게 지켰어요'][g.grade]
-    : ['', '가족 차 길을 따라왔어요', '가족 차 바퀴 자국을 잘 따라갔어요', '가족 차 길을 똑같이 달렸어요'][g.grade];
+    ? ['', '우리 차를 따라왔어요', '우리 차를 잘 지켰어요', '우리 차를 완벽하게 지켰어요'][g.grade]
+    : ['', '우리 차 길을 따라왔어요', '우리 차 바퀴 자국을 잘 따라갔어요', '우리 차 길을 똑같이 달렸어요'][g.grade];
   $('brag').textContent = brag(g);
   $('resList').innerHTML = [
     ['점수', '<b id="scoreUp">0</b>'],
@@ -310,7 +312,11 @@ function showResult(g) {
   }));
   const places = [`터널 ${s.tunnels}개`, s.rests ? `휴게소 ${s.rests}곳` : '', s.rains ? '비 오는 길' : ''].filter(Boolean).join(', ');
   const endTxt = { charge: '충전 중인', fuel: '주유 중인', park: '주차한' }[log.stop.kind];
-  $('journey').textContent = `${log.date} ${log.start}, 가족 차가 달린 ${log.from}→${log.to} ${Math.round(log.endDist / 1000)}km를 함께 달렸어. ${places}을 지나 가족 차가 ${endTxt} ${log.to}에 도착했어.`;
+  $('journey').textContent = `${log.date} ${log.start}, 우리 차가 달린 ${log.from}→${log.to} ${Math.round(log.endDist / 1000)}km를 함께 달렸어. ${places}을 지나 우리 차가 ${endTxt} ${log.to}에 도착했어.`;
+  // 오늘의 추억 카드에 도장: 카드가 다 뒤집힌 뒤에 찍힌다
+  const stampAt = start + cards.length * 500 + 500, plays = loadPlays()[logId()] || 1;
+  $('memSlot').innerHTML = memCardHtml(memoryCard(log), { stamped: true, plays, size: 'big', delay: stampAt });
+  later(stampAt, () => sfx.newCard());
   show('result');
 }
 
@@ -410,13 +416,13 @@ $('albumBack').addEventListener('click', () => openRecord());
 function qaTable() {
   const lv = level, s = log.summary, ok = v => (v ? '✔' : '—');
   const rows = [
-    ['좌표 궤적', `${log.records.length}점 · ${log.totalKm.toFixed(1)}km`, `도로 곡선 · 가족 차 차선 · 미니맵`, '—'],
+    ['좌표 궤적', `${log.records.length}점 · ${log.totalKm.toFixed(1)}km`, `도로 곡선 · 우리 차 차선 · 미니맵`, '—'],
     ['출발 시각', `${log.start}`, `하늘 ${({ day: '낮', dusk: '노을', night: '밤' })[lv.daypart]}`, lv.chips[0].text],
     ['터널', `${s.tunnels}개`, `터널 ${lv.tunnels.length} · 금색 고리 ${lv.rings.filter(r => r.gold === 'tunnel').length} · 브론토 ${ok(lv.bosses.some(b => b.kind === 'bronto'))}`, lv.chips.find(c => c.key === 'tunnel')?.text ?? '—'],
     ['휴게소', `${s.rests}곳`, `휴게소 장면 · 보급 고리 ${lv.rings.filter(r => r.gold === 'rest').length}`, lv.chips.find(c => c.key === 'rest')?.text ?? '—'],
     ['비', `${s.rains}구간`, `비·흐림 · 스테고 ${ok(lv.bosses.some(b => b.kind === 'stego'))} · 물웅덩이 ${lv.obstacles.filter(o => o.kind === 'puddle').length}`, lv.chips.find(c => c.key === 'rain')?.text ?? '—'],
     ['창문', `${s.windows}번`, `깃발 ${lv.marks.filter(m => m.kind === 'window_open').length * 4}개`, lv.chips.find(c => c.key === 'window')?.text ?? '—'],
-    ['급제동', `${lv.marks.filter(m => m.kind === 'hard_brake').length}번`, '가족 차 브레이크등 · 구름 띠(연출만)', '칩 없음(운전 행동)'],
+    ['급제동', `${lv.marks.filter(m => m.kind === 'hard_brake').length}번`, '우리 차 브레이크등 · 구름 띠(연출만)', '칩 없음(운전 행동)'],
     ['기어 P/D', sig.gear, 'P면 놀이 열림 · D면 잠금', `잠금까지 ${lockMs ?? '-'}ms`],
     ['구간 끝 정차', log.stop.kind, `신호 패널 "${panelText(sig, log)}" · 도착 장소`, lv.chips.find(c => c.key === 'end')?.text],
     ['주행거리', `${log.totalKm.toFixed(1)}km`, `랩터 ${lv.enemies.length}마리(×${lv.crowd.toFixed(2)})`, '—'],

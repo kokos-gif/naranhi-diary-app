@@ -66,7 +66,7 @@ export function makeMap(canvas, log, { big = false } = {}) {
       ctx.drawImage(base, 0, 0);
       if (dist == null) return;
       const [x, y] = P(pointAtDist(log, dist));
-      // 지금 자리: 빨간 가족 차 점 + 퍼지는 고리
+      // 지금 자리: 빨간 우리 차 점 + 퍼지는 고리
       const pulse = (performance.now() / 900) % 1;
       ctx.strokeStyle = `rgba(255,90,78,${1 - pulse})`; ctx.lineWidth = 4 * k; ctx.beginPath(); ctx.arc(x, y, (12 + pulse * 18) * k, 0, Math.PI * 2); ctx.stroke();
       ctx.fillStyle = '#ff5a4e'; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 5 * k;

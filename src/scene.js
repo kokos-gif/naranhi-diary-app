@@ -1,4 +1,4 @@
-// three.js 장면: 지형·장소·고리·상대·장애물·아이 차·가족 차. 게임 상태를 그리기만 하고 규칙은 모른다.
+// three.js 장면: 지형·장소·고리·상대·장애물·아이 차·우리 차. 게임 상태를 그리기만 하고 규칙은 모른다.
 // 그래픽 교체(툰·그림자·후처리)는 2단계에서 한다. 지금은 임시 모양이다.
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
@@ -69,7 +69,7 @@ function label(text, { w = 14, color = '#1f2a33', bg = 'rgba(246,243,234,.95)' }
   return sp;
 }
 
-// 임시 차: 아이 호위차(작고 둥근 색)와 가족 차(패밀리 SUV 실루엣). 실차 디자인은 쓰지 않는다.
+// 임시 차: 아이 호위차(작고 둥근 색)와 우리 차(패밀리 SUV 실루엣). 실차 디자인은 쓰지 않는다.
 function makeKidCar(color) {
   const g = makeCar(color);
   g.scale.set(0.8, 0.8, 0.7);
@@ -249,7 +249,7 @@ export class Stage {
     this.buildRain();
   }
 
-  // 길 따라가기: 가족 차가 남긴 빛나는 바퀴 자국(기록 궤적 위 가족 차 차선)
+  // 길 따라가기: 우리 차가 남긴 빛나는 바퀴 자국(기록 궤적 위 우리 차 차선)
   buildTrail() {
     const lv = this.lv, n = Math.ceil(lv.L / 3);
     const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(0.5, 0.06, 2), new THREE.MeshBasicMaterial({ color: '#ffd45a', transparent: true, opacity: 0.85 }), n * 2);
@@ -400,7 +400,7 @@ export class Stage {
       const pump = new THREE.Mesh(new THREE.BoxGeometry(1.2, 2.6, 0.8), lam(kind === 'charge' ? '#2f9e6a' : '#d9534f')); pump.position.set(3.2, 1.3, 0); station.add(pump);
     }
     R.add(this.ground(station, lv.L, 14, 0));
-    const endText = { charge: '충전소 · 가족 차 충전 중', fuel: '주유소 · 가족 차 주유 중', park: '도착 주차장' }[kind];
+    const endText = { charge: '충전소 · 우리 차 충전 중', fuel: '주유소 · 우리 차 주유 중', park: '도착 주차장' }[kind];
     R.add(this.ground(label(endText, { w: 26 }), lv.L, 14, 13));
     R.add(this.ground(label(lv.log.to, { w: 14 }), lv.L + 60, 0, 20));
 
@@ -473,7 +473,7 @@ export class Stage {
 
   buildActors() {
     const c = this.skin.colors;
-    // 아이 탈것: 자동차 = 카트(물풍선 대포를 얹음) · 비행기 = 장난감 프로펠러기(dinos.js). 가족 차 = SUV.
+    // 아이 탈것: 자동차 = 카트(물풍선 대포를 얹음) · 비행기 = 장난감 프로펠러기(dinos.js). 우리 차 = SUV.
     let kid;
     if (this.vehicle === 'plane') { this.kidPlane = make('kid-plane'); kid = new THREE.Group(); this.kidPlane.root.scale.setScalar(1.4); kid.add(this.kidPlane.root); }
     else {
@@ -486,17 +486,17 @@ export class Stage {
     }
     kid.traverse(o => { if (o.isMesh) o.castShadow = true; });
     this.player = { g: kid };
-    // 가족 차가 끄는 공룡 트레일러(잡은 공룡이 여기 탄다). 낮은 짐칸이라 가족 차를 가리지 않는다
+    // 우리 차가 끄는 공룡 트레일러(잡은 공룡이 여기 탄다). 낮은 짐칸이라 우리 차를 가리지 않는다
     this.trailer = make('trailer'); this.trailer.root.scale.setScalar(1.0);
     this.minis = []; this.miniSlots = [[-0.55, -0.9], [0.55, -0.9], [-0.55, 0.1], [0.55, 0.1], [-0.55, 1.0], [0.55, 1.0]];
     this.root.add(this.trailer.root);
     this.caughtShown = -1;
-    // 가족 차: 절차 모델(클리어코트 도장·지붕 짐함·전조등). 아이 차보다 훨씬 크게(10/31)
+    // 우리 차: 절차 모델(클리어코트 도장·지붕 짐함·전조등). 아이 차보다 훨씬 크게(10/31)
     const fam = makeFamilyCar(this.skin.colors.dad ?? '#ff5a4e');
     fam.g.scale.setScalar(1.3);
     this.dadCar = { g: fam.g, brakeMat: fam.brakeMat, wheels: fam.wheels };
-    const tag = label('♥ 가족 차', { w: 8, color: '#e0525a' }); tag.position.set(0, 4.3, 0); this.dadCar.g.add(tag);
-    // 가족 차 발밑 빛 원: 어디 있는지 늘 보이게
+    const tag = label('♥ 우리 차', { w: 8, color: '#e0525a' }); tag.position.set(0, 4.3, 0); this.dadCar.g.add(tag);
+    // 우리 차 발밑 빛 원: 어디 있는지 늘 보이게
     this.dadGlow = new THREE.Mesh(new THREE.RingGeometry(3.2, 4.0, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ffd23f', transparent: true, opacity: 0.55, depthWrite: false, fog: false }));
     this.dadGlow.position.y = 0.12; this.dadCar.g.add(this.dadGlow);
     this.root.add(this.player.g, this.dadCar.g);
@@ -576,7 +576,7 @@ export class Stage {
     const lv = this.lv, t = game.t, s = game.s, [v0, v1, v2, v3] = this.v;
     const near = os => os > s - 12 && os < s + 330;
 
-    // 아이 차와 가족 차. 가족 차는 기록 궤적 위 차선(lv.dad)을 일정 속도로 앞서 간다.
+    // 아이 차와 우리 차. 우리 차는 기록 궤적 위 차선(lv.dad)을 일정 속도로 앞서 간다.
     const pl = this.player, plane = this.vehicle === 'plane', ky = plane ? game.y : 0.05, ks = game.ks ?? s;
     this.clock += dt;
     GFX.uTime.value = this.clock;
@@ -593,16 +593,16 @@ export class Stage {
     const dx = parking ? 4 : lv.dad(ds);
     this.dadCar.g.position.copy(this.at(ds, dx, 0.05, v0));
     this.dadCar.g.lookAt(this.at(ds + 6, parking ? dx : lv.dad(ds + 6), 0.05, v1));
-    // 가족 차 놀람(P0-1): 브레이크등 0.6초 + 차체 스쿼시
+    // 우리 차 놀람(P0-1): 브레이크등 0.6초 + 차체 스쿼시
     const sp = this.clock - this.surpriseT, surprised = sp < 0.6;
     this.dadCar.g.scale.set(1, surprised ? 1 - 0.18 * Math.sin((sp / 0.6) * Math.PI) : 1, 1);
-    // 가족 차 브레이크등: 급제동 기록 지점(연출만, 점수와 무관)
+    // 우리 차 브레이크등: 급제동 기록 지점(연출만, 점수와 무관)
     const braking = lv.marks.some(mk => mk.kind === 'hard_brake' && Math.abs(mk.s - ds) < 25) || parking || surprised;
     this.dadCar.brakeMat.color.set(braking ? '#ff3b30' : '#6b1d1d');
     this.dadCar.brakeMat.emissiveIntensity = braking ? 3 : 0.25;
     for (const w of this.dadCar.wheels) w.rotation.x += (parking ? 0 : lv.V) * dt / 0.6;
     this.dadGlow.material.opacity = 0.35 + Math.sin(this.clock * 4) * 0.15;
-    // 트레일러: 가족 차 뒤를 따라온다. 잡은 공룡 수를 머리 위에 띄운다
+    // 트레일러: 우리 차 뒤를 따라온다. 잡은 공룡 수를 머리 위에 띄운다
     const ts = ds - 7.4, tx = parking ? dx : lv.dad(ts);
     this.trailer.root.position.copy(this.at(ts, tx, 0.05, v0));
     this.trailer.root.lookAt(this.at(ds, dx, 0.05, v1));
@@ -636,7 +636,7 @@ export class Stage {
       else if (r.gold) v.m.rotateZ(dt * 1.5);
     }
 
-    // 공룡: 풀숲에서 기다림 → 예고(제자리 들썩) → 가족 차로 달려듦(달리는 쪽을 본다) →
+    // 공룡: 풀숲에서 기다림 → 예고(제자리 들썩) → 우리 차로 달려듦(달리는 쪽을 본다) →
     // 물풍선 맞을 때마다 거품이 차오름 → 다 차면 거품에 갇혀 떠올라 트레일러로 날아감
     const dadX = lv.dad(ds), clk = this.clock, foe = plane ? 'ptero' : 'raptor';
     for (const v of this.enemies) {
@@ -666,7 +666,7 @@ export class Stage {
         R.scale.setScalar(sc);
         v.d.pose(plane ? 'fly' : 'run', clk);
       } else if (e.state === 'charge') {
-        // 달리는 방향(길을 거슬러 가족 차 쪽 + 옆으로)을 본다 — 뒤로 걷지 않는다
+        // 달리는 방향(길을 거슬러 우리 차 쪽 + 옆으로)을 본다 — 뒤로 걷지 않는다
         R.position.copy(this.at(e.s, e.cx, y, v0));
         R.lookAt(this.at(e.s - (e.run ?? 6), e.cx + (e.vx ?? 0), y, v1));
         R.scale.setScalar(sc);
@@ -692,7 +692,7 @@ export class Stage {
       } else if (v.bub) v.bub.root.visible = false;
     }
 
-    // 보스: 길가에서 기다림 → 패턴 중엔 가족 차 앞에서 움직임 → 잡으면 거품에 갇혀 트레일러 위에 떠서 따라온다
+    // 보스: 길가에서 기다림 → 패턴 중엔 우리 차 앞에서 움직임 → 잡으면 거품에 갇혀 트레일러 위에 떠서 따라온다
     const B = game.boss;
     this.laneWarn.visible = false;
     for (const v of this.brontos) {
@@ -700,7 +700,7 @@ export class Stage {
       v.tag.visible = !mine && !b.done;
       if (mine) {
         R.visible = true;
-        // 가족 차와 같이 앞으로 달리므로 앞(진행 방향)을 본다(10/31: 트리케라가 뒤로 뛰던 것 고침)
+        // 우리 차와 같이 앞으로 달리므로 앞(진행 방향)을 본다(10/31: 트리케라가 뒤로 뛰던 것 고침)
         this.ground(R, B.s, B.cx, 0);
         const f = B.flash ? (t - B.flash) / 0.3 : 1, k = BOSS_SCALE[B.kind];
         R.scale.setScalar(k * (f < 1 ? 1 + Math.sin(f * Math.PI) * 0.08 : 1));

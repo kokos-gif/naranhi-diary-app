@@ -1,14 +1,14 @@
 // 게임 규칙: 생명·점수·고리·공룡 잡기·보스·장애물·응원 별·주차. 그리기는 모른다.
-// 공룡 잡기(dino): 공룡이 가족 차로 달려든다. 물풍선을 포물선으로 던져 맞히면 물방울 거품이 차오르고,
-// 다 차면 공룡이 거품에 갇혀 가족 차 뒤 트레일러로 날아간다(잡기 → 도감 카드).
-// 길 따라가기(follow): 가족 차 바퀴 자국 위에 머문다.
+// 공룡 잡기(dino): 공룡이 우리 차로 달려든다. 물풍선을 포물선으로 던져 맞히면 물방울 거품이 차오르고,
+// 다 차면 공룡이 거품에 갇혀 우리 차 뒤 트레일러로 날아간다(잡기 → 도감 카드).
+// 길 따라가기(follow): 우리 차 바퀴 자국 위에 머문다.
 // 탈것: 'car'(땅) · 'plane'(하늘에서 호위 — 같은 판·같은 규칙, 고깔 같은 땅 장애물만 없다)
 import { PHASES, phaseAt } from './level.js';
 
 const MAX_STARS = 3, MAX_SUPPLY = 2, TRAIL_W = 1.6;
 const THROW_CD = 0.38, AUTO_CD = 2.2, FLIGHT = 0.55;       // 탭 던지기 간격 · 도우미 자동 던지기 간격(1.3→2.2, 방치 점수비) · 풍선 비행 시간(초)
-const WARN_GAP = 150, CHARGE_GAP = 80, SAVE_GAP = 20;       // 가족 차 앞 거리(m): 예고 · 달려들기 · 아슬아슬(이 안에서 잡으면)
-const Z_FWD = 18, Z_BACK = 10;                              // 앞뒤 이동 폭(m): 기준 자리에서 앞으로 18(가족 차 12m 뒤까지) · 뒤로 10
+const WARN_GAP = 150, CHARGE_GAP = 80, SAVE_GAP = 20;       // 우리 차 앞 거리(m): 예고 · 달려들기 · 아슬아슬(이 안에서 잡으면)
+const Z_FWD = 18, Z_BACK = 10;                              // 앞뒤 이동 폭(m): 기준 자리에서 앞으로 18(우리 차 12m 뒤까지) · 뒤로 10
 // 점수(실측 뒤 조정, 진행기록 10/30): 잡기 110·보스 700, 고리 80·금색 240
 const CATCH_PTS = 110, BOSS_PTS = 700, RING_PTS = 80, GOLD_PTS = 240;
 
@@ -80,7 +80,7 @@ export class Game {
 
     this.checkRings();
     if (lv.mode === 'dino') {
-      // 첫 탭 유도: 2초에 안내, 첫 연습 공룡이 지나갈 때까지 한 번도 안 누르면 가족 차 경적
+      // 첫 탭 유도: 2초에 안내, 첫 연습 공룡이 지나갈 때까지 한 번도 안 누르면 우리 차 경적
       if (!this.hinted && this.t > 2) { this.hinted = true; this.hooks.tapHint?.(); }
       if (!this.nudged && this.t > 8 && this.taps === 0) { this.nudged = true; this.hooks.tapHint?.(true); }
       if (!parking) {
@@ -116,7 +116,7 @@ export class Game {
     }
   }
 
-  // 길 따라가기: 자국 위면 게이지가 차고, 3초 넘게 벗어나면 줄어든다. 0이면 가족 차가 비상등을 켜고 기다린다.
+  // 길 따라가기: 자국 위면 게이지가 차고, 3초 넘게 벗어나면 줄어든다. 0이면 우리 차가 비상등을 켜고 기다린다.
   followTrail(dt) {
     const on = Math.abs(this.x - this.lv.dad(this.ks)) < TRAIL_W;
     if (on) { this.offTrail = 0; this.onTrailTime += dt; this.trail = Math.min(1, this.trail + dt * 0.15); this.score += Math.round(dt * 20); }
@@ -125,7 +125,7 @@ export class Game {
       const before = this.score;
       this.respawns++; this.score = Math.floor(this.score * 0.8); this.trail = 0.6; this.offTrail = 0; this.dadWait = this.t;
       this.x = this.lv.dad(this.ks);
-      this.hooks.wipe?.(before, this.score, '가족 차가 비상등을 켜고 기다려 줬어요');
+      this.hooks.wipe?.(before, this.score, '우리 차가 비상등을 켜고 기다려 줬어요');
     }
   }
 
@@ -153,15 +153,15 @@ export class Game {
     const target = this.target();
     if (!target && !tapped) return false;
     this.throwCd = THROW_CD;
-    const star = this.starTime > 0, lead = target ? this.leadOf(target) : { s: this.ks + 24, x: this.x }, ks = this.ks;   // 상대가 없으면 가족 차 앞이 아니라 아이 앞 24m(과녁이 보이는 자리)
+    const star = this.starTime > 0, lead = target ? this.leadOf(target) : { s: this.ks + 24, x: this.x }, ks = this.ks;   // 상대가 없으면 우리 차 앞이 아니라 아이 앞 24m(과녁이 보이는 자리)
     for (const dx of star ? [-2.2, 0, 2.2] : [0]) {
       this.balloons.push({ s0: ks + 1.5, x0: this.x, y0: this.y + 1.6, s: ks + 1.5, x: this.x, y: this.y + 1.6, ts: lead.s, tx: lead.x + dx, ty: target?.y ?? 0, age: 0, life: FLIGHT, target, tier: this.comboTier });
     }
     this.hooks.shot?.(tapped);
     return true;
   }
-  // 남은 비행 시간 r초 뒤 상대가 있을 자리. 보스는 가족 차와 같이 달리고,
-  // 공룡은 가족 차 쪽으로 달려오며(길을 거슬러) 옆으로는 가족 차 차선까지만 다가간다
+  // 남은 비행 시간 r초 뒤 상대가 있을 자리. 보스는 우리 차와 같이 달리고,
+  // 공룡은 우리 차 쪽으로 달려오며(길을 거슬러) 옆으로는 우리 차 차선까지만 다가간다
   leadOf(e, r = FLIGHT) {
     if (e === this.boss) return { s: e.s + this.lv.V * r, x: e.cx };
     const dadX = this.lv.dad(this.dadS), d = dadX - e.cx;
@@ -191,7 +191,7 @@ export class Game {
     }
   }
 
-  // 공룡: 기다림(풀숲) → 예고(1.5초) → 달려듦(가족 차로) → 거품에 갇힘(잡힘) / 닿으면 가족 차 놀람 / 지나치면 숲으로
+  // 공룡: 기다림(풀숲) → 예고(1.5초) → 달려듦(우리 차로) → 거품에 갇힘(잡힘) / 닿으면 우리 차 놀람 / 지나치면 숲으로
   checkEnemies(dt) {
     const lv = this.lv, dadS = this.dadS, dadX = lv.dad(dadS), bossOn = !!this.boss, parking = this.t >= lv.T_DRIVE;
     for (const e of lv.enemies) {
@@ -210,7 +210,7 @@ export class Game {
         continue;
       }
       if (e.state !== 'charge') continue;
-      // 가족 차를 향해 달려온다(길을 거슬러 e.run, 옆으로 e.speed). 비행기 판의 익룡은 높이 9m에서 가족 차로 내리꽂는다
+      // 우리 차를 향해 달려온다(길을 거슬러 e.run, 옆으로 e.speed). 비행기 판의 익룡은 높이 9m에서 우리 차로 내리꽂는다
       e.s -= e.run * dt;
       if (this.vehicle === 'plane') e.y = 1.5 + 7.5 * Math.min(1, Math.max(0, gap / CHARGE_GAP));
       const d = dadX - e.cx;
@@ -246,7 +246,7 @@ export class Game {
     this.hooks.capture?.(e, pts, save);
   }
 
-  // 보스(P1-3): 가족 차 앞에서 20여 초 패턴. 그동안 새 공룡은 오지 않는다. 시간이 다 되면 떠난다(못 잡음).
+  // 보스(P1-3): 우리 차 앞에서 20여 초 패턴. 그동안 새 공룡은 오지 않는다. 시간이 다 되면 떠난다(못 잡음).
   updateBoss(dt) {
     const lv = this.lv, dadS = this.dadS;
     if (!this.boss) {
@@ -265,7 +265,7 @@ export class Game {
       B.warnLane = c < 1.2; B.sweep = c >= 1.2 && c < 1.6; B.vuln = true;
       if (this.vehicle === 'car' && B.sweep && !B.cycleHit && Math.abs(this.x - B.lane * LANE) < 2) { B.cycleHit = true; this.hit(); }
     } else if (B.kind === 'trike') {
-      // 옆 차선에서 나란히 달리다 가족 차 차선으로 돌진(7초마다). 측면에서만 맞는다
+      // 옆 차선에서 나란히 달리다 우리 차 차선으로 돌진(7초마다). 측면에서만 맞는다
       const cyc = Math.floor(el / 7), c = el % 7, side = cyc % 2 ? 1 : -1, dadX = lv.dad(dadS);
       if (cyc !== B.cyc) { B.cyc = cyc; B.cycleHit = false; }
       B.s = this.ks + 16;
@@ -323,7 +323,7 @@ export class Game {
     this.loseLife();
   }
 
-  // 가족 차 피격(P0-1): 공룡은 숲으로 달아나고 생명 −1. 연습 공룡은 생명을 깎지 않는다
+  // 우리 차 피격(P0-1): 공룡은 숲으로 달아나고 생명 −1. 연습 공룡은 생명을 깎지 않는다
   hitDad(e) {
     e.state = 'fled'; e.ft = this.t;
     if (this.dadInv > 0) return;
@@ -341,12 +341,12 @@ export class Game {
     const before = this.score;
     this.respawns++; this.score = Math.floor(this.score * 0.8); this.lives = 3; this.inv = 2.5;
     this.x = this.lv.dad(this.s + 30); this.z = 0;
-    this.hooks.wipe?.(before, this.score, '괜찮아! 가족 차 옆에서 다시 출발');
+    this.hooks.wipe?.(before, this.score, '괜찮아! 우리 차 옆에서 다시 출발');
   }
 
   finish() {
     this.finished = true;
-    // 주차선 가운데(가족 차 옆 칸 x=0)에 가까울수록 보너스
+    // 주차선 가운데(우리 차 옆 칸 x=0)에 가까울수록 보너스
     this.parkBonus = Math.round(Math.max(0, 1 - Math.abs(this.x) / 6) * 500);
     this.score += this.parkBonus;
     this.rate = this.ringsHit / this.totalRings;

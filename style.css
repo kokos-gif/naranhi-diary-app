@@ -1,4 +1,4 @@
-/* 가족 차 호위대 — 화면 스타일 (11/02 전면 손질: "여행 티켓 + 그림책")
+/* 우리 차 호위대 — 화면 스타일 (11/02 전면 손질: "여행 티켓 + 그림책")
    차 화면 = 12.9~17인치 16:9, 팔 길이(약 70cm)에서 본다 → 1rem = 화면 폭 1.25%(16~26px). 누를 곳은 최소 3.2rem.
    왜 다시 했나: 흰 상자 + 하늘색 바탕 + 주황 버튼이 "어디서나 본 앱"처럼 보였다(대표 11/02 "밤티난다").
    이번 톤: 따뜻한 종이(크림) 바탕 · 잉크 남색 글씨 · 산호 한 가지 강조 · 종류별 색띠(사건 하늘·도감 산호·보스 보라·희귀 금·도시 민트).
@@ -125,7 +125,7 @@ h2 { margin: 0; font-size: 1.65rem; letter-spacing: -.025em; line-height: 1.2; f
 .sheet.shelf .row-head { align-items: flex-start; }
 .sheet.shelf .sub { margin-top: .35rem; font-size: .9rem; }
 .shelf-list { display: flex; flex-direction: column; gap: .7rem; padding: 1.2rem 1.8rem 1.8rem; }
-.trip { display: grid; grid-template-columns: 5.2rem 1fr auto; align-items: center; gap: 1rem; width: 100%; text-align: left; padding: .9rem 1.1rem .9rem .9rem; border-radius: var(--r-l);
+.trip { display: grid; grid-template-columns: 7.4rem 1fr auto; align-items: center; gap: 1rem; width: 100%; text-align: left; padding: .9rem 1.1rem .9rem .9rem; border-radius: var(--r-l);
   background: var(--cream); box-shadow: inset 0 0 0 .08rem var(--line), var(--shadow-s); transition: transform .12s, box-shadow .12s; position: relative; overflow: hidden; }
 .trip:hover { transform: translateY(-.08rem); }
 .trip:active { transform: translateY(.1rem); box-shadow: inset 0 0 0 .08rem var(--line); }
@@ -144,6 +144,35 @@ h2 { margin: 0; font-size: 1.65rem; letter-spacing: -.025em; line-height: 1.2; f
 .trip-tail > em.new { color: var(--accent); }
 .trip-tail > b { display: block; font-size: .95rem; }
 .trip-tail .chev { width: .8rem; height: .8rem; border: solid var(--ink-3); border-width: .2rem .2rem 0 0; transform: rotate(45deg); margin-right: .3rem; }
+
+/* ───────── 추억 카드: 놀이 없이도 남는 한 장. 색은 그날의 길(--ma 어둠 · --mb 밝음), 도장은 놀이 뒤 ───────── */
+.mem { position: relative; display: flex; flex-direction: column; justify-content: flex-end; gap: .14rem; aspect-ratio: 3 / 4; width: 100%; padding: .55rem .65rem .65rem; border-radius: var(--r-m); overflow: hidden;
+  color: #fff; background: linear-gradient(180deg, var(--mb) 0%, var(--ma) 100%); box-shadow: inset 0 0 0 .22rem rgba(255, 255, 255, .85), var(--shadow-s); text-shadow: 0 .06rem .18rem rgba(0, 0, 0, .35); line-height: 1.15; }
+.mem.big { width: min(16rem, 100%); aspect-ratio: 4 / 3; padding: .9rem 1rem 1rem; gap: .2rem; border-radius: var(--r-l); box-shadow: inset 0 0 0 .3rem rgba(255, 255, 255, .9), var(--shadow); transform: rotate(-2deg); margin: .2rem auto 0; }
+.mem-sky, .mem-road { position: absolute; inset: 0; pointer-events: none; }
+.mem-sky { background: radial-gradient(circle at 70% 22%, rgba(255, 255, 255, .55) 0 .6rem, transparent .62rem); }
+.mem[data-mood="night"] .mem-sky { background: radial-gradient(circle at 72% 20%, #fff2b8 0 .42rem, transparent .44rem), radial-gradient(circle at 20% 30%, #fff 0 .08rem, transparent .1rem), radial-gradient(circle at 45% 14%, #fff 0 .07rem, transparent .09rem), radial-gradient(circle at 85% 45%, #fff 0 .06rem, transparent .08rem); }
+.mem[data-mood="rain"] .mem-sky { background: repeating-linear-gradient(115deg, transparent 0 .55rem, rgba(255, 255, 255, .28) .55rem .65rem); opacity: .55; }
+.mem[data-mood="dusk"] .mem-sky { background: radial-gradient(circle at 30% 48%, #fff0b3 0 .7rem, rgba(255, 240, 179, .35) .72rem 1.1rem, transparent 1.15rem); }
+.mem-road { top: auto; height: 34%; background: linear-gradient(180deg, transparent 0, rgba(0, 0, 0, .28) 40%, rgba(0, 0, 0, .38) 100%); clip-path: polygon(38% 0, 62% 0, 100% 100%, 0 100%); }
+.mem-road::after { content: ''; position: absolute; left: 50%; top: 0; bottom: 0; width: .12rem; transform: translateX(-50%); background: repeating-linear-gradient(180deg, rgba(255, 255, 255, .8) 0 .3rem, transparent .3rem .55rem); }
+.mem > small, .mem > b, .mem > em { position: relative; }
+.mem-date { font-size: .7rem; font-weight: 800; opacity: .92; }
+.mem-date i { font-style: normal; opacity: .75; }
+.mem-title { font-size: .84rem; font-weight: 900; letter-spacing: -.02em; word-break: keep-all; }
+.mem.big .mem-title { font-size: 1.3rem; }
+.mem-sub { font-style: normal; font-size: .66rem; font-weight: 700; opacity: .85; }
+.mem.big .mem-sub { font-size: .8rem; }
+.stamp { position: absolute; right: .35rem; top: .35rem; width: 3.1rem; aspect-ratio: 1; border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.05; text-align: center;
+  color: var(--accent); background: rgba(255, 253, 247, .92); border: .18rem solid var(--accent); box-shadow: inset 0 0 0 .14rem rgba(255, 253, 247, .9), inset 0 0 0 .22rem var(--accent); text-shadow: none; transform: rotate(-14deg); animation: stampIn .45s cubic-bezier(.2, 1.6, .4, 1) both; }
+.stamp i { font-style: normal; font-size: .46rem; font-weight: 800; letter-spacing: .02em; }
+.stamp b { font-size: .56rem; font-weight: 900; }
+.stamp small { font-size: .42rem; font-weight: 800; opacity: .8; }
+.mem.big .stamp { width: 5rem; right: .7rem; top: .6rem; }
+.mem.big .stamp i { font-size: .7rem; } .mem.big .stamp b { font-size: .86rem; } .mem.big .stamp small { font-size: .6rem; }
+@keyframes stampIn { from { opacity: 0; transform: rotate(-14deg) scale(2.2); } 60% { opacity: 1; } to { opacity: 1; transform: rotate(-14deg) scale(1); } }
+.memslot-label { margin-top: 1rem; }
+.memslot { display: flex; justify-content: center; padding: .3rem 0 .4rem; }
 .setup-pane .row { margin-top: 0; }
 
 /* ───────── 게임 화면 ───────── */

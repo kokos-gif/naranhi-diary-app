@@ -1,4 +1,4 @@
-// 게임 소품: 가족 차(절차 모델·클리어코트 도장) · 물풍선(꼭지 달린 물방울 모양, 출렁이는 셰이더) · 과녁 · 날아갈 길 점선 ·
+// 게임 소품: 우리 차(절차 모델·클리어코트 도장) · 물풍선(꼭지 달린 물방울 모양, 출렁이는 셰이더) · 과녁 · 날아갈 길 점선 ·
 // 물결 고리 · 고속도로 표지판. 실차 디자인·로고는 쓰지 않는다.
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
@@ -7,7 +7,7 @@ import { patch } from './matlib.js';
 const rbox = (w, h, d, r = 0.12, seg = 3) => new RoundedBoxGeometry(w, h, d, seg, r);
 const mesh = (geo, mat, x, y, z, parent) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true; parent.add(m); return m; };
 
-// ---------- 가족 차: 패밀리 SUV(지붕 짐함 = 가족 여행). 앞 = +z, 바닥 = y 0, 길이 약 4.8m ----------
+// ---------- 우리 차: 패밀리 SUV(지붕 짐함 = 가족 여행). 앞 = +z, 바닥 = y 0, 길이 약 4.8m ----------
 export function makeFamilyCar(color = '#ff5a4e') {
   const g = new THREE.Group();
   const paint = new THREE.MeshPhysicalMaterial({ color, roughness: 0.32, metalness: 0.1, clearcoat: 1, clearcoatRoughness: 0.06 });

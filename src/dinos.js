@@ -220,7 +220,7 @@ function bubble() {
   return { root, pose(mode, t) { const k = 1 + Math.sin(t * 6) * 0.04; root.scale.set(k, 2 - k, k); } };
 }
 
-// 가족 차가 끄는 낮은 짐칸 트레일러: 잡은 공룡이 여기 탄다. 지붕·높은 창살을 뺐다(10/31: 가족 차를 가렸다)
+// 우리 차가 끄는 낮은 짐칸 트레일러: 잡은 공룡이 여기 탄다. 지붕·높은 창살을 뺐다(10/31: 우리 차를 가렸다)
 function trailer() {
   const root = new THREE.Group(), R = '#e94b3c', Y = '#ffd23f';
   P(root, 'rbox', R, [0, 0.62, 0], [2.3, 0.36, 3.2], [0, 0, 0], 's');
