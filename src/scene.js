@@ -589,10 +589,12 @@ export class Stage {
     if (this.wheelie > 0) { this.wheelie -= dt; pl.g.rotateX(-Math.sin((0.5 - this.wheelie) * Math.PI * 2) * 0.25); }
     pl.g.visible = !(game.inv > 0 && Math.floor(t * 12) % 2 === 0);
     this.cheerTag.visible = this.clock - this.cheerT < 0.9;
-    const parking = t >= lv.T_DRIVE, ds = parking ? lv.L - 2 : Math.min(s + lv.DAD_AHEAD, lv.L - 2);
-    const dx = parking ? 4 : lv.dad(ds);
+    // 주차 단계(165→180초): 순간이동 대신 앞서가던 간격(DAD_AHEAD)을 서서히 줄이며 갓길(x=4)로 붙어 L-2 에 선다(코드리뷰 11/08 #2). 단조 증가라 뒤로 가지 않는다
+    const parking = t >= lv.T_DRIVE, k = parking ? Math.min(1, (t - lv.T_DRIVE) / (lv.T_END - lv.T_DRIVE)) : 0, ke = k * k * (3 - 2 * k);
+    const ds = Math.min(lv.L - 2, s + lv.DAD_AHEAD * (1 - ke));
+    const dx = lv.dad(ds) * (1 - ke) + 4 * ke, dx6 = lv.dad(Math.min(ds + 6, lv.L)) * (1 - ke) + 4 * ke;
     this.dadCar.g.position.copy(this.at(ds, dx, 0.05, v0));
-    this.dadCar.g.lookAt(this.at(ds + 6, parking ? dx : lv.dad(ds + 6), 0.05, v1));
+    this.dadCar.g.lookAt(this.at(ds + 6, dx6, 0.05, v1));
     // 우리 차 놀람(P0-1): 브레이크등 0.6초 + 차체 스쿼시
     const sp = this.clock - this.surpriseT, surprised = sp < 0.6;
     this.dadCar.g.scale.set(1, surprised ? 1 - 0.18 * Math.sin((sp / 0.6) * Math.PI) : 1, 1);

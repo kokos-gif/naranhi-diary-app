@@ -22,20 +22,23 @@ let vehicle = (() => { try { return localStorage.getItem('escort-vehicle') === '
 const keys = new Set();
 const QA = new URLSearchParams(location.search).has('qa');
 const sig = makeSignals();
-let log, level, game, stage, mini, raf = 0, last = 0, journey = 'A', leg = 1, paused = false, frames = 0, fpsT = 0, fps = 0, lockAt = 0, lockMs = null;
+let log, level, game, stage, mini, raf = 0, last = 0, journey = 'A', leg = 1, paused = false, locked = false, session = 0, frames = 0, fpsT = 0, fps = 0, lockAt = 0, lockMs = null;
 
 function show(id) { for (const s of ['shelf', 'record', 'game', 'result', 'album']) $(s).hidden = s !== id; }
 // 보관함: 여정마다 한 장. 2구간(길 따라가기)은 미완성이라 개발 확인(?qa) 때만 보인다(11/02 대표 결정: 1구간만).
 const SHELF = QA ? ['A1', 'A2', 'B1', 'B2'] : ['A1', 'B1'];
 const playsKey = 'escort-plays';
 const loadPlays = () => { try { return JSON.parse(localStorage.getItem(playsKey) || '{}'); } catch { return {}; } };
+// 여정별 놀이 기록: { n: 놀이 횟수, cards: 이 길에서 받은 카드 id 목록 }. 옛 저장값(숫자)도 읽는다(코드리뷰 11/08 #6: 전역 도감의 최초 등록 여정을 세던 것을 고침)
+const playOf = (plays, id) => { const v = plays[id]; return typeof v === 'number' ? { n: v, cards: [] } : { n: v?.n || 0, cards: v?.cards || [] }; };
 async function openShelf() {
-  const plays = loadPlays(), album = loadAlbum();
+  endSession();
+  const plays = loadPlays();
   const logs = await Promise.all(SHELF.map(id => loadLog(id).catch(() => null)));
-  const cards = id => Object.values(album).filter(a => String(a.first || '').endsWith(id)).length;   // 앨범의 first = '날짜 기록id'
+  const cards = id => playOf(plays, id).cards.length;   // 이 길에서 받은 카드 종류 수
   $('shelfList').innerHTML = logs.map((lg, i) => {
     if (!lg) return '';
-    const id = SHELF[i], h = Math.floor(lg.durationMin / 60), m = Math.round(lg.durationMin % 60), n = plays[id] || 0;
+    const id = SHELF[i], h = Math.floor(lg.durationMin / 60), m = Math.round(lg.durationMin % 60), n = playOf(plays, id).n;
     const stop = { charge: `충전 ${lg.stop.from}% → ${lg.stop.to}%`, fuel: `주유 ${lg.stop.min}분`, park: '도착 주차' }[lg.stop.kind];
     const facts = [`${lg.start} 출발`, `${h ? h + '시간 ' : ''}${m}분`, `${lg.totalKm.toFixed(0)}km`, stop, lg.summary.rains ? '비' : '', lg.summary.tunnels ? `터널 ${lg.summary.tunnels}` : '', lg.summary.rests ? `휴게소 ${lg.summary.rests}` : ''].filter(Boolean);
     // 왼쪽은 추억 카드(놀이 없이도 남는 한 장). 놀았으면 도장이 찍혀 있다
@@ -53,6 +56,7 @@ document.addEventListener('click', e => { const t = e.target.closest('[data-trip
 const logId = () => `${journey}${leg}`;
 
 async function openRecord(j = journey, l = leg) {
+  endSession();
   journey = j; leg = l;
   log = await loadLog(logId());
   document.querySelectorAll('[data-journey]').forEach(b => b.classList.toggle('on', b.dataset.journey === j));
@@ -157,12 +161,15 @@ const hooks = {
   friend: () => { sfx.friend(); toast(SKIN.friendText, 900); },
   star: () => { sfx.star(); toast('응원 별! 5초 동안 물풍선이 넓게 나가고 고리가 끌려와요'); },
   phase: (i, name, music) => { $('phase').textContent = name; if (!game.boss) setMusic(music); },
-  finish: g => { stopMusic(); sfx.park(); $('bossBox').hidden = true; setTimeout(() => showResult(g), 1000); },
+  finish: g => { stopMusic(); sfx.park(); $('bossBox').hidden = true; const sid = session; setTimeout(() => { if (sid === session) showResult(g); }, 1000); },
 };
 const PHASES_MUSIC = () => (game.phase === 3 ? 'rush' : 'calm');
+// 화면/판을 떠날 때 한곳에서 정리(코드리뷰 11/08 #3): 다음 판 raf, 결과 연출 타이머, 음악. session 번호가 바뀌면 늦게 오는 콜백은 무시된다
+function endSession() { session++; cancelAnimationFrame(raf); resultTimers.forEach(clearTimeout); resultTimers = []; stopMusic(); }
 
 async function start() {
   if (sig.gear !== 'P') { lock(); return; }
+  endSession();
   $('play').innerHTML = '불러오는 중…';
   await loadModels();
   $('play').innerHTML = '출발하기 <small>정차 중 3분</small>';
@@ -182,8 +189,7 @@ async function start() {
   $('star').hidden = level.mode !== 'dino';
   $('bossBox').hidden = true; $('penalty').textContent = ''; $('count').textContent = '';
   $('scoreLabel').textContent = level.mode === 'dino' ? '잡은 공룡' : '점수';
-  stopMusic(); slowT = 0;
-  cancelAnimationFrame(raf);
+  slowT = 0;
   // 카드 소개(수집 게임임을 처음에 보여 준다): 오늘 모을 수 있는 카드 3장 → 출발 누르면 3·2·1
   stage.render(game, 0);
   showIntro();
@@ -216,7 +222,7 @@ function loop(now) {
   if (slowT > 0) { slowT -= dt; dt *= 0.3; }
   frames++; fpsT += dt;
   if (fpsT >= 1) { fps = Math.round(frames / fpsT); frames = 0; fpsT = 0; }
-  if (document.hidden || paused) return;
+  if (document.hidden || paused || locked) return;
   const kx = (keys.has('ArrowRight') || keys.has('KeyD') ? 1 : 0) - (keys.has('ArrowLeft') || keys.has('KeyA') ? 1 : 0);
   if (kx) input.tx = clamp(input.tx + kx * dt * 1.8, -1, 1);
   const kz = (keys.has('ArrowUp') || keys.has('KeyW') ? 1 : 0) - (keys.has('ArrowDown') || keys.has('KeyS') ? 1 : 0);
@@ -271,10 +277,11 @@ function brag(g) {
 
 // 결과 화면 연출(P2-4): 점수 카운트업 → 별 하나씩 → 친구 행렬 → 카드가 뒷면으로 깔린 뒤 0.5초 간격으로 뒤집힘
 let resultTimers = [];
-function later(ms, fn) { resultTimers.push(setTimeout(fn, ms)); }
+function later(ms, fn) { const sid = session; resultTimers.push(setTimeout(() => { if (sid === session) fn(); }, ms)); }
 function showResult(g) {
   cancelAnimationFrame(raf);
   resultTimers.forEach(clearTimeout); resultTimers = [];
+  const sid = session;
   const s = log.summary;
   $('stars').textContent = '☆☆☆';
   for (let i = 1; i <= g.grade; i++) later(1200 + i * 350, () => { $('stars').textContent = '★'.repeat(i) + '☆'.repeat(3 - i); sfx.count(0); });
@@ -291,7 +298,7 @@ function showResult(g) {
   ].map(([k, v]) => `<li><span>${k}</span><b>${v}</b></li>`).join('');
   const t0 = performance.now(), up = () => {
     const k = Math.min(1, (performance.now() - t0) / 1200), el = $('scoreUp');
-    if (!el) return;
+    if (!el || sid !== session) return;
     el.textContent = Math.round(g.score * (1 - Math.pow(1 - k, 3))).toLocaleString();
     if (k < 1) requestAnimationFrame(up);
   };
@@ -303,7 +310,7 @@ function showResult(g) {
   parade.forEach((p, i) => later(2400 + i * 300, () => { $('friends').insertAdjacentHTML('beforeend', `<span>${p}</span>`); sfx.friend(); }));
   const cards = issue(level, g.result());
   const fresh = addToAlbum(cards, `${log.date} ${logId()}`);
-  try { const p = loadPlays(); p[logId()] = (p[logId()] || 0) + 1; localStorage.setItem(playsKey, JSON.stringify(p)); } catch { /* 저장이 막혀도 계속 */ }
+  try { const p = loadPlays(), cur = playOf(p, logId()); cur.n++; cur.cards = [...new Set([...cur.cards, ...cards.map(c => c.id)])]; p[logId()] = cur; localStorage.setItem(playsKey, JSON.stringify(p)); } catch { /* 저장이 막혀도 계속 */ }
   $('cards').innerHTML = cards.length ? cards.map(c => cardHtml(c).replace('tcard', `tcard${fresh.includes(c.id) ? ' new' : ''} facedown`)).join('') : '<p class="hint">이번 판에는 새 카드가 없어요</p>';
   const start = 2600 + parade.length * 300;
   [...$('cards').querySelectorAll('.tcard')].forEach((el, i) => later(start + i * 500, () => {
@@ -314,7 +321,7 @@ function showResult(g) {
   const endTxt = { charge: '충전 중인', fuel: '주유 중인', park: '주차한' }[log.stop.kind];
   $('journey').textContent = `${log.date} ${log.start}, 우리 차가 달린 ${log.from}→${log.to} ${Math.round(log.endDist / 1000)}km를 함께 달렸어. ${places}을 지나 우리 차가 ${endTxt} ${log.to}에 도착했어.`;
   // 오늘의 추억 카드에 도장: 카드가 다 뒤집힌 뒤에 찍힌다
-  const stampAt = start + cards.length * 500 + 500, plays = loadPlays()[logId()] || 1;
+  const stampAt = start + cards.length * 500 + 500, plays = playOf(loadPlays(), logId()).n || 1;
   $('memSlot').innerHTML = memCardHtml(memoryCard(log), { stamped: true, plays, size: 'big', delay: stampAt });
   $('memSay').textContent = '';
   later(stampAt, () => { sfx.newCard(); $('memSay').textContent = CAR_THANKS; });   // 도장이 찍히면 차가 답한다(글루온: 차가 화자)
@@ -322,6 +329,7 @@ function showResult(g) {
 }
 
 function openAlbum() {
+  endSession();
   const album = loadAlbum();
   const n = CARDS.filter(c => album[c.id]).length;
   $('albumCount').textContent = `${n} / ${CARDS.length}장`;
@@ -338,7 +346,7 @@ sig.on(gear => {
   $('play').disabled = gear !== 'P';
   if (gear === 'D') {
     lockAt = performance.now();
-    if (game && !game.finished && !$('game').hidden) paused = true;
+    if (game && !game.finished && !$('game').hidden) { locked = true; stopMusic(); }
     lock();
     lockMs = Math.round(performance.now() - lockAt);
   } else {
@@ -347,7 +355,7 @@ sig.on(gear => {
     if ($('resume').hidden) $('lock').hidden = true;
   }
 });
-$('resume').addEventListener('click', () => { $('lock').hidden = true; paused = false; last = performance.now(); });
+$('resume').addEventListener('click', () => { $('lock').hidden = true; locked = false; last = performance.now(); if (game && !paused) setMusic(game.boss ? 'rush' : PHASES_MUSIC()); });
 $('gearBtn').addEventListener('click', () => sig.toggle());
 setInterval(() => { if (log && !$('record').hidden) $('panelText').textContent = panelText(sig, log); }, 500);
 
@@ -389,7 +397,7 @@ addEventListener('keydown', e => {
   if (e.code === 'Space') { input.tap = true; e.preventDefault(); }
   else if (e.code === 'KeyE') input.star = true;
   else if (e.code === 'KeyG') sig.toggle();
-  else if (e.code === 'Escape' && game && !game.finished) { paused = !paused; toast(paused ? '일시정지 · Esc로 계속' : '계속!', paused ? 60000 : 800); }
+  else if (e.code === 'Escape' && game && !game.finished && !locked && $('intro').hidden) { paused = !paused; toast(paused ? '일시정지 · Esc로 계속' : '계속!', paused ? 60000 : 800); }
   else if (e.code === 'Equal' || e.code === 'NumpadAdd') stage?.zoom(0.1);
   else if (e.code === 'Minus' || e.code === 'NumpadSubtract') stage?.zoom(-0.1);
   else keys.add(e.code);
