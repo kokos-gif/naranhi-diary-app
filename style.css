@@ -61,8 +61,9 @@ body:has(#game:not([hidden])) .synthetic { top: auto; right: auto; bottom: .45re
 .sheet.record, .sheet.result { display: grid; grid-template-columns: 1.08fr 1fr; }
 /* 티켓 절취선: 두 칸 사이 */
 .sheet.record > .pane + .pane, .sheet.result > .pane + .pane { position: relative; }
+.sheet.result > .pane + .pane { align-self: start; }   /* 11/09 레드팀 S3: 오른쪽 칸이 왼쪽 높이에 끌려 '다시 하기' 버튼이 접히던 것 */
 .sheet.record > .pane + .pane::before, .sheet.result > .pane + .pane::before { content: ''; position: absolute; left: -.05rem; top: 1.2rem; bottom: 1.2rem; border-left: .12rem dashed var(--line); }
-.pane { padding: 1.6rem 1.8rem; display: flex; flex-direction: column; gap: .9rem; min-width: 0; }
+.pane { padding: 1.5rem 1.8rem; display: flex; flex-direction: column; gap: .75rem; min-width: 0; }
 .map-pane { background: linear-gradient(180deg, var(--paper), var(--paper-2)); border-radius: var(--r-xl) 0 0 var(--r-xl); }
 .eyebrow { margin: 0; font-size: .72rem; font-weight: 900; letter-spacing: .18em; color: var(--accent); text-transform: uppercase; display: flex; align-items: center; gap: .5rem; }
 .eyebrow::before { content: ''; width: .5rem; height: .5rem; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 .22rem var(--accent-soft); }
@@ -148,7 +149,7 @@ h2 { margin: 0; font-size: 1.65rem; letter-spacing: -.025em; line-height: 1.2; f
 /* ───────── 추억 카드: 놀이 없이도 남는 한 장. 색은 그날의 길(--ma 어둠 · --mb 밝음), 도장은 놀이 뒤 ───────── */
 .mem { position: relative; display: flex; flex-direction: column; justify-content: flex-end; gap: .14rem; aspect-ratio: 3 / 4; width: 100%; padding: .55rem .65rem .65rem; border-radius: var(--r-m); overflow: hidden;
   color: #fff; background: linear-gradient(180deg, var(--mb) 0%, var(--ma) 100%); box-shadow: inset 0 0 0 .22rem rgba(255, 255, 255, .85), var(--shadow-s); text-shadow: 0 .06rem .18rem rgba(0, 0, 0, .35); line-height: 1.15; }
-.mem.big { width: min(16rem, 100%); aspect-ratio: 4 / 3; padding: .9rem 1rem 1rem; gap: .2rem; border-radius: var(--r-l); box-shadow: inset 0 0 0 .3rem rgba(255, 255, 255, .9), var(--shadow); transform: rotate(-2deg); margin: .2rem auto 0; }
+.mem.big { width: min(13.5rem, 100%); aspect-ratio: 4 / 3; padding: .9rem 1rem 1rem; gap: .2rem; border-radius: var(--r-l); box-shadow: inset 0 0 0 .3rem rgba(255, 255, 255, .9), var(--shadow); transform: rotate(-2deg); margin: .2rem auto 0; }
 .mem-sky, .mem-road { position: absolute; inset: 0; pointer-events: none; }
 .mem-sky { background: radial-gradient(circle at 70% 22%, rgba(255, 255, 255, .55) 0 .6rem, transparent .62rem); }
 .mem[data-mood="night"] .mem-sky { background: radial-gradient(circle at 72% 20%, #fff2b8 0 .42rem, transparent .44rem), radial-gradient(circle at 20% 30%, #fff 0 .08rem, transparent .1rem), radial-gradient(circle at 45% 14%, #fff 0 .07rem, transparent .09rem), radial-gradient(circle at 85% 45%, #fff 0 .06rem, transparent .08rem); }
@@ -171,7 +172,7 @@ h2 { margin: 0; font-size: 1.65rem; letter-spacing: -.025em; line-height: 1.2; f
 .mem.big .stamp { width: 5rem; right: .7rem; top: .6rem; }
 .mem.big .stamp i { font-size: .7rem; } .mem.big .stamp b { font-size: .86rem; } .mem.big .stamp small { font-size: .6rem; }
 @keyframes stampIn { from { opacity: 0; transform: rotate(-14deg) scale(2.2); } 60% { opacity: 1; } to { opacity: 1; transform: rotate(-14deg) scale(1); } }
-.memslot-label { margin-top: 1rem; }
+.memslot-label { margin-top: .5rem; }
 .memslot { display: flex; justify-content: center; padding: .3rem 0 .4rem; }
 .mem-line { display: block; position: relative; quotes: none; font-size: .86rem; font-weight: 700; margin-top: .3rem; padding-top: .3rem; border-top: .08rem solid rgba(255, 255, 255, .45); opacity: .95; }
 .mem-line::before { content: '우리 차: '; opacity: .7; font-weight: 800; font-size: .72rem; }
@@ -225,7 +226,7 @@ h2 { margin: 0; font-size: 1.65rem; letter-spacing: -.025em; line-height: 1.2; f
 .bossbox.vuln .bar i { background: linear-gradient(90deg, #ffe08a, var(--gold)); }
 .bossbox span { display: block; font-size: .85rem; color: rgba(255, 255, 255, .78); margin-top: .25rem; font-weight: 700; }
 /* 미니맵: 오른쪽 아래, 종이 액자 */
-.minibox { position: absolute; right: 1rem; bottom: 1rem; width: clamp(15rem, 34vh, 24rem); aspect-ratio: 1; border-radius: var(--r-l); overflow: hidden; pointer-events: none;
+.minibox { position: absolute; right: 1rem; bottom: 1rem; width: clamp(13rem, 28vh, 20rem); aspect-ratio: 1; border-radius: var(--r-l); overflow: hidden; pointer-events: none;
   box-shadow: 0 1rem 2rem -.8rem rgba(0, 0, 0, .55); border: .3rem solid var(--cream); outline: .1rem solid rgba(27, 42, 74, .15); }
 #mini { width: 100%; height: 100%; display: block; }
 /* 시야 버튼: 미니맵 왼쪽, 어두운 유리 */
@@ -265,6 +266,7 @@ h2 { margin: 0; font-size: 1.65rem; letter-spacing: -.025em; line-height: 1.2; f
   -webkit-text-stroke: .5rem var(--ink); paint-order: stroke fill; letter-spacing: -.03em; animation: countIn .35s cubic-bezier(.2, 1.6, .4, 1); filter: drop-shadow(0 .5rem .8rem rgba(0, 0, 0, .3)); }
 .count:empty { display: none; }
 .count.go { font-size: 6rem; color: var(--gold); }
+.count.boss { font-size: 5.2rem; color: #fff; -webkit-text-stroke: .22rem var(--danger); paint-order: stroke fill; animation: countIn .45s cubic-bezier(.2, 1.4, .4, 1); }
 @keyframes countIn { from { transform: translate(-50%, -50%) scale(.5); opacity: 0; } }
 .pops { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
 .pop { position: absolute; transform: translate(-50%, -50%); font-weight: 900; font-size: 1.6rem; color: #fff; -webkit-text-stroke: .28rem var(--sky); paint-order: stroke fill; animation: popUp .85s ease-out forwards; white-space: nowrap; }
@@ -276,24 +278,24 @@ h2 { margin: 0; font-size: 1.65rem; letter-spacing: -.025em; line-height: 1.2; f
 /* ───────── 카드 소개(시작 전) ───────── */
 .intro { position: absolute; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center; padding: 1.5rem; background: rgba(16, 24, 44, .42); backdrop-filter: blur(6px); }
 .intro[hidden] { display: none; }
-.intro-box { position: relative; width: min(42rem, 100%); background: var(--cream); border-radius: var(--r-xl); padding: 1.8rem 1.8rem 1.6rem; display: flex; flex-direction: column; gap: .5rem; text-align: center; box-shadow: var(--shadow); animation: rise .35s cubic-bezier(.2, 1.3, .4, 1);
+.intro-box { position: relative; width: min(50rem, 100%); background: var(--cream); border-radius: var(--r-xl); padding: 1.8rem 1.8rem 1.6rem; display: flex; flex-direction: column; gap: .5rem; text-align: center; box-shadow: var(--shadow); animation: rise .35s cubic-bezier(.2, 1.3, .4, 1);
   background-image: radial-gradient(rgba(27, 42, 74, .06) .08rem, transparent .09rem); background-size: 1rem 1rem; }
 .intro-box .eyebrow { justify-content: center; }
 @keyframes rise { from { transform: translateY(1.5rem); opacity: 0; } }
 .intro-cards { display: flex; justify-content: center; gap: .9rem; margin: .9rem 0 .7rem; }
-.ic { margin: 0; width: 10rem; background: var(--cream); border-radius: var(--r-m); overflow: hidden; box-shadow: var(--shadow-s); border: .25rem solid #fff; outline: .08rem solid var(--line); transition: transform .2s; }
+.ic { margin: 0; width: 13.5rem; background: var(--cream); border-radius: var(--r-m); overflow: hidden; box-shadow: var(--shadow-s); border: .25rem solid #fff; outline: .08rem solid var(--line); transition: transform .2s; }
 .ic:nth-child(1) { transform: rotate(-5deg) translateY(.5rem); } .ic:nth-child(3) { transform: rotate(5deg) translateY(.5rem); }
-.ic-art { aspect-ratio: 1; overflow: hidden; } .ic-art img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ic-art { aspect-ratio: 3 / 2; overflow: hidden; } .ic-art img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .ic figcaption { padding: .55rem .6rem .65rem; display: flex; flex-direction: column; gap: .1rem; }
 .ic b { font-size: 1rem; } .ic span { font-size: .72rem; color: var(--ink-3); font-weight: 700; }
 
 /* ───────── 결과 ───────── */
-.stars { font-size: 3.4rem; color: var(--gold); letter-spacing: .2rem; line-height: 1; filter: drop-shadow(0 .2rem 0 #d99a00); }
+.stars { font-size: 2.9rem; color: var(--gold); letter-spacing: .2rem; line-height: 1; filter: drop-shadow(0 .2rem 0 #d99a00); }
 .brag { margin: 0; font-size: 1.35rem; font-weight: 900; color: var(--accent); letter-spacing: -.01em; }
 .friends { display: flex; gap: .5rem; flex-wrap: wrap; }
 .friends span { background: var(--accent-soft); color: var(--ink); border-radius: 999px; padding: .35rem .95rem; font-weight: 800; font-size: .9rem; animation: friendIn .45s backwards; box-shadow: inset 0 0 0 .08rem rgba(255, 107, 74, .3); }
 @keyframes friendIn { from { transform: translateX(-2.5rem); opacity: 0; } }
-.journey { margin: 0; position: relative; background: var(--paper); border-radius: var(--r-m); padding: 1rem 1.1rem 1rem 1.4rem; line-height: 1.65; font-size: .92rem; color: var(--ink-2); border-left: .4rem solid var(--gold); }
+.journey { margin: 0; position: relative; background: var(--paper); border-radius: var(--r-m); padding: .7rem 1rem .7rem 1.2rem; line-height: 1.5; font-size: .84rem; color: var(--ink-2); border-left: .4rem solid var(--gold); }
 .row { display: flex; gap: .6rem; margin-top: auto; }
 .row > * { flex: 1; }
 .row-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 1rem; padding: 1.7rem 1.8rem 0; }
@@ -304,9 +306,10 @@ h2 { margin: 0; font-size: 1.65rem; letter-spacing: -.025em; line-height: 1.2; f
 
 /* ───────── 카드 ─────────
    종류별 색띠: 사건 하늘 · 도감 산호 · 보스 보라 · 희귀 금 · 도시 민트. data-kind 는 main.js cardHtml 이 붙인다. */
-.cardgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.2rem, 1fr)); gap: .8rem; }
-.result .cardgrid { grid-template-columns: repeat(auto-fill, minmax(7rem, 1fr)); gap: .7rem; }
-.tcard { --k: var(--ink-3); --k-soft: var(--paper-2); position: relative; aspect-ratio: 5 / 7; border-radius: 1rem; padding: .8rem .8rem .75rem; display: flex; flex-direction: column; gap: .35rem;
+/* 11/09 레드팀: 그림 16장이 전부 3:2 가로인데 카드가 5:7 세로라 폭 33%가 잘리던 것 → 카드 자체를 3:2 로. 그림은 한 톨도 안 자른다 */
+.cardgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); gap: .8rem; }
+.result .cardgrid { grid-template-columns: repeat(3, 1fr); gap: .6rem; }
+.tcard { --k: var(--ink-3); --k-soft: var(--paper-2); position: relative; aspect-ratio: 3 / 2; border-radius: 1rem; padding: .7rem .8rem .65rem; display: flex; flex-direction: column; gap: .25rem;
   background: var(--cream); box-shadow: inset 0 0 0 .08rem var(--line), var(--shadow-s); transition: background .3s, transform .2s; overflow: hidden; }
 .tcard[data-kind="사건"] { --k: var(--k-event); --k-soft: var(--sky-soft); }
 .tcard[data-kind="도감"] { --k: var(--k-dex); --k-soft: var(--accent-soft); }
@@ -316,10 +319,10 @@ h2 { margin: 0; font-size: 1.65rem; letter-spacing: -.025em; line-height: 1.2; f
 .tcard::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: .35rem; background: var(--k); }
 .tcard i { font-style: normal; font-size: .66rem; color: var(--k); font-weight: 900; letter-spacing: .1em; }
 .tcard b { font-size: 1.02rem; letter-spacing: -.015em; line-height: 1.25; }
-.tcard p { margin: auto 0 0; font-size: .7rem; line-height: 1.45; color: var(--ink-2); }
+.tcard p { margin: auto 0 0; font-size: .7rem; line-height: 1.4; color: var(--ink-2); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 /* 글자 카드(그림 없음): 위 55%는 종류 색 그림판 + 문장(紋章), 아래는 이름·까닭. 그림 카드와 같은 비례로 보이게 */
-.tcard:not(.art)::after { content: ''; order: -1; flex: 0 0 52%; margin: -.8rem -.8rem .2rem; border-radius: .9rem .9rem 0 0;
-  background: var(--k-soft) center / 3.2rem no-repeat var(--emblem, none); }
+.tcard:not(.art)::after { content: ''; order: -1; flex: 0 0 44%; margin: -.7rem -.8rem .15rem; border-radius: .9rem .9rem 0 0;
+  background: var(--k-soft) center / 2.6rem no-repeat var(--emblem, none); }
 .tcard[data-kind="사건"] { --emblem: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cpath d='M12 42V8' stroke='%233d8ff0' stroke-width='4' stroke-linecap='round'/%3E%3Cpath d='M14 9h22l-5 7 5 7H14z' fill='%233d8ff0'/%3E%3C/svg%3E"); }
 .tcard[data-kind="도감"] { --emblem: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cellipse cx='24' cy='31' rx='9' ry='8' fill='%23ff6b4a'/%3E%3Ccircle cx='12' cy='22' r='4' fill='%23ff6b4a'/%3E%3Ccircle cx='19' cy='14' r='4' fill='%23ff6b4a'/%3E%3Ccircle cx='29' cy='14' r='4' fill='%23ff6b4a'/%3E%3Ccircle cx='36' cy='22' r='4' fill='%23ff6b4a'/%3E%3C/svg%3E"); }
 .tcard[data-kind="보스"] { --emblem: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cpath d='M8 36l-3-20 11 8 8-14 8 14 11-8-3 20z' fill='%238b5cf6'/%3E%3Crect x='8' y='37' width='32' height='4' rx='2' fill='%238b5cf6'/%3E%3C/svg%3E"); }
@@ -342,32 +345,41 @@ h2 { margin: 0; font-size: 1.65rem; letter-spacing: -.025em; line-height: 1.2; f
 .tcard i { position: static; }
 .tcard.fresh i::after { content: '새 카드'; position: absolute; top: .55rem; right: 0; border-radius: .4rem 0 0 .4rem;
   background: var(--danger); color: #fff; font-size: .66rem; font-weight: 900; letter-spacing: 0; padding: .25rem .6rem .25rem .7rem; animation: friendIn .4s; z-index: 3; box-shadow: var(--shadow-s); }
-.tcard.art.fresh .tc-front i::after { top: .35rem; }
+.tcard.art.fresh .tc-front i::after { content: '새 카드'; position: static; display: inline; margin-left: .35rem; padding: 0 0 0 .4rem; border-left: .1rem solid rgba(255,255,255,.5); border-radius: 0; background: none; color: #ffe08a; font-size: inherit; box-shadow: none; animation: none; }
 /* 그림 카드(도감·보스·도시): 앞면 그림 + 등급 반짝임, 누르면 뒤집혀 뒷면 */
 .tcard.art { padding: 0; background: none; box-shadow: none; perspective: 700px; cursor: pointer; overflow: visible; }
 .tcard.art::before { display: none; }
 .tc-in { position: relative; width: 100%; height: 100%; transition: transform .6s cubic-bezier(.3, 1.3, .5, 1); transform-style: preserve-3d; }
 .tcard.flipped .tc-in, .tcard.art.facedown .tc-in { transform: rotateY(180deg); }
 .tc-face { position: absolute; inset: 0; border-radius: 1rem; overflow: hidden; backface-visibility: hidden; -webkit-backface-visibility: hidden; box-shadow: var(--shadow-s); background: var(--cream); border: .22rem solid #fff; outline: .08rem solid var(--line); display: flex; flex-direction: column; }
-.tcard.art.foil .tc-face { outline-color: #a9c4ff; }
-.tcard.art.holo .tc-face { outline-color: #d9a8ff; }
-.tcard.art.poly .tc-face { outline-color: var(--gold); }
+/* 등급 틀(11/09): 테두리 색 자체가 다르게 — 연구안의 포일 파랑·홀로 분홍·폴리 금 */
+.tcard.art.foil .tc-face { border-color: #d7e4ff; outline-color: #8fb4ff; }
+.tcard.art.holo .tc-face { border-color: #f6dcff; outline-color: #e39bff; }
+.tcard.art.poly .tc-face { border-color: #ffefb8; outline-color: var(--gold); }
+.tcard.art.foil .tc-front i { background: linear-gradient(120deg, #5f86ff, #8fb4ff); }
+.tcard.art.holo .tc-front i { background: linear-gradient(120deg, #c65cff, #ff7bb0); }
+.tcard.art.poly .tc-front i { background: linear-gradient(120deg, #f2a900, #ffd54a); color: #3a2a00; }
 .tcard.art.new.fresh .tc-face { box-shadow: 0 0 0 .22rem var(--gold), 0 0 1.6rem rgba(255, 194, 51, .8); }
-.tc-front img { width: 100%; height: 68%; object-fit: cover; display: block; }
-.tc-front i { margin: .5rem .6rem 0; font-style: normal; font-size: .62rem; color: var(--k); font-weight: 900; letter-spacing: .1em; }
-.tc-front b { margin: .05rem .6rem 0; font-size: .98rem; }
-.tc-front::before { content: ''; position: absolute; left: 0; right: 0; top: 68%; height: .25rem; background: var(--k); z-index: 1; }
+.tc-front img { width: 100%; height: 100%; object-fit: cover; display: block; }   /* 3:2 카드에 3:2 그림 — 잘림 0 */
+.tc-front i { position: absolute; top: .5rem; left: .55rem; margin: 0; font-style: normal; font-size: .6rem; color: #fff; font-weight: 900; letter-spacing: .08em; background: var(--k); padding: .18rem .55rem; border-radius: 999px; box-shadow: 0 .08rem .3rem rgba(0,0,0,.25); z-index: 2; }
+.tc-front b { position: absolute; left: .7rem; right: .6rem; bottom: .45rem; margin: 0; font-size: 1.05rem; color: #fff; text-shadow: 0 .08rem .25rem rgba(0,0,0,.55); z-index: 2; letter-spacing: -.01em; }
+.tc-front::before { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 42%; background: linear-gradient(to top, rgba(18, 26, 46, .72), rgba(18, 26, 46, 0)); z-index: 1; pointer-events: none; }
+/* 같은 랩터 그림 3장(도감 꼬마·보통·큰): 색조만 달리해 구분(11/09 레드팀 C1. 그림 재생성은 2차) */
+[data-id="dex-small"] img { filter: hue-rotate(22deg) saturate(1.05) brightness(1.04); }
+[data-id="dex-big"] img { filter: hue-rotate(-16deg) saturate(1.2) contrast(1.05); }
+.tcard.art.facedown .tc-panel { visibility: hidden; }   /* 뒤집히기 전엔 뒷면 그림만(글 패널은 손으로 뒤집었을 때) */
 .tc-back { transform: rotateY(180deg); padding: .5rem; background: #f6ecd6 url(assets/cards/web/card-back.webp) center / cover; }
 .tc-panel { margin: auto 0; background: rgba(255, 253, 247, .95); border-radius: .65rem; padding: .6rem; display: flex; flex-direction: column; gap: .05rem; border-top: .25rem solid var(--k); }
 .tc-panel b { font-size: .95rem; margin-bottom: .1rem; }
 .tc-panel em { font-style: normal; font-size: .6rem; font-weight: 900; color: var(--k); margin-top: .35rem; letter-spacing: .08em; }
 .tc-panel p { margin: 0; font-size: .7rem; line-height: 1.4; color: var(--ink-2); }
 /* 반짝임: 차 화면엔 마우스가 없으니 저절로 흐른다. 글씨 칸은 덮지 않고 그림 위에만 */
-.tc-shine { position: absolute; inset: 0 0 32% 0; pointer-events: none; opacity: 0; mix-blend-mode: color-dodge; }
+.tc-shine { position: absolute; inset: 0; pointer-events: none; opacity: 0; mix-blend-mode: color-dodge; }
+.tc-glare, .tc-spark { display: none; }
 .tcard.art.foil .tc-shine { opacity: .45; background: repeating-linear-gradient(100deg, #000 0%, #5f86ff 3.5%, #d6ecff 5.5%, #7aa0ff 7%, #000 10%, #000 14%); background-size: 300% 300%; filter: brightness(.62) contrast(1.4); animation: tcPan 6s ease-in-out infinite alternate; }
 .tcard.art.holo .tc-shine { opacity: .4; background: repeating-linear-gradient(120deg, #ff4d6d 0%, #ffd84d 4%, #5dff9b 8%, #4dd8ff 12%, #9b6bff 16%, #ff4d6d 20%); background-size: 400% 400%; filter: brightness(.55) saturate(1.4); animation: tcPan 7s ease-in-out infinite alternate; }
 .tcard.art.poly .tc-shine { opacity: .3; mix-blend-mode: overlay; background: conic-gradient(#ff5e5e, #ffe45e, #5eff8a, #5ee8ff, #6b6bff, #ff5ee8, #ff5e5e); animation: tcHue 6s linear infinite; }
-.tcard.art:not(.common) .tc-front::after { content: ''; position: absolute; inset: 0 0 32% 0; pointer-events: none; mix-blend-mode: overlay; background: linear-gradient(105deg, transparent 38%, rgba(255, 255, 255, .45) 48%, transparent 58%) no-repeat; background-size: 300% 100%; animation: tcSweep 3.2s ease-in-out infinite; }
+.tcard.art:not(.common) .tc-front::after { content: ''; position: absolute; inset: 0; pointer-events: none; mix-blend-mode: overlay; background: linear-gradient(105deg, transparent 38%, rgba(255, 255, 255, .45) 48%, transparent 58%) no-repeat; background-size: 300% 100%; animation: tcSweep 3.2s ease-in-out infinite; }
 @keyframes tcPan { from { background-position: 0% 40%; } to { background-position: 100% 60%; } }
 @keyframes tcHue { to { filter: hue-rotate(360deg); } }
 @keyframes tcSweep { 0% { background-position: 100% 0; } 55%, 100% { background-position: 0% 0; } }
@@ -404,3 +416,32 @@ h2 { margin: 0; font-size: 1.65rem; letter-spacing: -.025em; line-height: 1.2; f
   .star { width: 5rem; height: 5rem; }
   .ic { width: 7rem; }
 }
+
+/* ───────── 새 카드 공개(11/09 레드팀 S3): 결과 화면에서 한 장씩 크게, 뒷면 그림 → 앞면 순서. 기울기·글레어는 이 한 장에만 건다(성능) ───────── */
+.reveal { position: fixed; inset: 0; z-index: 40; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.1rem; background: rgba(16, 24, 44, .68); backdrop-filter: blur(8px); cursor: pointer; }
+.reveal[hidden] { display: none; }
+.reveal-stage { width: min(56vw, 88vh); aspect-ratio: 3 / 2; perspective: 1500px; }
+.reveal-stage.pop { animation: rise .45s cubic-bezier(.2, 1.3, .4, 1); }
+.reveal-stage .tcard { width: 100%; height: 100%; aspect-ratio: auto; border-radius: 1.8rem; animation: revealTilt 2.8s ease-in-out infinite alternate; }
+.reveal-stage .tcard.new { box-shadow: 0 0 0 .4rem var(--gold), 0 0 3rem rgba(255, 194, 51, .7); }
+.reveal-stage .tc-face { border-radius: 1.8rem; border-width: .5rem; box-shadow: 0 2rem 4rem rgba(0, 0, 0, .45); }
+.reveal-stage .tc-front i { top: 1.1rem; left: 1.2rem; font-size: 1.05rem; padding: .35rem 1rem; }
+.reveal-stage .tc-front b { left: 1.5rem; right: 1.5rem; bottom: 1.1rem; font-size: 2.6rem; }
+.reveal-stage .tcard.foil .tc-shine, .reveal-stage .tcard.holo .tc-shine { opacity: .5; }
+.reveal-stage .tc-glare { display: block; position: absolute; inset: -30%; pointer-events: none; mix-blend-mode: overlay; z-index: 3;
+  background: radial-gradient(circle at 40% 38%, rgba(255, 255, 255, .5) 0%, rgba(255, 255, 255, .12) 26%, transparent 55%); animation: revealGlare 2.8s ease-in-out infinite alternate; }
+.reveal-stage .tcard.holo .tc-spark, .reveal-stage .tcard.poly .tc-spark { display: block; position: absolute; inset: -20%; pointer-events: none; mix-blend-mode: overlay; opacity: .4; z-index: 3;
+  background-image: radial-gradient(circle, rgba(255,255,255,.95) 0 1.2px, transparent 2px), radial-gradient(circle, rgba(255,255,255,.8) 0 .9px, transparent 1.6px); background-size: 19px 19px, 12px 12px; animation: revealGlare 4.2s ease-in-out infinite alternate-reverse; }
+.reveal-stage .tcard:not(.art) { padding: 1.6rem 1.8rem 1.4rem; gap: .5rem; }
+.reveal-stage .tcard:not(.art)::after { margin: -1.6rem -1.8rem .4rem; border-radius: 1.6rem 1.6rem 0 0; background-size: 7rem; }
+.reveal-stage .tcard:not(.art) i { font-size: 1.05rem; }
+.reveal-stage .tcard:not(.art) b { font-size: 2.3rem; }
+.reveal-stage .tcard:not(.art) p { font-size: 1.15rem; -webkit-line-clamp: 2; }
+.reveal-cap { margin: 0; max-width: 56vw; text-align: center; color: #fff; font-weight: 900; font-size: 1.35rem; line-height: 1.35; text-shadow: 0 .1rem .5rem rgba(0, 0, 0, .5); }
+.reveal-cap small { display: block; font-size: .9rem; font-weight: 800; opacity: .78; letter-spacing: .08em; margin-bottom: .25rem; }
+.reveal-skip { position: absolute; right: 1.4rem; bottom: 1.2rem; color: rgba(255, 255, 255, .7); font-size: .85rem; font-weight: 800; }
+@keyframes revealTilt { from { transform: rotateX(5deg) rotateY(-8deg); } to { transform: rotateX(-4deg) rotateY(8deg); } }
+@keyframes revealGlare { from { transform: translate(-9%, -7%); } to { transform: translate(9%, 7%); } }
+
+/* 결과 화면이 세로 1000px 아래 창에서는 여정 문장을 접어 '다시 하기'가 첫 화면에 남게(11/09) */
+@media (max-height: 1000px) { .journey { display: none; } .mem.big { width: min(11.5rem, 100%); } }

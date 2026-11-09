@@ -94,7 +94,9 @@ function toast(text, ms = 2200) {
   toastTimer = setTimeout(() => $('toast').classList.remove('on'), ms);
 }
 // 사건 칩: 기록 사건이 화면에 뜨는 자리. "기록 때문"임을 문구에 적는다.
+let pendingChip = null;
 function chip(c) {
+  if (!$('bossBox').hidden) { pendingChip = c; return; }   // 보스 박스와 겹치지 않게(11/09): 보스가 끝난 뒤 보여 준다
   $('toast').classList.remove('on'); clearTimeout(toastTimer);
   $('chip').innerHTML = `<small>주행 기록</small>${c.text}`;
   $('chip').classList.add('on');
@@ -159,10 +161,16 @@ const hooks = {
   },
   boss: (B, ev, pts) => {
     const name = BOSS_NAME[B.kind];
-    if (ev === 'start') { sfx.bossIn(); setMusic('rush'); toast(`${name} 등장! ${BOSS_TIP[B.kind]}`, 3200); $('bossBox').hidden = false; $('bossName').textContent = name; $('bossTip').textContent = BOSS_TIP[B.kind]; }
+    if (ev === 'start') {
+      sfx.bossIn(); setMusic('rush'); toast(`${name} 등장! ${BOSS_TIP[B.kind]}`, 3200); $('bossBox').hidden = false; $('bossName').textContent = name; $('bossTip').textContent = BOSS_TIP[B.kind];
+      // 보스 등장 1.1초: 가운데 이름 크게(11/09 레드팀 A2). 칩은 보스 동안 미뤄 둔다(A3)
+      $('count').textContent = name; $('count').className = 'count boss';
+      const sid = session; setTimeout(() => { if (sid === session && $('count').classList.contains('boss')) { $('count').textContent = ''; $('count').className = 'count'; } }, 1100);
+    }
     else if (ev === 'bounce') { sfx.bounce(); toast('팅! 꼬리를 들 때 맞혀요', 1200); }
     else {
       $('bossBox').hidden = true; setMusic(PHASES_MUSIC());
+      if (pendingChip) { const c = pendingChip; pendingChip = null; const sid = session; setTimeout(() => { if (sid === session && !locked) chip(c); }, 2800); }
       if (ev === 'down') { sfx.bossDown(); sfx.catch(); toast(`잡았다! ${name}가 거품에 갇혀 따라와요`, 2600); pop(B.s, B.cx, 6, `+${pts}`, 'boss'); }
       else toast(`${name}가 숲으로 돌아갔어요. 다음엔 꼭!`, 2000);
     }
@@ -216,7 +224,7 @@ function showIntro() {
   const how = { city: '이 도시를 지나면', dex: '공룡을 잡으면', boss: '보스를 잡으면' };
   $('introCards').innerHTML = pick.map(id => {
     const c = CARDS.find(x => x.id === id);
-    return `<figure class="ic"><div class="ic-art"><img src="./assets/cards/web/${c.art}.webp" alt=""></div><figcaption><b>${c.name}</b><span>${how[id.split('-')[0]]}</span></figcaption></figure>`;
+    return `<figure class="ic" data-id="${c.id}"><div class="ic-art"><img src="./assets/cards/web/${c.art}.webp" alt=""></div><figcaption><b>${c.name}</b><span>${how[id.split('-')[0]]}</span></figcaption></figure>`;
   }).join('');
   $('introTitle').textContent = level.mode === 'dino' ? (vehicle === 'plane' ? '하늘에서 공룡을 잡아 카드를 모아요' : '공룡을 잡아 카드를 모아요') : '바퀴 자국을 따라 카드를 모아요';
   $('introSub').textContent = `${log.from} → ${log.to} · 오늘 받을 수 있는 카드 ${ids.length}장`;
@@ -269,8 +277,8 @@ function hud() {
 function cardHtml(c, open = true) {
   if (!open || !c.art) return `<div class="tcard ${c.grade}${open ? '' : ' locked'}" data-kind="${c.kind}" data-id="${c.id}"><i>${c.kind}</i><b>${open ? c.name : '?'}</b>${open && c.why ? `<p>${c.why}</p>` : ''}</div>`;
   // 그림 카드: 앞면 그림·반짝임, 누르면 뒷면(받은 까닭·소개·내 기록)
-  return `<div class="tcard art ${c.grade}" data-kind="${c.kind}" data-flip><div class="tc-in">
-    <div class="tc-face tc-front"><img src="./assets/cards/web/${c.art}.webp" alt=""><span class="tc-shine"></span><i>${c.kind}</i><b>${c.name}</b></div>
+  return `<div class="tcard art ${c.grade}" data-kind="${c.kind}" data-id="${c.id}" data-flip><div class="tc-in">
+    <div class="tc-face tc-front"><img src="./assets/cards/web/${c.art}.webp" alt=""><span class="tc-shine"></span><span class="tc-glare"></span><span class="tc-spark"></span><i>${c.kind}</i><b>${c.name}</b></div>
     <div class="tc-face tc-back"><div class="tc-panel"><b>${c.name}</b><em>받은 까닭</em><p>${c.why ?? '—'}</p>${c.line ? `<em>${c.kind === '도시' ? '이 도시는' : '이 친구는'}</em><p>${c.line}</p>` : ''}<em>내 기록</em><p>${c.rec ?? '—'}</p></div></div>
   </div></div>`;
 }
@@ -320,16 +328,37 @@ function showResult(g) {
   const fresh = addToAlbum(cards, `${log.date} ${logId()}`);
   try { const p = loadPlays(), cur = playOf(p, logId()); cur.n++; cur.cards = [...new Set([...cur.cards, ...cards.map(c => c.id)])]; p[logId()] = cur; localStorage.setItem(playsKey, JSON.stringify(p)); } catch { /* 저장이 막혀도 계속 */ }
   $('cards').innerHTML = cards.length ? cards.map(c => cardHtml(c).replace('tcard', `tcard${fresh.includes(c.id) ? ' new' : ''} facedown`)).join('') : '<p class="hint">이번 판에는 새 카드가 없어요</p>';
-  const start = 2600 + parade.length * 300;
-  [...$('cards').querySelectorAll('.tcard')].forEach((el, i) => later(start + i * 500, () => {
-    el.classList.remove('facedown');
-    if (el.classList.contains('new')) { el.classList.add('fresh'); sfx.newCard(); } else sfx.flip();
-  }));
+  // 새 카드 공개(11/09 레드팀 S3): 가운데 한 장씩 크게 — 뒷면 그림(0.55초) → 앞면. 끝나면 격자의 같은 카드도 앞면. 화면을 누르면 건너뛴다
+  const start = 2600 + parade.length * 300, PER = 1900;
+  const gridCards = [...$('cards').querySelectorAll('.tcard')];
+  const openGrid = i => { const g = gridCards[i]; if (!g) return; g.classList.remove('facedown'); if (g.classList.contains('new')) g.classList.add('fresh'); };
+  const endReveal = () => { $('reveal').hidden = true; $('revealStage').innerHTML = ''; gridCards.forEach((_, i) => openGrid(i)); };
+  if (cards.length) {
+    $('revealStage').innerHTML = ''; $('revealCap').innerHTML = '';
+    later(start - 150, () => { $('reveal').hidden = false; });
+    cards.forEach((c, i) => {
+      later(start + i * PER, () => {
+        if ($('reveal').hidden) return;
+        $('revealStage').innerHTML = cardHtml(c).replace('tcard', `tcard facedown${fresh.includes(c.id) ? ' new' : ''}`);
+        blink('revealStage', 'pop');
+        $('revealCap').innerHTML = `<small>${i + 1} / ${cards.length} · ${c.kind} 카드</small>${c.why ?? c.name}`;
+        sfx.flip();
+      });
+      later(start + i * PER + 550, () => {
+        const el = $('revealStage').querySelector('.tcard'); if (!el) return;
+        el.classList.remove('facedown');
+        if (fresh.includes(c.id)) { el.classList.add('fresh'); sfx.newCard(); } else sfx.flip();
+        openGrid(i);
+      });
+    });
+    later(start + cards.length * PER, endReveal);
+  }
+  $('reveal').onclick = () => { if (!$('reveal').hidden) { endReveal(); sfx.flip(); } };
   const places = [`터널 ${s.tunnels}개`, s.rests ? `휴게소 ${s.rests}곳` : '', s.rains ? '비 오는 길' : ''].filter(Boolean).join(', ');
   const endTxt = { charge: '충전 중인', fuel: '주유 중인', park: '주차한' }[log.stop.kind];
   $('journey').textContent = `${log.date} ${log.start}, 우리 차가 달린 ${log.from}→${log.to} ${Math.round(log.endDist / 1000)}km를 함께 달렸어. ${places}을 지나 우리 차가 ${endTxt} ${log.to}에 도착했어.`;
   // 오늘의 추억 카드에 도장: 카드가 다 뒤집힌 뒤에 찍힌다
-  const stampAt = start + cards.length * 500 + 500, plays = playOf(loadPlays(), logId()).n || 1;
+  const stampAt = start + cards.length * PER + 300, plays = playOf(loadPlays(), logId()).n || 1;
   $('memSlot').innerHTML = memCardHtml(memoryCard(log), { stamped: true, plays, size: 'big', delay: stampAt });
   $('memSay').textContent = '';
   later(stampAt, () => { sfx.newCard(); $('memSay').textContent = CAR_THANKS; });   // 도장이 찍히면 차가 답한다(글루온: 차가 화자)

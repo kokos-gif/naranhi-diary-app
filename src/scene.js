@@ -46,6 +46,34 @@ function makeField(course, L) {
 
 // 장난감 마을 지형: 길 양쪽 70m는 평평한 들(도시·목장·숲이 앉는 자리), 그 밖은 둥글고 낮은 언덕.
 // 날카로운 능선 항은 뺐다(면이 각져 보이고 건물·나무가 비탈에서 떴다).
+
+// 카메라 내려다보는 각 15°(tan). 세로 화각 42° 이므로 지평선이 화면 위에서 약 1/6 자리에 온다
+const HORIZON_TAN = 0.268;
+
+// 아이 카트의 운전자: GLB 의 'character' 메시(흰 구 머리)를 숨기고 카드 그림의 아이(파란 헬멧·노란 옷·살색 얼굴)를 같은 자리에 세운다
+function dressDriver(kid) {
+  const ch = kid.getObjectByName('character');
+  if (!ch) return;
+  kid.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(ch), c = box.getCenter(new THREE.Vector3()), h = box.max.y - box.min.y;
+  ch.visible = false;
+  const M = (col, extra = {}) => new THREE.MeshPhysicalMaterial({ color: col, roughness: 0.55, clearcoat: 0.4, ...extra });
+  const g = new THREE.Group(); g.position.set(c.x, box.min.y, c.z);
+  const u = h / 1.0;   // 캐릭터 키를 1 로 보고 비율로
+  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.17 * u, 0.22 * u, 6, 14), M('#ffc233')); body.position.y = 0.3 * u; g.add(body);
+  const arms = new THREE.Mesh(new THREE.CapsuleGeometry(0.06 * u, 0.3 * u, 4, 10), M('#ffc233')); arms.rotation.z = Math.PI / 2; arms.position.set(0, 0.36 * u, 0.1 * u); g.add(arms);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.2 * u, 20, 14), M('#f6c9a0', { roughness: 0.7, clearcoat: 0.1 })); head.position.y = 0.66 * u; g.add(head);
+  const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.235 * u, 22, 14, 0, Math.PI * 2, 0, Math.PI * 0.6), M('#2f8cff', { roughness: 0.25, clearcoat: 1 })); helmet.position.y = 0.66 * u; g.add(helmet);
+  const stripe = new THREE.Mesh(new THREE.TorusGeometry(0.236 * u, 0.025 * u, 8, 28, Math.PI), new THREE.MeshBasicMaterial({ color: '#ffffff' })); stripe.rotation.y = Math.PI / 2; stripe.rotation.z = 0; stripe.position.y = 0.66 * u; g.add(stripe);
+  const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.245 * u, 0.245 * u, 0.04 * u, 24), M('#1f6fd6', { roughness: 0.3, clearcoat: 1 })); brim.position.y = 0.6 * u; g.add(brim);
+  for (const s of [-1, 1]) {
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.03 * u, 10, 8), new THREE.MeshBasicMaterial({ color: '#23304a' })); eye.position.set(s * 0.075 * u, 0.655 * u, 0.185 * u); g.add(eye);
+    const cheek = new THREE.Mesh(new THREE.SphereGeometry(0.035 * u, 10, 8), new THREE.MeshBasicMaterial({ color: '#ff9c8a', transparent: true, opacity: 0.7 })); cheek.position.set(s * 0.12 * u, 0.6 * u, 0.15 * u); cheek.scale.set(1, 0.6, 0.5); g.add(cheek);
+  }
+  g.traverse(o => { if (o.isMesh) o.castShadow = true; });
+  kid.add(g);
+}
+
 export function groundH(px, pz, au) {
   au = Math.min(au, distToCourse(px, pz));
   if (au < 70) return 0.05;
@@ -480,6 +508,7 @@ export class Stage {
     if (this.vehicle === 'plane') { this.kidPlane = make('kid-plane'); kid = new THREE.Group(); this.kidPlane.root.scale.setScalar(1.4); kid.add(this.kidPlane.root); }
     else {
       kid = place('kart-oobi', { length: 3.4 });
+      dressDriver(kid);   // 11/09 레드팀 S4: 모델의 흰 공 머리 대신 카드 속 아이(파란 헬멧·노란 옷)
       // 물풍선 바구니 + 발사 대롱: 알록달록한 풍선이 담겨 있다
       const tank = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.5, 0.55, 20, 1, true), new THREE.MeshPhysicalMaterial({ color: '#4aa3df', roughness: 0.3, clearcoat: 0.8, side: THREE.DoubleSide }));
       tank.position.set(0, 1.05, -1.15); kid.add(tank);
@@ -619,8 +648,9 @@ export class Stage {
     this.minis.forEach((m, i) => m.pose('idle', this.clock + i));
 
     // 카메라: 시야 값(0 낮게 뒤따라감 ~ 1 높이 내려다봄)을 휠·두 손가락·버튼으로 바꾼다(10/31: 탑뷰라 답답함)
-    const vv = this.view, back = 14 + vv * 20, up = 6 + vv * 24, ahead = 30 - vv * 8, anchor = s + (game.z ?? 0) * 0.55;
-    const camT = this.at(anchor - back, game.x * (0.4 - vv * 0.15), up + (plane ? game.y * 0.7 : 0), v2), look = this.at(anchor + ahead, game.x * 0.2, (plane ? game.y * 0.5 : 0) + 1.5 - vv, v3);
+    // 11/09 레드팀 S5: 카메라를 조금 낮추고(up 24→16) 뒤로 빼서(back 20→24) 지평선이 늘 화면 위 15° 자리(약 1/6)에 오게. 하늘 셰이더·구름·밤 별이 찍힌다. 아이 차는 화면 아래 1/4 그대로
+    const vv = this.view, back = 14 + vv * 24, up = 6 + vv * 16, ahead = 30 - vv * 8, anchor = s + (game.z ?? 0) * 0.55;
+    const camT = this.at(anchor - back, game.x * (0.4 - vv * 0.15), up + (plane ? game.y * 0.7 : 0), v2), look = this.at(anchor + ahead, game.x * 0.2, (plane ? game.y * 0.5 : 0) + up - (back + ahead) * HORIZON_TAN, v3);
     if (this.first) { this.camPos.copy(camT); this.camLook.copy(look); this.first = false; }
     const a = 1 - Math.exp(-dt * 5);
     this.camPos.lerp(camT, a); this.camLook.lerp(look, a);
