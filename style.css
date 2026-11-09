@@ -4,6 +4,10 @@
    이번 톤: 따뜻한 종이(크림) 바탕 · 잉크 남색 글씨 · 산호 한 가지 강조 · 종류별 색띠(사건 하늘·도감 산호·보스 보라·희귀 금·도시 민트).
    종이에는 결(점무늬·가장자리 그늘)을 주고, 상자는 티켓처럼 절취선으로 나눈다. 게임 HUD는 어두운 유리 띠 하나(밝은 풍경 위에서 글씨가 선다).
    규칙: 3D 장면·게임 규칙은 건드리지 않는다. JS가 쓰는 id·클래스는 그대로다. */
+/* 글꼴 동봉(11/09 레드팀 A4·지침 1-6, 대표 승인): Pretendard v1.3.9 OFL, vendor/fonts. 400·700·900 세 굵기 — 800 요청은 900 으로 맞는다(CSS 굵기 매칭). 차량에서도 같은 글꼴이 나오게 */
+@font-face { font-family: "Pretendard"; font-weight: 400; font-display: swap; src: url("./vendor/fonts/Pretendard-Regular.woff2") format("woff2"); }
+@font-face { font-family: "Pretendard"; font-weight: 700; font-display: swap; src: url("./vendor/fonts/Pretendard-Bold.woff2") format("woff2"); }
+@font-face { font-family: "Pretendard"; font-weight: 900; font-display: swap; src: url("./vendor/fonts/Pretendard-Black.woff2") format("woff2"); }
 :root {
   --ink: #1b2a4a; --ink-2: #4b5a7a; --ink-3: #8a94aa;
   --paper: #fbf6ec; --paper-2: #f3ecdc; --paper-3: #eadfc8; --cream: #fffdf7;
