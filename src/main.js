@@ -487,11 +487,12 @@ function qaTable() {
   $('qa').innerHTML = `<b>?qa 기록→화면 매핑 · ${logId()} · ${MODES[lv.mode].name}</b><table>${rows.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('')}</table>`;
 }
 
-if (QA) {
+if (QA || new URLSearchParams(location.search).has('rec')) {   // ?rec: 개발 표시 없이 녹화 봇만(tools/record.mjs)
   window.__pleos = {
     get game() { return game; }, get level() { return level; }, get stage() { return stage; }, get fps() { return fps; }, get lockMs() { return lockMs; },
     sig, skip(t) { game.t = t; }, start, openRecord, issue, clockOf,
     get degraded() { return degraded; }, set fakeFps(v) { fakeFps = v; },
+    get input() { return input; },   // 녹화 봇(tools/record.mjs)이 tx·tap 을 넣는 자리
     // 화면이 숨어 프레임이 안 돌 때(캡처용): n프레임을 직접 돌린다
     step(n = 60, dt = 1 / 60) { for (let i = 0; i < n; i++) { game.update(dt, input); stage.render(game, dt); } hud(); },
   };
