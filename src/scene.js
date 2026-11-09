@@ -182,6 +182,13 @@ function makeTower(height) {
 }
 
 export class Stage {
+  // 적응형 저품질(지침 3-3): 렌더 픽셀 비율만 1.0 으로. 후처리 체인은 유지(끄면 톤매핑·AA 가 같이 빠져 그림이 바뀐다)
+  degrade() {
+    if (this.degraded) return; this.degraded = true;
+    this.renderer.setPixelRatio(1);
+    this.resize();
+  }
+
   constructor(canvas, skin) {
     this.skin = skin;
     this.quality = QUALITY;
@@ -441,7 +448,10 @@ export class Stage {
           const pole = new THREE.Group();
           const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 7, 6), lam('#eeeeee')); stick.position.y = 3.5;
           const pivot = new THREE.Group(); pivot.position.y = 6;
-          const flag = new THREE.Mesh(new THREE.PlaneGeometry(3, 1.8), new THREE.MeshLambertMaterial({ color: ['#e8834e', '#f2b51c', '#4aa3df', '#e0525a'][i], side: THREE.DoubleSide })); flag.position.x = 1.5;
+          // 삼각 페넌트(11/09): 네모 판이 멀리서 간판 상자처럼 보이던 것. 끝이 뾰족한 깃발 모양 + 흰 띠
+          const pen = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0.9, 0), new THREE.Vector3(0, -0.9, 0), new THREE.Vector3(3.2, 0, 0)]); pen.computeVertexNormals();
+          const flag = new THREE.Mesh(pen, new THREE.MeshLambertMaterial({ color: ['#e8834e', '#f2b51c', '#4aa3df', '#e0525a'][i], side: THREE.DoubleSide })); flag.position.x = 0.05;
+          const band = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 1.8), new THREE.MeshLambertMaterial({ color: '#ffffff', side: THREE.DoubleSide })); band.position.x = 0.3; flag.add(band);
           pivot.add(flag); pole.add(stick, pivot);
           R.add(this.ground(pole, mk.s + i * 8, u, 0));
           this.flags.push(pivot);
@@ -530,6 +540,18 @@ export class Stage {
     // 우리 차 발밑 빛 원: 어디 있는지 늘 보이게
     this.dadGlow = new THREE.Mesh(new THREE.RingGeometry(3.2, 4.0, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ffd23f', transparent: true, opacity: 0.55, depthWrite: false, fog: false }));
     this.dadGlow.position.y = 0.12; this.dadCar.g.add(this.dadGlow);
+    // 밤 전조등(11/09 지침 1-4): 빛줄기 원뿔 2개(additive) + 전구 2개(블룸이 받게) + 스포트라이트 1개. daypart 가 night 일 때만 켠다
+    this.headlights = new THREE.Group();
+    const beamGeo = new THREE.ConeGeometry(2.6, 26, 18, 1, true).translate(0, -13, 0).rotateX(-Math.PI / 2);
+    const beamMat = new THREE.MeshBasicMaterial({ color: '#fff0b8', transparent: true, opacity: 0.14, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
+    const bulbMat = new THREE.MeshBasicMaterial({ color: '#fff7d6', fog: false });
+    for (const sx of [-0.62, 0.62]) {
+      const beam = new THREE.Mesh(beamGeo, beamMat); beam.position.set(sx, 0.75, 1.9); beam.rotation.x = 0.045; this.headlights.add(beam);
+      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8), bulbMat); bulb.position.set(sx, 0.75, 1.95); this.headlights.add(bulb);
+    }
+    const spot = new THREE.SpotLight('#fff0b8', 28, 42, 0.55, 0.65, 1.2); spot.position.set(0, 1.0, 1.8); spot.target.position.set(0, -0.4, 30); this.headlights.add(spot, spot.target);
+    this.headlights.visible = false;
+    this.dadCar.g.add(this.headlights);
     this.root.add(this.player.g, this.dadCar.g);
     // 물풍선: 꼭지 달린 물방울 모양 + 출렁이는 고무 표면(gfx/props.js)
     this.balloonMesh = new THREE.InstancedMesh(balloonGeometry(), balloonMaterial(), 200);
@@ -887,6 +909,7 @@ export class Stage {
     // 기차게임 톤: 낮은 해 2.5·하늘빛 1.25. 밤도 그림책 밤처럼 푸르고 밝게(어둡게 깔지 않는다)
     // 밤은 그림책 밤: 푸른 달빛 + 가로등·전조등이 빛난다(환경 반사도 줄인다)
     const night = lv.daypart === 'night';
+    if (this.headlights) this.headlights.visible = night;
     this.sun.intensity = (night ? 0.55 : lv.daypart === 'dusk' ? 2.0 : 2.5) * (game.rain ? 0.6 : 1);
     this.hemi.intensity = night ? 0.5 : 1.0;
     this.scene.environmentIntensity = night ? 0.15 : lv.daypart === 'dusk' ? 0.35 : 0.45;

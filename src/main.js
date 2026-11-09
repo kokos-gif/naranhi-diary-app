@@ -17,6 +17,7 @@ const input = { tx: 0, tz: 0, star: false, tap: false };
 const BOSS_NAME = { bronto: '브론토', trike: '트리케라', stego: '스테고' };
 const BOSS_TIP = { bronto: '빨간 차선을 피하고 톡톡 연타!', trike: '옆 차선에서 나란히 달리며 톡톡!', stego: '꼬리를 들 때(노란 바)만 맞아요' };
 let slowT = 0;
+let lowFpsSec = 0, degraded = false, fakeFps = null;   // 적응형 저품질(지침 3-3). fakeFps 는 ?qa 시험용
 let lastWipeToast = -1e9;   // "괜찮아" 토스트 마지막 시각(초). 10초에 한 번만
 // 아이 탈것: 'car' 자동차 · 'plane' 비행기(하늘에서 호위). 기록 화면에서 고르고 이 기기에 기억한다
 let vehicle = (() => { try { return localStorage.getItem('escort-vehicle') === 'plane' ? 'plane' : 'car'; } catch { return 'car'; } })();
@@ -164,7 +165,7 @@ const hooks = {
     if (ev === 'start') {
       sfx.bossIn(); setMusic('rush'); toast(`${name} 등장! ${BOSS_TIP[B.kind]}`, 3200); $('bossBox').hidden = false; $('bossName').textContent = name; $('bossTip').textContent = BOSS_TIP[B.kind];
       // 보스 등장 1.1초: 가운데 이름 크게(11/09 레드팀 A2). 칩은 보스 동안 미뤄 둔다(A3)
-      $('count').textContent = name; $('count').className = 'count boss';
+      $('count').textContent = name; $('count').className = 'count boss'; slowT = Math.max(slowT, 0.5);
       const sid = session; setTimeout(() => { if (sid === session && $('count').classList.contains('boss')) { $('count').textContent = ''; $('count').className = 'count'; } }, 1100);
     }
     else if (ev === 'bounce') { sfx.bounce(); toast('팅! 꼬리를 들 때 맞혀요', 1200); }
@@ -182,7 +183,7 @@ const hooks = {
 };
 const PHASES_MUSIC = () => (game.phase === 3 ? 'rush' : 'calm');
 // 화면/판을 떠날 때 한곳에서 정리(코드리뷰 11/08 #3): 다음 판 raf, 결과 연출 타이머, 음악. session 번호가 바뀌면 늦게 오는 콜백은 무시된다
-function endSession() { session++; cancelAnimationFrame(raf); resultTimers.forEach(clearTimeout); resultTimers = []; stopMusic(); }
+function endSession() { session++; cancelAnimationFrame(raf); resultTimers.forEach(clearTimeout); resultTimers = []; stopMusic(); $('reveal').hidden = true; $('revealStage').innerHTML = ''; }
 
 async function start() {
   if (sig.gear !== 'P') { lock(); return; }
@@ -238,7 +239,12 @@ function loop(now) {
   // 아슬아슬 슬로모(P1-1): 0.3초 동안 시간이 0.3배로 흐른다
   if (slowT > 0) { slowT -= dt; dt *= 0.3; }
   frames++; fpsT += dt;
-  if (fpsT >= 1) { fps = Math.round(frames / fpsT); frames = 0; fpsT = 0; }
+  if (fpsT >= 1) {
+    fps = Math.round(frames / fpsT); frames = 0; fpsT = 0;
+    const f = fakeFps ?? fps;
+    lowFpsSec = f < 40 ? lowFpsSec + 1 : 0;
+    if (lowFpsSec >= 3 && !degraded && !new URLSearchParams(location.search).has('q')) { degraded = true; stage.degrade(); if (QA) console.info('적응형 저품질: 3초 평균 fps', f, '→ 픽셀 비율 1.0'); }
+  }
   if (document.hidden || paused || locked) return;
   const kx = (keys.has('ArrowRight') || keys.has('KeyD') ? 1 : 0) - (keys.has('ArrowLeft') || keys.has('KeyA') ? 1 : 0);
   if (kx) input.tx = clamp(input.tx + kx * dt * 1.8, -1, 1);
@@ -329,7 +335,9 @@ function showResult(g) {
   try { const p = loadPlays(), cur = playOf(p, logId()); cur.n++; cur.cards = [...new Set([...cur.cards, ...cards.map(c => c.id)])]; p[logId()] = cur; localStorage.setItem(playsKey, JSON.stringify(p)); } catch { /* 저장이 막혀도 계속 */ }
   $('cards').innerHTML = cards.length ? cards.map(c => cardHtml(c).replace('tcard', `tcard${fresh.includes(c.id) ? ' new' : ''} facedown`)).join('') : '<p class="hint">이번 판에는 새 카드가 없어요</p>';
   // 새 카드 공개(11/09 레드팀 S3): 가운데 한 장씩 크게 — 뒷면 그림(0.55초) → 앞면. 끝나면 격자의 같은 카드도 앞면. 화면을 누르면 건너뛴다
-  const start = 2600 + parade.length * 300, PER = 1900;
+  const start = 2600 + parade.length * 300;
+  // 새 카드 1.9초 · 이미 가진 카드 1.1초(지침 1-2 ⑤)
+  const at = []; let acc = start; cards.forEach(c => { at.push(acc); acc += fresh.includes(c.id) ? 1900 : 1100; }); const revealEnd = acc;
   const gridCards = [...$('cards').querySelectorAll('.tcard')];
   const openGrid = i => { const g = gridCards[i]; if (!g) return; g.classList.remove('facedown'); if (g.classList.contains('new')) g.classList.add('fresh'); };
   const endReveal = () => { $('reveal').hidden = true; $('revealStage').innerHTML = ''; gridCards.forEach((_, i) => openGrid(i)); };
@@ -337,28 +345,28 @@ function showResult(g) {
     $('revealStage').innerHTML = ''; $('revealCap').innerHTML = '';
     later(start - 150, () => { $('reveal').hidden = false; });
     cards.forEach((c, i) => {
-      later(start + i * PER, () => {
+      later(at[i], () => {
         if ($('reveal').hidden) return;
         $('revealStage').innerHTML = cardHtml(c).replace('tcard', `tcard facedown${fresh.includes(c.id) ? ' new' : ''}`);
-        blink('revealStage', 'pop');
+        blink('revealStage', 'in');
         $('revealCap').innerHTML = `<small>${i + 1} / ${cards.length} · ${c.kind} 카드</small>${c.why ?? c.name}`;
         sfx.flip();
       });
-      later(start + i * PER + 550, () => {
+      later(at[i] + 550, () => {
         const el = $('revealStage').querySelector('.tcard'); if (!el) return;
         el.classList.remove('facedown');
         if (fresh.includes(c.id)) { el.classList.add('fresh'); sfx.newCard(); } else sfx.flip();
         openGrid(i);
       });
     });
-    later(start + cards.length * PER, endReveal);
+    later(revealEnd, endReveal);
   }
   $('reveal').onclick = () => { if (!$('reveal').hidden) { endReveal(); sfx.flip(); } };
   const places = [`터널 ${s.tunnels}개`, s.rests ? `휴게소 ${s.rests}곳` : '', s.rains ? '비 오는 길' : ''].filter(Boolean).join(', ');
   const endTxt = { charge: '충전 중인', fuel: '주유 중인', park: '주차한' }[log.stop.kind];
   $('journey').textContent = `${log.date} ${log.start}, 우리 차가 달린 ${log.from}→${log.to} ${Math.round(log.endDist / 1000)}km를 함께 달렸어. ${places}을 지나 우리 차가 ${endTxt} ${log.to}에 도착했어.`;
   // 오늘의 추억 카드에 도장: 카드가 다 뒤집힌 뒤에 찍힌다
-  const stampAt = start + cards.length * PER + 300, plays = playOf(loadPlays(), logId()).n || 1;
+  const stampAt = revealEnd + 300, plays = playOf(loadPlays(), logId()).n || 1;
   $('memSlot').innerHTML = memCardHtml(memoryCard(log), { stamped: true, plays, size: 'big', delay: stampAt });
   $('memSay').textContent = '';
   later(stampAt, () => { sfx.newCard(); $('memSay').textContent = CAR_THANKS; });   // 도장이 찍히면 차가 답한다(글루온: 차가 화자)
@@ -483,6 +491,7 @@ if (QA) {
   window.__pleos = {
     get game() { return game; }, get level() { return level; }, get stage() { return stage; }, get fps() { return fps; }, get lockMs() { return lockMs; },
     sig, skip(t) { game.t = t; }, start, openRecord, issue, clockOf,
+    get degraded() { return degraded; }, set fakeFps(v) { fakeFps = v; },
     // 화면이 숨어 프레임이 안 돌 때(캡처용): n프레임을 직접 돌린다
     step(n = 60, dt = 1 / 60) { for (let i = 0; i < n; i++) { game.update(dt, input); stage.render(game, dt); } hud(); },
   };
