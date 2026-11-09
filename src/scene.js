@@ -185,7 +185,7 @@ export class Stage {
     Object.assign(this.sun.shadow.camera, { left: -90, right: 90, top: 90, bottom: -90, near: 1, far: 500 });
     this.sun.shadow.bias = -0.0004; this.sun.shadow.normalBias = 0.04;
     this.scene.add(this.sun, this.sun.target);
-    this.view = (() => { try { const v = parseFloat(localStorage.getItem(VIEW_KEY)); return Number.isFinite(v) ? v : 0.3; } catch { return 0.3; } })();
+    this.view = (() => { try { const v = parseFloat(localStorage.getItem(VIEW_KEY)); return Number.isFinite(v) ? v : 0.5; } catch { return 0.5; } })();   // 기본 시야 0.3→0.5(11/09: 한 단계 멀리서 우리 차와 공룡이 같이 보이게)
     this.sky = { day: new THREE.Color('#a8dcfb'), dusk: new THREE.Color('#f6c49a'), night: new THREE.Color('#26325a'), rain: new THREE.Color('#a9b6c4'), now: new THREE.Color() };
     this.camPos = new THREE.Vector3(); this.camLook = new THREE.Vector3();
     this.v = [0, 1, 2, 3].map(() => new THREE.Vector3());
@@ -370,9 +370,11 @@ export class Stage {
       R.add(this.ground(mound, (t.s1 + t.s2) / 2, 0, -2));
       for (const s of [t.s1, t.s2]) {
         const portal = new THREE.Group();
-        const frame = new THREE.Mesh(new THREE.BoxGeometry(14, 9, 2), lam('#9a9ea3')); frame.position.y = 4.5;
-        const hole = new THREE.Mesh(new THREE.BoxGeometry(9.5, 6.2, 2.4), new THREE.MeshBasicMaterial({ color: '#1d2126' })); hole.position.y = 3.1;
+        const frame = new THREE.Mesh(new THREE.BoxGeometry(14, 9, 2), new THREE.MeshLambertMaterial({ color: '#9a9ea3', transparent: true, opacity: 1 })); frame.position.y = 4.5;
+        const hole = new THREE.Mesh(new THREE.BoxGeometry(9.5, 6.2, 2.4), new THREE.MeshBasicMaterial({ color: '#1d2126', transparent: true, opacity: 1 })); hole.position.y = 3.1;
         portal.add(frame, hole);
+        // 포털도 산처럼 아이 차가 터널 구간 안이면 투명해진다(11/09: 카메라가 포털을 지날 때 화면 아래 절반이 단색 상자로 덮이던 것 고침)
+        this.mounds.push({ m: frame, s1: t.s1 - 40, s2: t.s2 + 30, lo: 0.18 }, { m: hole, s1: t.s1 - 40, s2: t.s2 + 30, lo: 0.08 });
         R.add(this.ground(portal, s, 0, 0));
       }
       R.add(this.ground(label('터널'), t.s1, -16, 17));
@@ -631,10 +633,11 @@ export class Stage {
     for (const v of this.rings) {
       const r = v.r;
       // 아이 차를 지난 고리는 카메라를 가리므로 바로 숨긴다
-      v.m.visible = (r.s > s - 1 && r.s < s + 330) || (v.popT !== null && t - v.popT < 0.3);
+      // 아이 차 코앞(1.5m)부터는 숨긴다. 통과 연출은 커지는 대신 오므라들며 사라진다(11/09: 1.5배로 커지던 고리가 카메라 앞에서 화면 절반을 덮던 것 고침)
+      v.m.visible = (r.s > s + 1.5 && r.s < s + 330) || (v.popT !== null && t - v.popT < 0.25);
       if (r.state === 1 && v.popT === null) v.popT = t;
       if (r.state === 2) v.m.material = this.ringMat.miss;
-      if (v.popT !== null) { const p = (t - v.popT) / 0.3; v.m.scale.setScalar(v.base * (1 + p * 1.5)); if (p >= 1) v.m.visible = false; }
+      if (v.popT !== null) { const p = (t - v.popT) / 0.25; v.m.scale.setScalar(v.base * Math.max(0.05, 1 - p)); if (p >= 1) v.m.visible = false; }
       else if (r.gold) v.m.rotateZ(dt * 1.5);
     }
 
@@ -645,9 +648,15 @@ export class Stage {
       const e = v.e;
       const show = !v.done && e.cx !== undefined && e.s > s - 40 && e.s < s + 330;
       if (!show) { if (v.d) v.d.root.visible = false; if (v.bub) v.bub.root.visible = false; continue; }
-      if (!v.d) { v.d = make(e.kind === 'mid' ? foe : `${foe}-${e.kind}`); this.root.add(v.d.root); }
-      const R = v.d.root, y = e.y ?? 0, sc = plane ? 1.3 : 1.1;
+      if (!v.d) {
+        v.d = make(e.kind === 'mid' ? foe : `${foe}-${e.kind}`); this.root.add(v.d.root);
+        // 예고 "!" 말풍선(11/09): 양옆 화살표만으로는 어느 공룡이 오는지 안 보였다. 스프라이트 하나를 복제해 머리 위에 단다
+        v.mark = (this.warnMark ??= label('!', { w: 3.2, color: '#ffffff', bg: 'rgba(255,77,61,.96)' })).clone();
+        v.mark.position.set(0, 2.7, 0); v.mark.visible = false; v.d.root.add(v.mark);
+      }
+      const R = v.d.root, y = e.y ?? 0, sc = plane ? 1.3 : 1.4;   // 11/09: 랩터 1.1→1.4(우리 차 앞 싸움이 화면 위쪽에 작게만 보이던 것)
       R.visible = true;
+      if (v.mark) { v.mark.visible = e.state === 'warn'; if (v.mark.visible) v.mark.position.y = 2.7 + Math.abs(Math.sin(t * 10)) * 0.5; }
       let bubK = 0;
       if (e.state === 'caught') {
         const d = t - e.ct;
@@ -738,7 +747,7 @@ export class Stage {
     }
     pm.instanceMatrix.needsUpdate = true;
     this.toys.update(s, dt);
-    for (const md of this.mounds) { const inside = ks > md.s1 && ks < md.s2, o = md.m.material; o.opacity += ((inside ? 0.22 : 1) - o.opacity) * Math.min(1, dt * 6); o.depthWrite = o.opacity > 0.95; }
+    for (const md of this.mounds) { const inside = ks > md.s1 && ks < md.s2, o = md.m.material; o.opacity += ((inside ? (md.lo ?? 0.22) : 1) - o.opacity) * Math.min(1, dt * 6); o.depthWrite = o.opacity > 0.95; }
     this.grass?.userData.near(s);
 
     for (const v of this.obstacles) v.g.visible = !plane && near(v.o.s);

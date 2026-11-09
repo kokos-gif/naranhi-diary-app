@@ -17,6 +17,7 @@ const input = { tx: 0, tz: 0, star: false, tap: false };
 const BOSS_NAME = { bronto: '브론토', trike: '트리케라', stego: '스테고' };
 const BOSS_TIP = { bronto: '빨간 차선을 피하고 톡톡 연타!', trike: '옆 차선에서 나란히 달리며 톡톡!', stego: '꼬리를 들 때(노란 바)만 맞아요' };
 let slowT = 0;
+let lastWipeToast = -1e9;   // "괜찮아" 토스트 마지막 시각(초). 10초에 한 번만
 // 아이 탈것: 'car' 자동차 · 'plane' 비행기(하늘에서 호위). 기록 화면에서 고르고 이 기기에 기억한다
 let vehicle = (() => { try { return localStorage.getItem('escort-vehicle') === 'plane' ? 'plane' : 'car'; } catch { return 'car'; } })();
 const keys = new Set();
@@ -83,8 +84,10 @@ async function openRecord(j = journey, l = leg) {
   show('record');
 }
 
+// 가운데 문구는 한 번에 하나(11/09): 토스트가 뜨면 칩을 내리고, 칩이 뜨면 토스트를 내린다. 보스 배너는 위 띠라 따로 둔다
 let toastTimer = 0, chipTimer = 0;
 function toast(text, ms = 2200) {
+  $('chip').classList.remove('on'); clearTimeout(chipTimer);
   $('toast').textContent = text;
   $('toast').classList.add('on');
   clearTimeout(toastTimer);
@@ -92,6 +95,7 @@ function toast(text, ms = 2200) {
 }
 // 사건 칩: 기록 사건이 화면에 뜨는 자리. "기록 때문"임을 문구에 적는다.
 function chip(c) {
+  $('toast').classList.remove('on'); clearTimeout(toastTimer);
   $('chip').innerHTML = `<small>주행 기록</small>${c.text}`;
   $('chip').classList.add('on');
   sfx.chip();
@@ -130,17 +134,22 @@ const hooks = {
   splashAt: (s, x, y) => stage.splash(s, x, (y ?? 0) + 0.6, 0.5),
   splash: (e, boss) => { sfx.splash(); stage.splash(e.s, e.cx, (e.y ?? 0) + (boss ? 4 : 2)); stage.bump = 0.15; },
   // 잡기: 거품에 갇혀 트레일러로. 우리 차 바로 앞이면 아슬아슬(슬로모·감사 경적)
-  capture: (e, pts, save) => {
+  capture: (e, pts, save, auto) => {
     sfx.catch();
     if (save) { sfx.save(); setTimeout(sfx.thanks, 200); slowT = 0.3; pop(e.s, e.cx, (e.y ?? 0) + 3, `아슬아슬! +${pts}`, 'save'); }
+    else if (auto) pop(e.s, e.cx, (e.y ?? 0) + 2.8, `도우미 +${pts}`, 'auto');   // 도우미가 잡은 것은 작게, "잡았다!" 없이(11/09)
     else pop(e.s, e.cx, (e.y ?? 0) + 2.8, `잡았다! +${pts}`);
     if (e.practice && game.caught === 1) toast('잡았다! 잡은 공룡은 트레일러에 타고, 끝나면 도감 카드가 돼요', 3200);
     if (game.combo === 5 || game.combo === 10 || (save && (game.combo === 6 || game.combo === 11))) sfx.combo(game.combo);
   },
-  dadHit: () => { sfx.dadHit(); blink('vignette'); setTimeout(() => $('vignette').classList.remove('on'), 60); stage.dadSurprise(); },
+  // 우리 차 피격: 붉은 테두리 + 우리 차 놀람 + 달아나는 공룡 자리에 흙먼지 + 0.25초 슬로모(11/09: 맞은 게 안 보이던 것)
+  dadHit: e => { sfx.dadHit(); blink('vignette'); setTimeout(() => $('vignette').classList.remove('on'), 60); stage.dadSurprise(); if (e) { stage.dust(e); slowT = Math.max(slowT, 0.25); } },
   // 실패를 보이게(P0-3): 점수가 붉게 깎여 내려가고 아이 차에 "괜찮아" 하트
   wipe: (before, after, msg) => {
-    toast(msg, 2000); stage.cheer();
+    // "괜찮아" 토스트는 10초에 한 번만(11/09). 점수 뱃지는 늘 보인다(실패는 보이게, P0-3)
+    const nowS = performance.now() / 1000;
+    if (nowS - lastWipeToast > 10) { toast(msg, 2000); lastWipeToast = nowS; }
+    stage.cheer();
     const t0 = performance.now(), tick = () => {
       const k = Math.min(1, (performance.now() - t0) / 800);
       $('penalty').textContent = `점수 ${Math.round(before + (after - before) * k).toLocaleString()} (−20%)`;
@@ -258,7 +267,7 @@ function hud() {
 }
 
 function cardHtml(c, open = true) {
-  if (!open || !c.art) return `<div class="tcard ${c.grade}${open ? '' : ' locked'}" data-kind="${c.kind}"><i>${c.kind}</i><b>${open ? c.name : '?'}</b>${open && c.why ? `<p>${c.why}</p>` : ''}</div>`;
+  if (!open || !c.art) return `<div class="tcard ${c.grade}${open ? '' : ' locked'}" data-kind="${c.kind}" data-id="${c.id}"><i>${c.kind}</i><b>${open ? c.name : '?'}</b>${open && c.why ? `<p>${c.why}</p>` : ''}</div>`;
   // 그림 카드: 앞면 그림·반짝임, 누르면 뒷면(받은 까닭·소개·내 기록)
   return `<div class="tcard art ${c.grade}" data-kind="${c.kind}" data-flip><div class="tc-in">
     <div class="tc-face tc-front"><img src="./assets/cards/web/${c.art}.webp" alt=""><span class="tc-shine"></span><i>${c.kind}</i><b>${c.name}</b></div>
@@ -289,12 +298,11 @@ function showResult(g) {
     ? ['', '우리 차를 따라왔어요', '우리 차를 잘 지켰어요', '우리 차를 완벽하게 지켰어요'][g.grade]
     : ['', '우리 차 길을 따라왔어요', '우리 차 바퀴 자국을 잘 따라갔어요', '우리 차 길을 똑같이 달렸어요'][g.grade];
   $('brag').textContent = brag(g);
+  // 아이에게 보이는 칸은 셋(점수·잡은 공룡·아슬아슬). 지난 고리·주차 보너스·다시 출발은 개발 확인(?qa)에서만(11/09: 축하 화면에 "다시 출발 12번"이 적히던 것)
   $('resList').innerHTML = [
     ['점수', '<b id="scoreUp">0</b>'],
-    ['지난 고리', `${g.ringsHit} / ${g.totalRings}`],
     ...(level.mode === 'dino' ? [['잡은 공룡', `${g.caught}마리`], ['아슬아슬', `${g.saves}번`]] : [['자국 위에 있던 시간', `${Math.round(g.onTrailTime)}초`]]),
-    ['주차 보너스', `${g.parkBonus}`],
-    ['다시 출발', `${g.respawns}번`],
+    ...(QA ? [['지난 고리', `${g.ringsHit} / ${g.totalRings}`], ['주차 보너스', `${g.parkBonus}`], ['다시 출발', `${g.respawns}번`], ['도우미가 잡음', `${g.autoCaught ?? 0}마리`]] : []),
   ].map(([k, v]) => `<li><span>${k}</span><b>${v}</b></li>`).join('');
   const t0 = performance.now(), up = () => {
     const k = Math.min(1, (performance.now() - t0) / 1200), el = $('scoreUp');

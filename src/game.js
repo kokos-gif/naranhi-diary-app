@@ -6,7 +6,7 @@
 import { PHASES, phaseAt } from './level.js';
 
 const MAX_STARS = 3, MAX_SUPPLY = 2, TRAIL_W = 1.6;
-const THROW_CD = 0.38, AUTO_CD = 2.2, FLIGHT = 0.55;       // 탭 던지기 간격 · 도우미 자동 던지기 간격(1.3→2.2, 방치 점수비) · 풍선 비행 시간(초)
+const THROW_CD = 0.38, AUTO_CD = 4.0, PRACTICE_AUTO_CD = 2.2, FLIGHT = 0.55;   // 11/09: 도우미 2.2→4.0초(연습 12초만 2.2). 손 안 대도 판이 혼자 돌던 것 줄임       // 탭 던지기 간격 · 도우미 자동 던지기 간격(1.3→2.2, 방치 점수비) · 풍선 비행 시간(초)
 const WARN_GAP = 150, CHARGE_GAP = 80, SAVE_GAP = 20;       // 우리 차 앞 거리(m): 예고 · 달려들기 · 아슬아슬(이 안에서 잡으면)
 const Z_FWD = 18, Z_BACK = 10;                              // 앞뒤 이동 폭(m): 기준 자리에서 앞으로 18(우리 차 12m 뒤까지) · 뒤로 10
 // 점수(실측 뒤 조정, 진행기록 10/30): 잡기 110·보스 700, 고리 80·금색 240
@@ -155,7 +155,7 @@ export class Game {
     this.throwCd = THROW_CD;
     const star = this.starTime > 0, lead = target ? this.leadOf(target) : { s: this.ks + 24, x: this.x }, ks = this.ks;   // 상대가 없으면 우리 차 앞이 아니라 아이 앞 24m(과녁이 보이는 자리)
     for (const dx of star ? [-2.2, 0, 2.2] : [0]) {
-      this.balloons.push({ s0: ks + 1.5, x0: this.x, y0: this.y + 1.6, s: ks + 1.5, x: this.x, y: this.y + 1.6, ts: lead.s, tx: lead.x + dx, ty: target?.y ?? 0, age: 0, life: FLIGHT, target, tier: this.comboTier });
+      this.balloons.push({ s0: ks + 1.5, x0: this.x, y0: this.y + 1.6, s: ks + 1.5, x: this.x, y: this.y + 1.6, ts: lead.s, tx: lead.x + dx, ty: target?.y ?? 0, age: 0, life: FLIGHT, target, tier: this.comboTier, auto: !tapped });
     }
     this.hooks.shot?.(tapped);
     return true;
@@ -168,11 +168,12 @@ export class Game {
     return { s: e.s - e.run * r, x: e.cx + Math.sign(d) * Math.min(Math.abs(d), e.speed * r) };
   }
 
-  // 도우미: 2초 넘게 탭이 없고 달려드는 공룡이 있으면 2.2초마다 하나 던져 준다(6세도 잡을 수 있게, 대신 느리다)
+  // 도우미: 2초 넘게 탭이 없고 달려드는 공룡이 있으면 4초마다 하나 던져 준다(연습 12초는 2.2초). 6세도 잡을 수 있게, 대신 느리고
+  // 도우미가 잡은 것은 콤보가 안 오르고 점수 절반(wet). "내가 잡았다"와 구분한다
   helper(dt) {
     this.autoCd -= dt;
     if (this.autoCd > 0 || this.t - this.lastTap < 2) return;
-    if (this.throwAt(false)) this.autoCd = AUTO_CD;
+    if (this.throwAt(false)) this.autoCd = this.t < 12 ? PRACTICE_AUTO_CD : AUTO_CD;
   }
 
   moveBalloons(dt) {
@@ -226,24 +227,24 @@ export class Game {
       for (const e of lv.enemies) {
         if (e.s < b.s - 6) continue;
         if (e.s > b.s + 6) break;
-        if (e.state === 'charge' && Math.abs(e.s - b.s) < 2.6 && Math.abs(e.cx - b.x) < 2.6) { this.wet(e, dadS, dadX); break; }
+        if (e.state === 'charge' && Math.abs(e.s - b.s) < 2.6 && Math.abs(e.cx - b.x) < 2.6) { this.wet(e, dadS, dadX, b.auto); break; }
       }
     }
   }
 
   // 맞을 때마다 거품이 차오른다. 체력만큼 맞으면 거품에 갇혀 잡힌다
-  wet(e, dadS, dadX) {
+  wet(e, dadS, dadX, auto = false) {
     e.hit = (e.hit ?? 0) + 1; e.flash = this.t;
     this.hooks.splash?.(e, false);
     if (e.hit < e.hp) return;
     const save = !e.practice && e.s - dadS < SAVE_GAP && Math.abs(e.cx - dadX) < 4;
     e.state = 'caught'; e.ct = this.t;
     this.caught++; this.caughtBy[e.kind]++;
-    this.combo += save ? 2 : 1;
-    const pts = Math.round(CATCH_PTS * this.mult * (save ? 2 : 1));
+    if (auto) this.autoCaught = (this.autoCaught ?? 0) + 1; else this.combo += save ? 2 : 1;   // 도우미가 잡은 것은 콤보 없음(11/09)
+    const pts = Math.round(CATCH_PTS * this.mult * (save ? 2 : 1) * (auto ? 0.5 : 1));
     this.score += pts; this.catchScore += pts;
     if (save) this.saves++;
-    this.hooks.capture?.(e, pts, save);
+    this.hooks.capture?.(e, pts, save, auto);
   }
 
   // 보스(P1-3): 우리 차 앞에서 20여 초 패턴. 그동안 새 공룡은 오지 않는다. 시간이 다 되면 떠난다(못 잡음).
@@ -340,6 +341,7 @@ export class Game {
     if (this.lives > 0) return;
     const before = this.score;
     this.respawns++; this.score = Math.floor(this.score * 0.8); this.lives = 3; this.inv = 2.5;
+    this.dadInv = 5;   // 11/09: 다시 출발 뒤 5초는 우리 차도 안 맞는다(하트가 3→1→3으로 널뛰던 것 완화)
     this.x = this.lv.dad(this.s + 30); this.z = 0;
     this.hooks.wipe?.(before, this.score, '괜찮아! 우리 차 옆에서 다시 출발');
   }
@@ -358,7 +360,7 @@ export class Game {
   result() {
     return {
       finished: this.finished, hits: this.hits, ringsHit: this.ringsHit, totalRings: this.totalRings, supplies: this.supplies,
-      goldHit: { ...this.goldHit }, bossesBeaten: [...this.bossesBeaten], saves: this.saves, caught: this.caught, caughtBy: { ...this.caughtBy },
+      goldHit: { ...this.goldHit }, bossesBeaten: [...this.bossesBeaten], saves: this.saves, caught: this.caught, caughtBy: { ...this.caughtBy }, autoCaught: this.autoCaught ?? 0,
       vehicle: this.vehicle, ringsByPart: this.partAll.map((n, i) => (n ? this.partHit[i] / n : 0)),
     };
   }
