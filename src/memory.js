@@ -18,11 +18,12 @@ export function moodOf(log) {
 const DOW = ['일', '월', '화', '수', '목', '금', '토'];
 // 차의 한 줄(글루온 11/07: 일기의 화자는 우리 차). 신호에서 온 사실만, 기록 → 문장 틀이라 같은 기록이면 같은 문장. 생성형 아님.
 // 규칙: 와이퍼는 추정이라 "같아", 얼굴·이모지 없음, 한 줄.
-const MOOD_LINE = { rain: '비 오는 길이었던 것 같아', night: '어두운 길을 달렸어', dusk: '노을 보며 달렸어', day: '맑은 낮에 달렸어' };
+// 11/10: 일기답게 짧게. 앞은 본 것을 낱말로 늘어놓고("비 온 것 같은 길, 터널 둘, 휴게소 한 번") 끝에만 한 마디 한다("25분 충전하며 쉬었어").
+const MOOD_LINE = { rain: '비 온 것 같은 길', night: '어두운 밤길', dusk: '노을 지는 길', day: '맑은 낮 길' };
 export function carLine(log) {
   const s = log.summary ?? {}, parts = [MOOD_LINE[moodOf(log)]];
-  if (s.tunnels) parts.push(`터널 ${['', '하나', '둘', '셋', '넷'][s.tunnels] ?? s.tunnels + '개'} 지났어`);
-  if (s.rests) parts.push(`휴게소에 들렀어`);
+  if (s.tunnels) parts.push(`터널 ${['', '하나', '둘', '셋', '넷'][s.tunnels] ?? s.tunnels + '개'}`);
+  if (s.rests) parts.push(`휴게소 ${['', '한', '두', '세', '네'][s.rests] ?? s.rests} 번`);
   const st = log.stop ?? {};
   if (st.kind === 'charge') parts.push(`${st.min ? st.min + '분 ' : ''}충전하며 쉬었어`);
   else if (st.kind === 'fuel') parts.push(`주유하고 ${st.min ? st.min + '분 ' : ''}쉬었어`);

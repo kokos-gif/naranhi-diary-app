@@ -11,12 +11,12 @@ export const CARDS = [
   // 공룡 도감: 잡은 공룡이 카드가 된다(10/30 대표 결정 — 공격하고 친구가 되는 대신 "잡기")
   { id: 'dex-small', name: '꼬마 랩터', kind: '도감', grade: 'common', art: 'raptor', line: '작고 빨라서 둘씩 짝지어 달려와요' },
   { id: 'dex-mid', name: '랩터', kind: '도감', grade: 'common', art: 'raptor', line: '길가 풀숲에 숨어 있다 우리 차로 달려와요' },
-  { id: 'dex-big', name: '큰 랩터', kind: '도감', grade: 'foil', art: 'raptor', line: '느리지만 물풍선 두 개가 있어야 잡혀요' },
+  { id: 'dex-big', name: '큰 랩터', kind: '도감', grade: 'foil', art: 'raptor', line: '느리지만 튼튼해서 물풍선을 많이 맞혀야 잡혀요' },
   { id: 'boss-bronto', name: '브론토', kind: '보스', grade: 'holo', art: 'bronto', line: '터널 출구에서 목으로 길을 쓸어요' },
   { id: 'boss-trike', name: '트리케라', kind: '보스', grade: 'holo', art: 'trike', line: '긴 직선 길에서 옆으로 돌진해요' },
   { id: 'boss-stego', name: '스테고', kind: '보스', grade: 'holo', art: 'stego', line: '꼬리를 들 때만 물풍선이 닿아요' },
   { id: 'rare-nohit', name: '한 번도 안 다친 날', kind: '희귀', grade: 'poly' },
-  { id: 'rare-allrings', name: '고리 전부', kind: '희귀', grade: 'poly' },
+  { id: 'rare-allrings', name: '명사수', kind: '희귀', grade: 'poly' },   // 11/10 슈팅 개편: "고리 전부" → 명중률 카드(id 는 앨범 저장 때문에 그대로)
   { id: 'rare-saves', name: '아슬아슬 10번', kind: '희귀', grade: 'poly' },
   // 도시 카드 5장(10/30): 그림은 Codex 이미지 생성(assets/cards/web). 앞면 그림, 뒷면 받은 까닭·내 기록
   { id: 'city-seoul', name: '서울', kind: '도시', grade: 'foil', art: 'city-seoul', line: '강 위 다리가 많은 큰 도시' },
@@ -47,8 +47,9 @@ const RULES = [
     `dex-${k}`, (lv, r) => (r.caughtBy?.[k] ?? 0) > 0, (lv, r) => `${name}를 물방울 거품에 가둬 트레일러에 태운 카드`,
   ]),
   ['rare-nohit', (lv, r) => r.finished && r.hits === 0, () => '한 판 내내 한 번도 안 다쳐서 나온 카드'],
-  ['rare-allrings', (lv, r) => r.finished && r.ringsHit === r.totalRings, () => '고리를 하나도 안 놓쳐서 나온 카드'],
-  ['rare-saves', (lv, r) => r.finished && (r.saves ?? 0) >= 10, () => '우리 차 바로 앞에서 아슬아슬하게 10번 지켜서 나온 카드'],
+  ['rare-allrings', (lv, r) => r.finished && (lv.mode === 'dino' ? (r.shots ?? 0) >= 60 && (r.accuracy ?? 0) >= 0.75 : r.ringsHit === r.totalRings),
+    (lv, r) => (lv.mode === 'dino' ? `물풍선 열 번에 ${Math.round((r.accuracy ?? 0) * 10)}번을 맞혀서 나온 카드` : '고리를 하나도 안 놓쳐서 나온 카드')],
+  ['rare-saves', (lv, r) => r.finished && (r.saves ?? 0) >= 10, () => '우리 차 바로 뒤에서 아슬아슬하게 10번 지켜서 나온 카드'],
   // 도시: 출발·도착 도시는 기록의 from·to, 지나는 도시는 구간 표처럼 오프라인으로 정한다
   ['city-seoul', (lv, r) => lv.log.from.includes('서울') && (r.ringsByPart[0] ?? 0) >= 0.5, lv => `우리 차가 ${lv.log.start}에 서울을 출발해서 나온 카드`],
   ['city-pyeongtaek', (lv, r) => lv.log.to.includes('평택') && r.finished, lv => `우리 차가 ${clockOf(lv.log, arriveT(lv.log))}에 평택에 닿아 ${STOP_WORD[lv.log.stop.kind]}해서 나온 카드`],
@@ -68,7 +69,7 @@ export function issue(lv, r) {
 
 // 기록만 보고 이 판에서 나올 수 있는 카드(?qa 표용)
 export function possible(lv) {
-  const best = { ringsByPart: [1, 1, 1], goldHit: { tunnel: 1 }, supplies: 1, finished: true, bossesBeaten: lv.bosses.map(b => b.kind), hits: 0, ringsHit: 1, totalRings: 1, saves: 10, caughtBy: { small: 1, mid: 1, big: 1 } };
+  const best = { ringsByPart: [1, 1, 1], goldHit: { tunnel: 1 }, supplies: 1, finished: true, bossesBeaten: lv.bosses.map(b => b.kind), hits: 0, ringsHit: 1, totalRings: 1, saves: 10, shots: 100, accuracy: 1, caughtBy: { small: 1, mid: 1, big: 1 } };
   return issue(lv, best).map(c => c.id);
 }
 

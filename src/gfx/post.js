@@ -12,12 +12,16 @@ const GRADE = {
   night: { uToneMap: 2, uExposure: 0.95, uSat: 1.08, uContrast: 0.12, uVignette: 0.42, uGrain: 0.016, uCA: 0.004, uBloom: 0.26, lift: [0.01, 0.014, 0.04], gain: [0.98, 1.0, 1.06] },
 };
 
+// 그림일기 필터 세기(11/10): 기본 1. 주소에 ?paint=0 이면 끈다(예전 화면), ?paint=0.5 처럼 줄일 수도 있다
+const PAINT = (() => { const v = new URLSearchParams(location.search).get('paint'); return v === null ? 1 : Math.min(1, Math.max(0, Number(v) || 0)); })();
+
 export class Post {
   constructor(renderer, { msaa = 4, bloomLevels = 6 } = {}) {
     this.r = renderer;
     this.msaa = msaa;
     this.bloom = new Bloom(bloomLevels);
     this.final = createFinalMaterial();
+    this.final.uniforms.uPaint.value = PAINT;
     this.quad = new FullscreenQuad(this.final);
     this.rt = null;
     this.w = this.h = 0;
@@ -27,6 +31,14 @@ export class Post {
     const g = GRADE[part] ?? GRADE.day, u = this.final.uniforms;
     for (const k of ['uToneMap', 'uExposure', 'uSat', 'uContrast', 'uVignette', 'uGrain', 'uCA', 'uBloom']) u[k].value = g[k];
     u.uLift.value.set(...g.lift); u.uGain.value.set(...g.gain);
+  }
+
+  // 섞인 빛(gfx/mood.js)의 색보정 값을 그대로 받는다
+  gradeWith(m) {
+    const u = this.final.uniforms;
+    u.uToneMap.value = 2; u.uExposure.value = m.exposure; u.uSat.value = m.sat; u.uContrast.value = m.contrast;
+    u.uVignette.value = m.vignette; u.uGrain.value = m.grain; u.uCA.value = m.ca; u.uBloom.value = m.bloom;
+    u.uLift.value.copy(m.lift); u.uGain.value.copy(m.gain);
   }
 
   // w·h = 그리기 버퍼 픽셀

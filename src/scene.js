@@ -9,6 +9,8 @@ import { rngFrom } from './level.js';
 import { G as GFX, patch } from './gfx/matlib.js';
 import { Post } from './gfx/post.js';
 import { makeSky } from './gfx/sky.js';
+import { moodTarget, mixMood, newMood } from './gfx/mood.js';   // 11/10: 기록 시각에 따라 흐르는 빛
+import { makeMotes } from './gfx/life.js';                      // 11/10: 꽃가루 · 반딧불
 import { buildGrass } from './gfx/grass.js';
 import { makeFamilyCar, balloonGeometry, balloonMaterial, makeReticle, makeRipples, makeDrops, signTexture, makeGantry } from './gfx/props.js';
 
@@ -17,7 +19,7 @@ const QUALITY = new URLSearchParams(location.search).get('q') === 'low' ? 'low' 
 // 보스 크기(10/31: 더 커야 함) — 모델 배율
 const BOSS_SCALE = { bronto: 1.35, trike: 2.1, stego: 2.0 };
 // 시야(휠·두 손가락·버튼): 0 = 낮게 뒤따라감 · 1 = 높이 내려다봄
-const VIEW_KEY = 'escort-view';
+const VIEW_KEY = 'escort-view-2';   // 11/10 슈팅 개편: 기본 시야를 당겼다(0.5 → 0.22). 예전에 저장된 값은 쓰지 않는다
 
 const SPH = new THREE.SphereGeometry(1, 16, 12);
 const CONE = new THREE.ConeGeometry(1, 1, 10);
@@ -220,7 +222,7 @@ export class Stage {
     Object.assign(this.sun.shadow.camera, { left: -90, right: 90, top: 90, bottom: -90, near: 1, far: 500 });
     this.sun.shadow.bias = -0.0004; this.sun.shadow.normalBias = 0.04;
     this.scene.add(this.sun, this.sun.target);
-    this.view = (() => { try { const v = parseFloat(localStorage.getItem(VIEW_KEY)); return Number.isFinite(v) ? v : 0.5; } catch { return 0.5; } })();   // 기본 시야 0.3→0.5(11/09: 한 단계 멀리서 우리 차와 공룡이 같이 보이게)
+    this.view = (() => { try { const v = parseFloat(localStorage.getItem(VIEW_KEY)); return Number.isFinite(v) ? v : 0.22; } catch { return 0.22; } })();   // 기본 시야 0.3→0.5(11/09: 한 단계 멀리서 우리 차와 공룡이 같이 보이게)
     this.sky = { day: new THREE.Color('#a8dcfb'), dusk: new THREE.Color('#f6c49a'), night: new THREE.Color('#26325a'), rain: new THREE.Color('#a9b6c4'), now: new THREE.Color() };
     this.camPos = new THREE.Vector3(); this.camLook = new THREE.Vector3();
     this.v = [0, 1, 2, 3].map(() => new THREE.Vector3());
@@ -273,8 +275,7 @@ export class Stage {
     } else this.grass = null;
     this.buildSigns();
     this.buildDecor();
-    this.rainShown = null;
-    this.post?.grade(lv.daypart);
+    this.moodSnap = true;   // 새 판의 첫 프레임은 빛을 섞지 않고 바로 맞춘다
     this.buildPlaces();
     this.buildRings();
     this.buildEnemies();
@@ -282,6 +283,8 @@ export class Stage {
     this.buildActors();
     if (lv.mode === 'follow') this.buildTrail();
     this.buildRain();
+    this.motes = makeMotes(rngFrom('motes-' + lv.log.id));
+    this.root.add(this.motes.points);
   }
 
   // 길 따라가기: 우리 차가 남긴 빛나는 바퀴 자국(기록 궤적 위 우리 차 차선)
@@ -582,6 +585,12 @@ export class Stage {
     // 아이 차 "괜찮아" 하트(P0-3)
     this.cheerTag = label('♥ 괜찮아', { w: 7, color: '#e0525a' }); this.cheerTag.position.set(0, 3.6, 0); this.cheerTag.visible = false;
     kid.add(this.cheerTag);
+    // 모으기 표시(11/10): 꾹 누르는 동안 발밑 고리가 커지고 대롱 끝 물풍선이 부푼다. 다 모이면 노랗게 떤다
+    this.chargeRing = new THREE.Mesh(new THREE.RingGeometry(1.5, 1.85, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#5ec8ff', transparent: true, opacity: 0.9, depthWrite: false, fog: false }));
+    this.chargeRing.position.y = 0.15; this.chargeRing.visible = false;
+    this.chargeBall = new THREE.Mesh(new THREE.SphereGeometry(0.5, 18, 12), new THREE.MeshPhysicalMaterial({ color: '#5ec8ff', roughness: 0.2, clearcoat: 1, transparent: true, opacity: 0.92 }));
+    this.chargeBall.position.set(0.75, 2.0, 0.9); this.chargeBall.visible = false;
+    kid.add(this.chargeRing, this.chargeBall);
     Object.assign(this, { surpriseT: -9, cheerT: -9, wheelie: 0, bump: 0, clock: 0 });
   }
 
@@ -593,13 +602,23 @@ export class Stage {
     return { x: (p.x * 0.5 + 0.5) * r.width, y: (-p.y * 0.5 + 0.5) * r.height };
   }
   // 물튀김: 퍼지는 방향은 고정 수열(그림만, 판 결과와 무관)
-  splash(s, x, y = 2) {
+  // vs0 = 맞은 상대가 달리는 속도(m/s). 달리는 공룡에 맞은 물은 같이 앞으로 간다(11/10: 물결이 뒤에 남아 아이 차 밑에 깔리던 것)
+  splash(s, x, y = 2, _k, vs0 = 0) {
     // 물방울 16개가 왕관처럼 튀고, 땅(또는 맞은 자리)에 물결 고리 두 겹이 퍼진다
     for (let i = 0; i < 16; i++) {
       const a = (i / 16) * Math.PI * 2, k = 0.6 + ((i * 7) % 5) * 0.15;
-      this.dropL.push({ s, x, y, vs: Math.cos(a) * 7 * k, vx: Math.sin(a) * 7 * k, vy: 5 + (i % 3) * 2.2, life: 0.7, max: 0.7 });
+      this.dropL.push({ s, x, y, vs: Math.cos(a) * 7 * k + vs0, vx: Math.sin(a) * 7 * k, vy: 5 + (i % 3) * 2.2, life: 0.7, max: 0.7 });
     }
-    this.rip.push({ s, x, y: Math.max(0.15, y - 0.5), age: 0, life: 0.8, k: 4.5 }, { s, x, y: Math.max(0.15, y - 0.5), age: -0.12, life: 0.7, k: 3 });
+    this.rip.push({ s, x, y: Math.max(0.15, y - 0.5), age: 0, life: 0.8, k: 4.5, vs: vs0 }, { s, x, y: Math.max(0.15, y - 0.5), age: -0.12, life: 0.7, k: 3, vs: vs0 });
+  }
+  // 물벼락(11/10): 큰 물풍선이 터진 자리. 물방울 40개 + 반경만큼 퍼지는 물결 두 겹 + 화면 흔들림
+  boom(s, x, r) {
+    for (let i = 0; i < 40; i++) {
+      const a = (i / 40) * Math.PI * 2, k = 0.5 + ((i * 7) % 6) * 0.14;
+      this.dropL.push({ s, x, y: 1.2, vs: Math.cos(a) * r * 2.4 * k + this.lv.V, vx: Math.sin(a) * r * 2.4 * k, vy: 6 + (i % 4) * 2.4, life: 0.8, max: 0.8 });
+    }
+    this.rip.push({ s, x, y: 0.2, age: 0, life: 0.7, k: r * 1.5, vs: this.lv.V }, { s, x, y: 0.2, age: -0.1, life: 0.8, k: r * 1.1, vs: this.lv.V });
+    this.shake = Math.max(this.shake, 0.1);
   }
   dust(e) { for (let i = 0; i < 6; i++) this.parts.push({ s: e.s + i - 3, x: e.cx, y: 0.3, vs: 0, vx: -e.side * (1 + i * 0.3), vy: 2 + (i % 2), life: 0.6, dust: true }); }
   dadSurprise() { this.surpriseT = this.clock; this.shake = 0.2; }
@@ -641,6 +660,15 @@ export class Stage {
     // 출발 3초: 앞바퀴 들썩
     if (this.wheelie > 0) { this.wheelie -= dt; pl.g.rotateX(-Math.sin((0.5 - this.wheelie) * Math.PI * 2) * 0.25); }
     pl.g.visible = !(game.inv > 0 && Math.floor(t * 12) % 2 === 0);
+    const ch = game.charge ?? 0, full = ch >= 1;
+    this.chargeRing.visible = this.chargeBall.visible = ch > 0.02;
+    if (ch > 0.02) {
+      this.chargeRing.scale.setScalar(0.6 + ch * 1.6);
+      this.chargeRing.material.color.set(full ? '#ffd23f' : '#5ec8ff');
+      this.chargeRing.material.opacity = 0.5 + 0.4 * Math.abs(Math.sin(this.clock * (full ? 14 : 6)));
+      this.chargeBall.material.color.set(full ? '#ffd23f' : '#5ec8ff');
+      this.chargeBall.scale.setScalar(0.5 + ch * 1.4 + (full ? Math.sin(this.clock * 30) * 0.06 : 0));
+    }
     this.cheerTag.visible = this.clock - this.cheerT < 0.9;
     // 주차 단계(165→180초): 순간이동 대신 앞서가던 간격(DAD_AHEAD)을 서서히 줄이며 갓길(x=4)로 붙어 L-2 에 선다(코드리뷰 11/08 #2). 단조 증가라 뒤로 가지 않는다
     const parking = t >= lv.T_DRIVE, k = parking ? Math.min(1, (t - lv.T_DRIVE) / (lv.T_END - lv.T_DRIVE)) : 0, ke = k * k * (3 - 2 * k);
@@ -696,8 +724,11 @@ export class Stage {
     // 공룡: 풀숲에서 기다림 → 예고(제자리 들썩) → 우리 차로 달려듦(달리는 쪽을 본다) →
     // 물풍선 맞을 때마다 거품이 차오름 → 다 차면 거품에 갇혀 떠올라 트레일러로 날아감
     const dadX = lv.dad(ds), clk = this.clock, foe = plane ? 'ptero' : 'raptor';
+    this.camera.updateMatrixWorld();
+    const camRight = (this.tmpRight ??= new THREE.Vector3()).setFromMatrixColumn(this.camera.matrixWorld, 0);
     for (const v of this.enemies) {
       const e = v.e;
+      if (v.hp) v.hp.bg.visible = v.hp.fill.visible = false;
       const show = !v.done && e.cx !== undefined && e.s > s - 40 && e.s < s + 330;
       if (!show) { if (v.d) v.d.root.visible = false; if (v.bub) v.bub.root.visible = false; continue; }
       if (!v.d) {
@@ -729,9 +760,9 @@ export class Stage {
         R.scale.setScalar(sc);
         v.d.pose(plane ? 'fly' : 'run', clk);
       } else if (e.state === 'charge') {
-        // 달리는 방향(길을 거슬러 우리 차 쪽 + 옆으로)을 본다 — 뒤로 걷지 않는다
+        // 11/10 슈팅 개편: 우리 차를 뒤쫓아 같은 방향으로 달린다(앞 + 옆으로 흔드는 쪽을 본다)
         R.position.copy(this.at(e.s, e.cx, y, v0));
-        R.lookAt(this.at(e.s - (e.run ?? 6), e.cx + (e.vx ?? 0), y, v1));
+        R.lookAt(this.at(e.s + 8, e.cx + (e.vx ?? 0) * 0.6, y, v1));
         R.scale.setScalar(sc);
         v.d.pose(plane ? 'fly' : 'run', clk);
         bubK = e.hit ? 0.55 + (e.hit / e.hp) * 0.4 : 0;
@@ -753,6 +784,21 @@ export class Stage {
         v.bub.root.scale.setScalar(bubK * 1.25 * (e.kind === 'big' ? 1.35 : e.kind === 'small' ? 0.8 : 1));
         v.bub.pose('idle', clk);
       } else if (v.bub) v.bub.root.visible = false;
+      // 체력 막대(11/10 슈팅 개편): 쫓아오는 동안 머리 위에. 초록 → 노랑 → 빨강
+      if (e.state === 'charge') {
+        if (!v.hp) {
+          const bg = new THREE.Sprite(this.hpBgMat ??= new THREE.SpriteMaterial({ color: '#16203a', transparent: true, opacity: 0.85, depthTest: false, fog: false }));
+          const fill = new THREE.Sprite(new THREE.SpriteMaterial({ color: '#7cf08a', depthTest: false, fog: false }));
+          fill.center.set(0, 0.5); bg.renderOrder = 20; fill.renderOrder = 21;
+          this.root.add(bg, fill); v.hp = { bg, fill };
+        }
+        const W = e.kind === 'big' ? 4.2 : e.kind === 'small' ? 2.0 : 2.8, left = 1 - (e.hit ?? 0) / e.hp;
+        const top = v0.copy(R.position); top.y += e.kind === 'big' ? 5.0 : e.kind === 'small' ? 2.9 : 3.6;
+        v.hp.bg.visible = v.hp.fill.visible = true;
+        v.hp.bg.position.copy(top); v.hp.bg.scale.set(W + 0.24, 0.7, 1);
+        v.hp.fill.position.copy(top).addScaledVector(camRight, -W / 2); v.hp.fill.scale.set(Math.max(0.001, W * left), 0.46, 1);
+        v.hp.fill.material.color.set(left > 0.5 ? '#7cf08a' : left > 0.25 ? '#ffd23f' : '#ff5a4e');
+      }
     }
 
     // 보스: 길가에서 기다림 → 패턴 중엔 우리 차 앞에서 움직임 → 잡으면 거품에 갇혀 트레일러 위에 떠서 따라온다
@@ -771,6 +817,12 @@ export class Stage {
         if (B.kind === 'bronto' && (B.warnLane || B.sweep)) {
           this.laneWarn.visible = true;
           this.ground(this.laneWarn, B.s - 22, B.lane * lv.LANE, 0.08);
+          this.laneWarn.material.opacity = B.sweep ? 0.75 : 0.25 + Math.abs(Math.sin(t * 10)) * 0.3;
+        }
+        // 트리케라 돌진 예고(11/10): 트리케라 앞에서 우리 차까지 빨간 띠
+        if (B.kind === 'trike' && (B.warnLane || B.sweep)) {
+          this.laneWarn.visible = true;
+          this.ground(this.laneWarn, B.s + 12, B.cx, 0.08);
           this.laneWarn.material.opacity = B.sweep ? 0.75 : 0.25 + Math.abs(Math.sin(t * 10)) * 0.3;
         }
       } else if (b.done) {
@@ -811,7 +863,7 @@ export class Stage {
     const plainC = this.plainC ??= new THREE.Color(this.skin.colors.balloon), sc = this.tmpS ??= new THREE.Vector3(), q0 = this.tmpQ ??= new THREE.Quaternion();
     const UP = this.tmpUpV ??= new THREE.Vector3(0, 1, 0), dir = this.tmpDir ??= new THREE.Vector3(), one = this.tmpOne ??= new THREE.Vector3(1, 1, 1);
     for (let i = 0; i < bm.count; i++) {
-      const b = game.balloons[i], k = (b.tier ? 1 + b.tier * 0.35 : 1) * 0.72, age = b.age ?? 0;
+      const b = game.balloons[i], k = (b.size ?? 1) * 0.72, age = b.age ?? 0;   // 11/10: 큰 물풍선은 모은 만큼 크다
       const p = this.at(b.s, b.x, b.y, v0), prev = this.bPrev.get(b);
       if (prev) { dir.subVectors(p, prev); if (dir.lengthSq() > 1e-6) q0.setFromUnitVectors(UP, dir.normalize()); }
       else q0.setFromUnitVectors(UP, this.at(b.s + 1, b.x, b.y, v1).sub(p).normalize());
@@ -819,7 +871,7 @@ export class Stage {
       // 던진 순간 납작 → 늘어남 → 출렁(물이 든 고무)
       const squash = Math.exp(-age * 7) * Math.sin(age * 30) * 0.35, wob = Math.sin(age * 19 + i) * 0.08;
       bm.setMatrixAt(i, m.compose(p, q0, sc.set(k * (1 - squash * 0.5 - wob * 0.5), k * (1 + squash + wob), k * (1 - squash * 0.5 - wob * 0.5))));
-      bm.setColorAt(i, b.tier === 2 ? RAINBOW[(i + Math.floor(t * 8)) % 5] : b.back ? RAINBOW[0] : plainC);
+      bm.setColorAt(i, b.rainbow ? RAINBOW[(i + Math.floor(t * 8)) % 5] : b.back ? RAINBOW[0] : plainC);
       const gy = plane ? 0.1 : 0.14, hgt = Math.max(0, b.y - gy), ks2 = Math.max(0.35, 1 - hgt * 0.08);
       sh.setMatrixAt(i, m.compose(this.at(b.s, b.x, gy, v1), this.tmpQI ??= new THREE.Quaternion(), sc.set(ks2, 1, ks2)));
     }
@@ -847,7 +899,7 @@ export class Stage {
       const s0 = ks + 1.5, x0 = game.x, y0 = (game.y ?? 0) + 1.6, flow = (this.clock * 1.5) % 1;
       for (let i = 0; i < 16; i++) {
         const k = (i + flow) / 16;
-        const pp = this.at(s0 + (ap.s - s0) * k, x0 + (ap.x - x0) * k, y0 + (yy + 1.2 - y0) * k + Math.sin(k * Math.PI) * 4.5, v1);
+        const pp = this.at(s0 + (ap.s - s0) * k, x0 + (ap.x - x0) * k, y0 + (yy + 1.2 - y0) * k + Math.sin(k * Math.PI) * 1.0, v1);   // 11/10: 곧게 쏘는 낮은 줄
         const kk = (ap.locked ? 1 : 0.7) * (1 - k * 0.4);
         this.arc.setMatrixAt(i, m.compose(pp, this.tmpQI, sc.set(kk, kk, kk)));
       }
@@ -871,6 +923,7 @@ export class Stage {
     rm.count = Math.min(this.rip.length, 40);
     for (let i = 0; i < rm.count; i++) {
       const r = this.rip[i], f = Math.max(0, r.age / r.life), k = 0.5 + f * r.k;
+      r.s += (r.vs ?? 0) * dt;
       rm.setMatrixAt(i, m.compose(this.at(r.s, r.x, r.y, v0), this.tmpQI, sc.set(k, 1, k)));
       rm.setColorAt(i, cc.setRGB(0.7, 0.9, 1).multiplyScalar(r.age < 0 ? 0 : (1 - f) * 0.9));
     }
@@ -895,25 +948,28 @@ export class Stage {
 
     this.flags.forEach((f, i) => { f.rotation.y = Math.sin(t * 6 + i) * 0.5; });
 
-    // 하늘(셰이더 돔): 기록 출발 시각의 시간대(낮·노을·밤), 비 구간은 흐리고 구름이 덮는다. 안개 = 지평선 색
-    if (this.rainShown !== game.rain) {
-      this.rainShown = game.rain;
-      const hz = this.skyDome.set(lv.daypart, game.rain);
-      this.scene.fog.color.copy(hz);
-      this.scene.background = hz;
-    }
+    // 하늘·빛(11/10, gfx/mood.js): 기록 시각에 따라 흐른다. 터널을 지나면 빛의 장이 바뀌고, 비·터널 안도 부드럽게 섞인다. 안개 = 지평선 색
+    const moodTg = moodTarget(lv, t, s, game.rain, this.moodT ??= newMood());
+    const mood = mixMood(this.mood ??= newMood(), moodTg, this.moodSnap ? 1 : 1 - Math.exp(-dt * 1.6));
+    this.moodSnap = false;
+    const horizon = this.skyDome.apply(mood);
+    this.scene.fog.color.copy(horizon);
+    this.scene.background = horizon;
+    this.post?.gradeWith(mood);
     this.skyDome.update(this.camera, this.clock);
+    this.motes?.update(this.camera, this.clock, mood.night, game.rain, this.renderer.domElement.height, dt);
     // 해(그림자)는 아이 차를 따라가고, 하늘의 해 방향과 맞춘다
     this.sun.target.position.copy(pl.g.position);
     this.sun.position.copy(pl.g.position).addScaledVector(this.skyDome.u.uSunDir.value, 180);
     // 기차게임 톤: 낮은 해 2.5·하늘빛 1.25. 밤도 그림책 밤처럼 푸르고 밝게(어둡게 깔지 않는다)
     // 밤은 그림책 밤: 푸른 달빛 + 가로등·전조등이 빛난다(환경 반사도 줄인다)
-    const night = lv.daypart === 'night';
-    if (this.headlights) this.headlights.visible = night;
-    this.sun.intensity = (night ? 0.55 : lv.daypart === 'dusk' ? 2.0 : 2.5) * (game.rain ? 0.6 : 1);
-    this.hemi.intensity = night ? 0.5 : 1.0;
-    this.scene.environmentIntensity = night ? 0.15 : lv.daypart === 'dusk' ? 0.35 : 0.45;
-    this.hemi.color.set(lv.daypart === 'night' ? '#9fb4ff' : lv.daypart === 'dusk' ? '#ffe2c4' : '#e4f3ff');
+    if (this.headlights) this.headlights.visible = mood.night > 0.4;
+    this.sun.intensity = mood.sunI;
+    // 해 빛깔: 낮 값(#fff3dc)을 기준으로 그 시각의 해 색만큼 물든다(노을은 주황, 밤은 푸른 달빛)
+    this.sun.color.setRGB(mood.sun.x, 0.896 * mood.sun.y / 0.93, 0.716 * mood.sun.z / 0.78);
+    this.hemi.intensity = mood.hemiI;
+    this.scene.environmentIntensity = mood.env;
+    this.hemi.color.copy(mood.hemi);
     this.rain.visible = game.rain;
     if (game.rain) this.rain.position.set(this.camera.position.x, this.camera.position.y - 30 - ((t * 60) % 35), this.camera.position.z);
 

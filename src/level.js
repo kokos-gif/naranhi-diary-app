@@ -3,22 +3,28 @@
 // 1구간(서울→평택) = 공룡 잡기, 2구간(평택→대전) = 길 따라가기.
 export const V = 40, T_DRIVE = 165, T_END = 180, LANE = 3.5, DAD_AHEAD = 30;
 export const MODES = {
-  dino: { name: '공룡 잡기', goal: '우리 차로 달려오는 공룡을 물풍선으로 잡아 도감 카드를 모아요' },
+  dino: { name: '공룡 잡기', goal: '우리 차를 쫓는 공룡을 물풍선으로 쏘아 잡고 도감 카드를 모아요' },
   follow: { name: '길 따라가기', goal: '우리 차가 남긴 빛나는 바퀴 자국을 그대로 따라가요' },
 };
 // 페이즈(재미 지침 P1-4): 랩터 파도 간격(초)·마릿수·양쪽 동시 돌진·음악
 export const PHASES = [
   { until: 12, name: '조작 익히기', waveGap: 0, waveN: 0, music: 'calm' },   // 20→12초(10/31: 초반이 지루함)
-  { until: 80, name: '출발!', waveGap: 6.5, waveN: 3, music: 'calm' },
-  { until: 140, name: '집중 구간', waveGap: 4.3, waveN: 3, both: true, music: 'calm' },
-  { until: 165, name: '마지막 도전', waveGap: 2.5, waveN: 3, both: true, music: 'rush' },
+  { until: 80, name: '출발!', waveGap: 5.2, waveN: 3, music: 'calm' },   // 11/10 슈팅 개편: 파도 간격 6.5·4.3·2.5 → 5.2·3.6·2.6, 마릿수 3 → 3·4·5
+  { until: 140, name: '집중 구간', waveGap: 3.6, waveN: 4, both: true, music: 'calm' },
+  { until: 165, name: '마지막 도전', waveGap: 2.6, waveN: 5, both: true, music: 'rush' },
   { until: Infinity, name: '도착 주차', waveGap: 0, waveN: 0, music: 'calm' },
 ];
 // 공룡 종류(신규 ①): 체력(물풍선 몇 개면 잡히나)·옆으로 다가오는 속도·우리 차 쪽으로 달려오는 속도(m/s). 파도 번호로 정해진다(난수 없음)
 // 실측 뒤 조정(10/30): 보통 hp 2→1, 큰 3→2 — 파도 3마리를 1.7초에 막으려면 풍선 6개가 필요해 숙련도 생명이 5번 바닥났다
-export const RAPTOR = { mid: { hp: 1, speed: 7, run: 6 }, small: { hp: 1, speed: 9, run: 8 }, big: { hp: 2, speed: 5, run: 4 } };
-// 보스(P1-3): 체력·패턴 길이(초)
-export const BOSS = { bronto: { hp: 10, span: 22 }, trike: { hp: 13, span: 22 }, stego: { hp: 16, span: 24 } };
+// 11/10 슈팅 개편: hp = 체력(작은 물풍선 한 발 = 1) · run = 우리 차를 따라붙는 속도(m/s) · rad = 몸 크기(맞는 범위 m) · knock = 맞을 때 밀리는 정도
+// · weave·wf = 좌우로 흔드는 폭(m)·빠르기 · pts = 잡은 점수
+export const RAPTOR = {
+  mid: { hp: 4, run: 4.4, rad: 1.25, knock: 1, weave: 1.5, wf: 2.2, pts: 130 },
+  small: { hp: 2, run: 6.4, rad: 1.0, knock: 1.2, weave: 2.6, wf: 3.4, pts: 90 },
+  big: { hp: 12, run: 3.0, rad: 1.8, knock: 0.35, weave: 0.6, wf: 1.2, pts: 320 },
+};
+// 보스: 체력·패턴 길이(초)
+export const BOSS = { bronto: { hp: 60, span: 22 }, trike: { hp: 66, span: 22 }, stego: { hp: 36, span: 24 } };
 export const phaseAt = t => PHASES.findIndex(p => t < p.until);
 
 export function rngFrom(str) {
@@ -72,10 +78,11 @@ export function buildLevel(log) {
   if (straight) straight.km = ((straight.s2 - straight.s1) / L) * (log.endDist / 1000);
 
   // 고리: 우리 차 바퀴 자국 위. 길 따라가기는 더 촘촘하다.
+  // 11/10 슈팅 개편: 공룡 잡기에서는 줄지어 선 고리를 뺐다(조준과 다투던 곁가지). 기록 사건 자리의 금색 보급 고리만 남는다.
   const rings = [];
-  const gap = mode === 'follow' ? 40 : 60;
-  for (let s = 80; s <= V * T_DRIVE - 20; s += gap) rings.push({ s, x: dad(s), y: 1.3, gold: null, state: 0 });
+  if (mode === 'follow') for (let s = 80; s <= V * T_DRIVE - 20; s += 40) rings.push({ s, x: dad(s), y: 1.3, gold: null, state: 0 });
   const gold = (s, kind) => {
+    if (mode !== 'follow') { if (s > 120 && s < V * T_DRIVE - 20 && !rings.some(r => Math.abs(r.s - s) < 60)) { rings.push({ s, x: dad(s), y: 1.3, gold: kind, state: 0 }); rings.sort((a, b) => a.s - b.s); } return; }
     let best = null;
     for (const r of rings) if (!r.gold && (!best || Math.abs(r.s - s) < Math.abs(best.s - s))) best = r;
     if (best && Math.abs(best.s - s) < 90) best.gold = kind;
@@ -100,22 +107,22 @@ export function buildLevel(log) {
   // 주행거리가 길수록 랩터가 많다(75km 기준 1배)
   const crowd = Math.min(1.6, Math.max(0.6, log.totalKm / 75));
   const obstacles = [], enemies = [];
-  const OBS_GAP = [0, 3.4, 2.4, 1.5];
+  const OBS_GAP = mode === 'dino' ? [0, 4.6, 3.4, 2.4] : [0, 3.4, 2.4, 1.5];   // 슈팅에서는 고깔을 줄였다(조준하며 피할 만큼만)
   if (mode === 'dino') {
     for (let t = 22; t < 162;) { const s = V * t; obstacles.push({ kind: 'cone', s, x: dad(s) + (rng() < 0.5 ? -1 : 1) * LANE }); t += OBS_GAP[phaseAt(t)] * (0.8 + rng() * 0.4); }
     // 연습 공룡(조작 익히기): 3초 랩터 · 6초 꼬마 랩터 둘(양쪽) · 9초 큰 랩터. 천천히 길로 나오고, 우리 차에 닿아도 생명은 그대로
     // (10/31: 꼬마 랩터만 셋이라 지루했다 → 세 종류를 처음부터 다 보여 준다)
     for (const [t, kind, sides] of [[3, 'mid', [-1]], [6, 'small', [1, -1]], [9, 'big', [1]]]) {
-      for (const sd of sides) enemies.push({ s: V * t + DAD_AHEAD + 150, side: sd, x: sd * 9, y: 0, kind, ...RAPTOR[kind], speed: 5, run: 3, practice: true, state: 'wait', off: rng() * 6, ft: 0, wave: -1 });
+      for (const sd of sides) enemies.push({ s: V * t + DAD_AHEAD + 150, side: sd, x: sd * 9, y: 0, kind, ...RAPTOR[kind], run: 2, weave: 0.6, practice: true, state: 'wait', off: rng() * 6, ft: 0, wave: -1 });
     }
     // 공룡 파도(P0-1): 길가 풀숲(x=±9)에서 기다리다 우리 차가 다가오면 우리 차로 달려든다.
     // 파도 시각 t에 예고가 뜨도록 자리 s = 그때 우리 차 위치 + 예고 거리(150m)
     let w = 0;
-    for (let t = 12; t < 158; w++) {
+    for (let t = 12; t < 154; w++) {
       const ph = PHASES[phaseAt(t)], s0 = V * t + DAD_AHEAD + 150;
       if (!bossZone(s0)) {
         const kind = w % 5 === 4 ? 'big' : w % 4 === 3 ? 'small' : 'mid';
-        const n = kind === 'small' ? 2 : kind === 'big' ? 1 + (phaseAt(t) >= 2 ? 1 : 0) : Math.max(2, Math.min(5, Math.round(ph.waveN * crowd)));
+        const n = kind === 'small' ? 2 + (phaseAt(t) >= 2 ? 2 : 0) : kind === 'big' ? 1 + (phaseAt(t) >= 2 ? 1 : 0) : Math.max(2, Math.min(6, Math.round(ph.waveN * crowd)));
         const side = w % 2 ? 1 : -1;
         for (let i = 0; i < n; i++) {
           // 꼬마 랩터 2마리는 동시에 양쪽, 집중 구간부터는 파도 안에서 좌우 번갈아
@@ -134,6 +141,8 @@ export function buildLevel(log) {
     }
   }
   enemies.sort((a, b) => a.s - b.s);
+  // s0 = 풀숲에서 기다리는 자리(바뀌지 않는다) · cx = 지금 옆 자리 · r·rv = 우리 차 뒤 거리와 따라붙는 속도(game.js 가 쓴다)
+  for (const e of enemies) { e.s0 = e.s; e.cx = e.x; e.r = 0; e.rv = 0; }
   obstacles.sort((a, b) => a.s - b.s);
 
   // 사건 칩: 기록 사건을 기록 시각과 함께 보여 준다. 급제동은 운전 행동이라 칩으로 띄우지 않는다.

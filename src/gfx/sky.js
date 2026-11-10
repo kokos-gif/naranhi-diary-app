@@ -34,6 +34,11 @@ void main() {
   vec3 cloud = mix(mix(vec3(0.62, 0.68, 0.8), vec3(0.75, 0.78, 0.86), uGrey), mix(vec3(1.25, 1.22, 1.18), vec3(0.92, 0.94, 0.98), uGrey), lit);
   cloud = mix(cloud, cloud * vec3(0.32, 0.36, 0.55), uNight);
   col = mix(col, cloud, c * 0.92);
+  // 붓으로 그은 띠구름(11/10): 해가 낮을 때 지평선 위에 해 빛깔로 가로 결이 생긴다(노을 · 해 진 뒤)
+  float low = 1.0 - smoothstep(0.08, 0.5, uSunDir.y);
+  float st = fbm3(vec3(d.x * 2.6 + uTime * 0.003, h * 17.0, d.z * 2.6), 4);
+  float band = smoothstep(0.5, 0.74, st) * smoothstep(0.0, 0.05, h) * (1.0 - smoothstep(0.22, 0.55, h));
+  col = mix(col, uSunColor * 1.15 + vec3(0.1, 0.02, 0.1), band * low * 0.6 * (1.0 - uGrey));
   // 별(밤)
   if (uNight > 0.0) {
     vec3 sp = d * 220.0, cell = floor(sp), rnd = hash33(cell);
@@ -69,6 +74,14 @@ export function makeSky() {
       u.uSunDir.value.set(Math.cos(az) * Math.cos(p.el), Math.sin(p.el), Math.sin(az) * Math.cos(p.el)).normalize();
       u.uSunColor.value.set(...p.sun);
       u.uNight.value = p.night; u.uCloud.value = rain ? 0.95 : p.cloud; u.uGrey.value = rain ? 1 : 0;
+      return u.uHorizon.value;
+    },
+    // 섞인 빛(gfx/mood.js)을 그대로 받는다. 반환값 = 안개에 쓸 지평선 색
+    apply(m, az = -0.6) {
+      u.uZenith.value.copy(m.zen); u.uHorizon.value.copy(m.hor);
+      u.uSunDir.value.set(Math.cos(az) * Math.cos(m.el), Math.sin(m.el), Math.sin(az) * Math.cos(m.el)).normalize();
+      u.uSunColor.value.copy(m.sun);
+      u.uNight.value = m.night; u.uCloud.value = m.cloud; u.uGrey.value = m.grey;
       return u.uHorizon.value;
     },
     update(cam, t) { mesh.position.copy(cam.position); u.uTime.value = t; },

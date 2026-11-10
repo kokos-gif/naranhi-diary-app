@@ -13,9 +13,9 @@ import { sfx, setMusic, stopMusic } from './fx.js';
 
 const $ = id => document.getElementById(id);
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
-const input = { tx: 0, tz: 0, star: false, tap: false };
+const input = { tx: 0, tz: 0, star: false, tap: false, hold: false };   // tap = 누른 순간(한 발) · hold = 누르고 있는 중(모으기)
 const BOSS_NAME = { bronto: '브론토', trike: '트리케라', stego: '스테고' };
-const BOSS_TIP = { bronto: '빨간 차선을 피하고 톡톡 연타!', trike: '옆 차선에서 나란히 달리며 톡톡!', stego: '꼬리를 들 때(노란 바)만 맞아요' };
+const BOSS_TIP = { bronto: '빨간 차선을 피하며 계속 쏴요!', trike: '돌진할 때 꾹 눌러 큰 물풍선!', stego: '꼬리를 들 때(노란 바)만 맞아요. 튕긴 풍선은 피해요' };
 let slowT = 0;
 let lowFpsSec = 0, degraded = false, fakeFps = null;   // 적응형 저품질(지침 3-3). fakeFps 는 ?qa 시험용
 let lastWipeToast = -1e9;   // "괜찮아" 토스트 마지막 시각(초). 10초에 한 번만
@@ -130,12 +130,20 @@ const hooks = {
     $('count').textContent = n ? String(n) : '출발!';
     if (n === 0) { sfx.horn(); stage.wheelie = 0.5; setMusic('calm'); setTimeout(() => { $('count').textContent = ''; }, 700); }
   },
-  tapHint: nudge => { if (nudge) sfx.horn(); toast(nudge ? '빵! 공룡이 오면 화면을 톡 눌러요' : '공룡이 오면 화면을 톡! 물풍선을 던져요', 2600); },
+  tapHint: nudge => { if (nudge) sfx.horn(); toast(nudge ? '빵! 화면을 톡톡 눌러 물풍선을 쏴요' : '좌우로 움직여 겨누고, 톡톡 눌러 물풍선을 쏴요', 2600); },
   // 예고 1.5초: 화면 가장자리 화살표 + 공룡 울음
   warn: e => { sfx.growl(); blink(e.side < 0 ? 'warnL' : 'warnR'); stage.dust(e); },
-  shot: tapped => (tapped ? sfx.big() : sfx.shot()),
+  // 11/10 슈팅 개편: 톡 = 퓻(가볍게) · 큰 물풍선 = 큰 소리. 작은 명중 = 퐁, 큰 명중 = 철퍽 + 화면 들썩 + 숫자
+  shot: kind => (kind === 'big' ? sfx.big() : kind === 'auto' ? sfx.shot() : sfx.tap()),
   splashAt: (s, x, y) => stage.splash(s, x, (y ?? 0) + 0.6, 0.5),
-  splash: (e, boss) => { sfx.splash(); stage.splash(e.s, e.cx, (e.y ?? 0) + (boss ? 4 : 2)); stage.bump = 0.15; },
+  splash: (e, boss, heavy, dmg) => {
+    (heavy ? sfx.splash : sfx.pop)();
+    stage.splash(e.s, e.cx, (e.y ?? 0) + (boss ? 4 : 2), 0, level.V);
+    if (heavy) { stage.bump = 0.15; pop(e.s, e.cx, (e.y ?? 0) + (boss ? 6.5 : 3.6), `−${dmg}`, 'auto'); }
+  },
+  boom: (s, x, r, n) => { stage.boom(s, x, r); if (n >= 2) pop(s, x, 4, `물벼락! ${n}마리`, 'save'); },
+  charged: () => sfx.charged(),
+  cone: () => { sfx.bounce(); stage.bump = 0.25; },   // 고깔: 덜컹(생명은 그대로)
   // 잡기: 거품에 갇혀 트레일러로. 우리 차 바로 앞이면 아슬아슬(슬로모·감사 경적)
   capture: (e, pts, save, auto) => {
     sfx.catch();
@@ -143,7 +151,6 @@ const hooks = {
     else if (auto) pop(e.s, e.cx, (e.y ?? 0) + 2.8, `도우미 +${pts}`, 'auto');   // 도우미가 잡은 것은 작게, "잡았다!" 없이(11/09)
     else pop(e.s, e.cx, (e.y ?? 0) + 2.8, `잡았다! +${pts}`);
     if (e.practice && game.caught === 1) toast('잡았다! 잡은 공룡은 트레일러에 타고, 끝나면 도감 카드가 돼요', 3200);
-    if (game.combo === 5 || game.combo === 10 || (save && (game.combo === 6 || game.combo === 11))) sfx.combo(game.combo);
   },
   // 우리 차 피격: 붉은 테두리 + 우리 차 놀람 + 달아나는 공룡 자리에 흙먼지 + 0.25초 슬로모(11/09: 맞은 게 안 보이던 것)
   dadHit: e => { sfx.dadHit(); blink('vignette'); setTimeout(() => $('vignette').classList.remove('on'), 60); stage.dadSurprise(); if (e) { stage.dust(e); slowT = Math.max(slowT, 0.25); } },
@@ -169,6 +176,8 @@ const hooks = {
       const sid = session; setTimeout(() => { if (sid === session && $('count').classList.contains('boss')) { $('count').textContent = ''; $('count').className = 'count'; } }, 1100);
     }
     else if (ev === 'bounce') { sfx.bounce(); toast('팅! 꼬리를 들 때 맞혀요', 1200); }
+    else if (ev === 'rush') { sfx.growl(); toast('트리케라가 돌진한다! 꾹 눌러 큰 물풍선!', 1800); }
+    else if (ev === 'stun') { sfx.bounce(); toast('멈칫! 큰 물풍선이 통했어요', 1400); }
     else {
       $('bossBox').hidden = true; setMusic(PHASES_MUSIC());
       if (pendingChip) { const c = pendingChip; pendingChip = null; const sid = session; setTimeout(() => { if (sid === session && !locked) chip(c); }, 2800); }
@@ -177,7 +186,7 @@ const hooks = {
     }
   },
   friend: () => { sfx.friend(); toast(SKIN.friendText, 900); },
-  star: () => { sfx.star(); toast('응원 별! 5초 동안 물풍선이 넓게 나가고 고리가 끌려와요'); },
+  star: () => { sfx.star(); toast('응원 별! 5초 동안 물풍선이 세 갈래로 쏟아져요'); },
   phase: (i, name, music) => { $('phase').textContent = name; if (!game.boss) setMusic(music); },
   finish: g => { stopMusic(); sfx.park(); $('bossBox').hidden = true; const sid = session; setTimeout(() => { if (sid === session) showResult(g); }, 1000); },
 };
@@ -199,7 +208,7 @@ async function start() {
   stage.resize();
   stage.load(level);
   mini = makeMap($('mini'), log);
-  Object.assign(input, { tx: 0, tz: 0, star: false, tap: false });
+  Object.assign(input, { tx: 0, tz: 0, star: false, tap: false, hold: false });
   const short = n => (n || '').replace('시청', '');
   $('fromName').textContent = short(log.from); $('toName').textContent = short(log.to);
   $('phase').textContent = '조작 익히기';
@@ -215,7 +224,7 @@ async function start() {
 function go() {
   $('intro').hidden = true;
   paused = false;
-  toast(level.mode === 'dino' ? '공룡이 우리 차로 달려와요! 노란 과녁에 들어오면 톡!' : '빛나는 바퀴 자국 위를 달려요!', 3000);
+  toast(level.mode === 'dino' ? '공룡이 우리 차를 쫓아와요! 좌우로 겨누고 톡톡 쏴요. 꾹 누르면 큰 물풍선!' : '빛나는 바퀴 자국 위를 달려요!', 3400);
   last = performance.now();
   raf = requestAnimationFrame(loop);
 }
@@ -256,6 +265,7 @@ function loop(now) {
 }
 
 const cache = {};
+let tierShown = 0;
 function setText(id, v) { v = String(v); if (cache[id] !== v) { cache[id] = v; $(id).textContent = v; } }
 function setHtml(id, v) { if (cache[id] !== v) { cache[id] = v; $(id).innerHTML = v; } }
 function hud() {
@@ -265,7 +275,10 @@ function hud() {
   $('bar').style.width = `${prog * 100}%`;
   $('barCar').style.left = `${prog * 100}%`;
   setHtml('lives', [0, 1, 2].map(i => `<i class="${i < game.lives ? 'on' : ''}"></i>`).join(''));
-  setText('combo', game.combo >= 3 ? `콤보 ${game.combo}` : '');
+  setText('combo', game.combo >= 3 ? `콤보 ${game.combo}${game.comboTier ? ` · ${game.comboTier + 1}연발` : ''}` : '');
+  // 연속 명중으로 두 발·세 발이 되는 순간을 알린다
+  if (game.comboTier > tierShown) { sfx.combo(game.comboTier * 5); toast(game.comboTier === 1 ? '콤보 10! 물풍선이 두 발씩 나가요' : '콤보 24! 물풍선이 세 발씩 나가요', 1500); }
+  tierShown = game.comboTier;
   // HUD는 "잡은 수"(신규 ⑥): 주행 중엔 잡은 공룡 수만 크게, 점수는 결과 화면에서
   setText('score', level.mode === 'dino' ? game.caught : game.score.toLocaleString());
   if (game.boss) {
@@ -315,7 +328,7 @@ function showResult(g) {
   // 아이에게 보이는 칸은 셋(점수·잡은 공룡·아슬아슬). 지난 고리·주차 보너스·다시 출발은 개발 확인(?qa)에서만(11/09: 축하 화면에 "다시 출발 12번"이 적히던 것)
   $('resList').innerHTML = [
     ['점수', '<b id="scoreUp">0</b>'],
-    ...(level.mode === 'dino' ? [['잡은 공룡', `${g.caught}마리`], ['아슬아슬', `${g.saves}번`]] : [['자국 위에 있던 시간', `${Math.round(g.onTrailTime)}초`]]),
+    ...(level.mode === 'dino' ? [['잡은 공룡', `${g.caught}마리`], ['명중', `열 번에 ${Math.round(g.accuracy * 10)}번`], ['아슬아슬', `${g.saves}번`]] : [['자국 위에 있던 시간', `${Math.round(g.onTrailTime)}초`]]),
     ...(QA ? [['지난 고리', `${g.ringsHit} / ${g.totalRings}`], ['주차 보너스', `${g.parkBonus}`], ['다시 출발', `${g.respawns}번`], ['도우미가 잡음', `${g.autoCaught ?? 0}마리`]] : []),
   ].map(([k, v]) => `<li><span>${k}</span><b>${v}</b></li>`).join('');
   const t0 = performance.now(), up = () => {
@@ -421,16 +434,18 @@ view.addEventListener('pointerdown', e => {
   if (touches.size === 2) { const [a, b] = [...touches.values()]; pinch0 = Math.hypot(a[0] - b[0], a[1] - b[1]); dragging = false; return; }
   dragging = true; downAt = performance.now(); downX = e.clientX; downY = e.clientY;
   view.setPointerCapture(e.pointerId);
-  if (e.pointerType === 'mouse') aim(e);
+  // 11/10 슈팅 개편: 누른 자리로 차가 가고(터치도), 누른 순간 한 발. 누르고 있으면 모으고 떼면 큰 물풍선
+  aim(e);
+  input.tap = true; input.hold = true;
 });
 view.addEventListener('pointermove', e => {
   if (touches.has(e.pointerId)) touches.set(e.pointerId, [e.clientX, e.clientY]);
   if (touches.size === 2 && stage) { const [a, b] = [...touches.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); stage.zoom((pinch0 - d) * 0.003); pinch0 = d; return; }
-  if (e.pointerType === 'mouse' || (dragging && Math.hypot(e.clientX - downX, e.clientY - downY) >= 8)) aim(e);
+  if (e.pointerType === 'mouse' || dragging) aim(e);
 });
 const lift = e => {
   touches.delete(e.pointerId);
-  if (dragging && performance.now() - downAt < 150 && Math.hypot(e.clientX - downX, e.clientY - downY) < 8) input.tap = true;
+  input.hold = false;
   dragging = false;
 };
 view.addEventListener('pointerup', lift);
@@ -439,7 +454,7 @@ view.addEventListener('wheel', e => { e.preventDefault(); stage?.zoom(e.deltaY *
 for (const [id, d] of [['viewUp', 0.15], ['viewDown', -0.15]]) $(id).addEventListener('pointerdown', e => { e.stopPropagation(); stage?.zoom(d); });
 $('star').addEventListener('pointerdown', e => { e.stopPropagation(); input.star = true; });
 addEventListener('keydown', e => {
-  if (e.code === 'Space') { input.tap = true; e.preventDefault(); }
+  if (e.code === 'Space') { if (!e.repeat) input.tap = true; input.hold = true; e.preventDefault(); }
   else if (e.code === 'KeyE') input.star = true;
   else if (e.code === 'KeyG') sig.toggle();
   else if (e.code === 'Escape' && game && !game.finished && !locked && $('intro').hidden) { paused = !paused; toast(paused ? '일시정지 · Esc로 계속' : '계속!', paused ? 60000 : 800); }
@@ -447,7 +462,7 @@ addEventListener('keydown', e => {
   else if (e.code === 'Minus' || e.code === 'NumpadSubtract') stage?.zoom(-0.1);
   else keys.add(e.code);
 });
-addEventListener('keyup', e => keys.delete(e.code));
+addEventListener('keyup', e => { if (e.code === 'Space') input.hold = false; keys.delete(e.code); });
 
 document.querySelectorAll('[data-journey]').forEach(b => b.addEventListener('click', () => openRecord(b.dataset.journey, leg)));
 document.querySelectorAll('[data-leg]').forEach(b => b.addEventListener('click', () => openRecord(journey, Number(b.dataset.leg))));
