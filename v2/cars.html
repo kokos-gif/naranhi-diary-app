@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>차 고르기 · v2</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #dfe6ee; overflow: hidden; font: 14px/1.5 "Pretendard", "Malgun Gothic", system-ui, sans-serif; color: #1c2540; }
+  canvas { display: block; width: 100vw; height: 100vh; }
+  #labels { position: fixed; inset: 0; pointer-events: none; }
+  .lb { position: absolute; transform: translate(-50%, 0); pointer-events: auto; cursor: pointer; background: #fff; border: 2px solid #1c2540; border-radius: 99px; padding: 2px 12px; font-weight: 700; white-space: nowrap; box-shadow: 0 3px 0 rgba(28, 37, 64, .25); }
+  .lb i { font-style: normal; color: #ef5d43; margin-right: 6px; }
+  .lb:hover, .lb.on { background: #ffd23f; }
+  #top { position: fixed; left: 16px; top: 14px; background: rgba(255, 255, 255, .92); border-radius: 14px; padding: 10px 16px; box-shadow: 0 4px 18px rgba(28, 37, 64, .15); }
+  #top b { font-size: 18px; }
+  #bar { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); display: none; gap: 10px; align-items: center; background: #1c2540; color: #fff; border-radius: 16px; padding: 10px 14px; box-shadow: 0 6px 22px rgba(28, 37, 64, .35); }
+  #bar.on { display: flex; }
+  #bar b { font-size: 17px; margin: 0 8px; min-width: 9em; text-align: center; }
+  #bar small { opacity: .7; margin-right: 6px; }
+  button, a.btn { font: inherit; font-weight: 700; border: 0; border-radius: 11px; padding: 8px 14px; cursor: pointer; background: #fff; color: #1c2540; text-decoration: none; }
+  a.btn.go { background: #ef5d43; color: #fff; }
+</style>
+<script type="importmap">{"imports":{"three":"../vendor/three.module.js","three/addons/":"../vendor/addons/"}}</script>
+</head>
+<body>
+<canvas id="view"></canvas>
+<div id="labels"></div>
+<div id="top"><b>기존 차 자산 25종</b><br>끌어서 돌려 보기 · 휠로 거리 · <b>이름표</b>를 누르면 가까이 · <b>Esc</b> 전체 보기</div>
+<div id="bar"><button id="prev">◀</button><b id="name"></b><small id="dim"></small><button id="next">▶</button><a class="btn go" id="asHero">우리 차로 도시에 넣어 보기</a><a class="btn" id="asKid">아이 탈것 크기로 넣어 보기</a><button id="back">전체 보기</button></div>
+<script type="module" src="./src/gallery.js"></script>
+</body>
+</html>

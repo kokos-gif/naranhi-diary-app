@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>우리 차 지키기 · 쥬라기</title>
+<style>
+  :root { --ink: #1c2540; --paper: #fff8ea; --hot: #ef5d43; --gold: #ffd23f; --ok: #5fd48a; }
+  html, body { margin: 0; height: 100%; background: #10131c; overflow: hidden; font: 16px/1.4 "Pretendard", "Malgun Gothic", system-ui, sans-serif; color: var(--ink); user-select: none; -webkit-user-select: none; touch-action: none; }
+  canvas { display: block; width: 100vw; height: 100vh; }
+  .hud { position: fixed; pointer-events: none; }
+  .pill { background: rgba(20, 28, 52, .78); color: #fff; border-radius: 18px; padding: 8px 14px; backdrop-filter: blur(6px); box-shadow: 0 4px 0 rgba(0, 0, 0, .25); }
+  /* 우리 차 체력: 닳는 것이 늘 보이게 크게 */
+  #hpBox { left: 16px; top: 14px; width: min(34vw, 430px); }
+  #hpBox b { font-size: 15px; letter-spacing: .02em; } #hpBox small { float: right; font-weight: 800; font-size: 17px; }
+  #hpTrack { height: 20px; border-radius: 12px; background: rgba(255, 255, 255, .16); margin-top: 6px; overflow: hidden; position: relative; }
+  #hpLag { position: absolute; inset: 0 auto 0 0; background: #fff; opacity: .85; transition: width .5s .25s; }
+  #hpBar { position: absolute; inset: 0 auto 0 0; background: linear-gradient(#8ff0aa, #3fc477); transition: background .2s; }
+  #hpBox.low #hpBar { background: linear-gradient(#ff9a8a, #ef4a3a); } #hpBox.low { animation: pulse .5s infinite alternate; }
+  #hpBox.hit { animation: jolt .28s; }
+  @keyframes pulse { to { box-shadow: 0 0 0 5px rgba(239, 74, 58, .55), 0 4px 0 rgba(0, 0, 0, .25); } }
+  @keyframes jolt { 20% { transform: translate(-6px, 3px) rotate(-1.2deg); } 55% { transform: translate(5px, -2px) rotate(1deg); } }
+  #clingN { margin-top: 6px; font-size: 14px; color: #ffd2c8; min-height: 1.3em; font-weight: 700; }
+  #top { left: 50%; top: 14px; transform: translateX(-50%); width: min(30vw, 400px); text-align: center; }
+  #prog { height: 8px; border-radius: 8px; background: rgba(255, 255, 255, .2); margin-top: 6px; position: relative; } #progBar { position: absolute; inset: 0 auto 0 0; border-radius: 8px; background: var(--gold); }
+  #bossBox { margin-top: 8px; display: none; } #bossBox.on { display: block; } #bossTrack { height: 14px; border-radius: 9px; background: rgba(255, 255, 255, .18); overflow: hidden; margin-top: 4px; } #bossBar { height: 100%; background: linear-gradient(#ffb36b, #ef5d43); }
+  #right { right: 16px; top: 14px; text-align: right; } #score { font-size: 26px; font-weight: 900; } #combo { color: var(--gold); font-weight: 800; min-height: 1.3em; }
+  #big { left: 50%; top: 30%; transform: translate(-50%, -50%); font-size: min(11vw, 120px); font-weight: 900; color: #fff; text-shadow: 0 6px 0 rgba(20, 28, 52, .8), 0 0 30px rgba(0, 0, 0, .4); white-space: nowrap; }
+  #toast { left: 50%; top: 122px; transform: translateX(-50%); opacity: 0; transition: opacity .25s; font-weight: 700; font-size: 18px; } #toast.on { opacity: 1; }
+  .warn { top: 50%; width: 74px; height: 74px; margin-top: -37px; border-radius: 50%; background: var(--hot); opacity: 0; display: grid; place-items: center; } .warn::after { content: ''; border: 16px solid transparent; }
+  #warnL { left: 14px; } #warnL::after { border-right-color: #fff; margin-left: -14px; } #warnR { right: 14px; } #warnR::after { border-left-color: #fff; margin-right: -14px; }
+  #warnB { left: 50%; top: auto; bottom: 150px; margin: 0 0 0 -37px; } #warnB::after { border-top-color: #fff; margin-top: 16px; }
+  .warn.on { animation: blink .22s 5 alternate; } @keyframes blink { to { opacity: .95; transform: scale(1.12); } }
+  #hurt { inset: 0; box-shadow: inset 0 0 180px 60px rgba(239, 60, 44, .75); opacity: 0; transition: opacity .35s; } #hurt.on { opacity: 1; transition: none; }
+  #mud { inset: 0; } .splat { position: absolute; border-radius: 46% 54% 58% 42% / 52% 44% 56% 48%; background: radial-gradient(#6b4a2c, #54381f); opacity: .92; animation: drip 2.6s forwards; } @keyframes drip { 70% { opacity: .85; } to { opacity: 0; transform: translateY(60px) scale(1.1); } }
+  #pops { inset: 0; } .pop { position: absolute; transform: translate(-50%, -50%); font-weight: 900; font-size: 26px; color: #fff; text-shadow: 0 3px 0 rgba(20, 28, 52, .85); animation: rise .8s forwards; white-space: nowrap; }
+  .pop.dmg { color: #bfe9ff; font-size: 30px; } .pop.bad { color: #ff8a7a; font-size: 30px; } .pop.good { color: var(--gold); font-size: 30px; } @keyframes rise { to { transform: translate(-50%, -150%); opacity: 0; } }
+  /* 손패: 잡은 공룡이 카드로 쌓인다(두툼한 테 · 살짝 기울고 흔들리는 카드) */
+  #hand { left: 50%; bottom: 10px; transform: translateX(-50%); display: flex; align-items: flex-end; height: 132px; }
+  .hc { width: 84px; height: 118px; margin: 0 -9px; border-radius: 12px; border: 5px solid #fff; background: #3b6fd6; box-shadow: 0 6px 0 rgba(20, 28, 52, .45); position: relative; overflow: hidden; transform-origin: 50% 130%; animation: deal .45s cubic-bezier(.2, 1.4, .4, 1) both; }
+  .hc img { width: 100%; height: 100%; object-fit: cover; } .hc b { position: absolute; left: 0; right: 0; bottom: 0; padding: 2px 0 3px; text-align: center; font-size: 13px; color: #fff; background: rgba(20, 28, 52, .78); }
+  .hc.k-raptor { background: #e88a3c; } .hc.k-para { background: #4fae6a; } .hc.k-trike { background: #8a6fd6; } .hc.k-stego { background: #5aa6d8; } .hc.k-trex { background: #d6504a; } .hc.k-apato { background: #6fae78; }
+  .hc i { position: absolute; inset: 0; display: grid; place-items: center; font-style: normal; font-weight: 900; font-size: 34px; color: rgba(255, 255, 255, .92); text-shadow: 0 3px 0 rgba(20, 28, 52, .5); }
+  .hc.set { animation: setpop .5s both; }
+  @keyframes deal { from { transform: translateY(-46vh) rotate(24deg) scale(1.5); opacity: 0; } } @keyframes setpop { 40% { transform: translateY(-26px) scale(1.14); } }
+  /* 카드 등급(연구안 lab/card-shine.html 그대로): C 동 = 일반 · B 은 = 포일(은빛·푸른 줄무늬) · A 금 = 홀로(무지개 띠 + 반짝이). 테 색 · 왼쪽 위 등급 글자 · 빛 한 줄이 쓸고 지나감 */
+  .hc.g-C { border-color: #e2a978; } .hc.g-B { border-color: #e4ebf4; } .hc.g-A { border-color: #f2c94c; box-shadow: 0 6px 0 rgba(20, 28, 52, .45), 0 0 16px rgba(242, 201, 76, .85); }
+  .hc em { position: absolute; left: 3px; top: 3px; z-index: 2; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-weight: 900; font-size: 14px; color: #1c2540; background: #e2a978; box-shadow: 0 2px 0 rgba(0, 0, 0, .3); }
+  .hc.g-B em { background: #e4ebf4; } .hc.g-A em { background: #f2c94c; }
+  .hc s { position: absolute; inset: 0; pointer-events: none; text-decoration: none; }
+  .hc.g-B .sh { opacity: .5; background: repeating-linear-gradient(100deg, #000 0%, #5f86ff 3.5%, #d6ecff 5.5%, #7aa0ff 7%, #000 10%, #000 14%); background-size: 300% 300%; mix-blend-mode: color-dodge; filter: brightness(.62) contrast(1.4); animation: foil 3.4s ease-in-out infinite alternate; }
+  .hc.g-A .sh { opacity: .45; background: repeating-linear-gradient(120deg, #ff4d6d 0%, #ffd84d 4%, #5dff9b 8%, #4dd8ff 12%, #9b6bff 16%, #ff4d6d 20%); background-size: 400% 400%; mix-blend-mode: color-dodge; filter: brightness(.55) saturate(1.4); animation: foil 2.6s linear infinite alternate; }
+  .hc.g-B .sw, .hc.g-A .sw { background: linear-gradient(105deg, transparent 38%, rgba(255, 255, 255, .45) 48%, transparent 58%) no-repeat; background-size: 300% 100%; mix-blend-mode: overlay; animation: sweep 3.2s ease-in-out infinite; }
+  .hc.g-A .sw { background: linear-gradient(105deg, transparent 38%, rgba(255, 255, 255, .45) 48%, transparent 58%) no-repeat, radial-gradient(circle, rgba(255, 255, 255, .95) 0 1px, transparent 1.8px); background-size: 300% 100%, 13px 13px; }
+  @keyframes foil { from { background-position: 0% 0%; } to { background-position: 100% 100%; } } @keyframes sweep { 0% { background-position: 100% 0, 0 0; } 55%, 100% { background-position: 0% 0, 6px 4px; } }
+  /* 스킬 단추: 손패의 랩터 카드를 쓴다. 장수가 모이면 빛난다 */
+  #skills { right: 16px; bottom: 124px; display: flex; flex-direction: column; gap: 8px; align-items: flex-end; }
+  .sk { pointer-events: auto; font: inherit; font-weight: 800; font-size: 14px; line-height: 1.25; text-align: left; color: #fff; border: 0; border-radius: 16px; padding: 7px 10px 7px 7px; background: rgba(20, 28, 52, .78); box-shadow: 0 4px 0 rgba(0, 0, 0, .3); display: flex; align-items: center; gap: 8px; cursor: pointer; opacity: .62; touch-action: none; }
+  .sk img { width: 46px; height: 32px; object-fit: cover; border-radius: 7px; border: 2px solid #fff; } .sk small { font-weight: 600; opacity: .85; } .sk u { text-decoration: none; color: var(--gold); }
+  .sk kbd { font: inherit; font-size: 12px; background: rgba(255, 255, 255, .22); border-radius: 6px; padding: 1px 7px; }
+  .sk.ready { opacity: 1; background: linear-gradient(#ff8a4c, #ef5d43); box-shadow: 0 4px 0 #b83c28, 0 0 0 3px rgba(255, 210, 63, .7); animation: ready .8s infinite alternate; } .sk.ready u { color: #fff; } .sk:active { transform: translateY(3px); }
+  @keyframes ready { to { transform: scale(1.05); } }
+  #deck { right: 16px; bottom: 16px; text-align: center; } #deck b { font-size: 30px; font-weight: 900; display: block; }
+  #help { left: 16px; bottom: 16px; font-size: 14px; max-width: 30vw; } #help b { color: var(--gold); }
+  .ov { position: fixed; inset: 0; display: grid; place-items: center; background: rgba(16, 22, 40, .62); backdrop-filter: blur(5px); z-index: 5; } .ov[hidden] { display: none; }
+  .sheet { background: var(--paper); border-radius: 26px; padding: 26px 30px; width: min(92vw, 640px); box-shadow: 0 12px 0 rgba(0, 0, 0, .3); text-align: center; }
+  .sheet h1 { margin: 0 0 6px; font-size: 30px; } .sheet p { margin: 6px 0; color: #4a5370; } .sheet ul { text-align: left; margin: 12px auto; padding-left: 22px; max-width: 30em; } .sheet li { margin: 5px 0; }
+  .btn { pointer-events: auto; font: inherit; font-weight: 900; font-size: 22px; border: 0; border-radius: 16px; padding: 14px 34px; background: var(--hot); color: #fff; box-shadow: 0 6px 0 #b83c28; cursor: pointer; margin-top: 12px; } .btn:active { transform: translateY(4px); box-shadow: 0 2px 0 #b83c28; }
+  /* 도감: 공룡 6종(열) × 금·은·동(행). 못 모은 칸은 흐리게 */
+  #resCards { display: flex; gap: 7px; justify-content: center; margin: 12px 0; } #resCards .col { display: flex; flex-direction: column; gap: 6px; align-items: center; } #resCards .col small { font-weight: 800; font-size: 13px; color: #4a5370; }
+  #resCards .hc { margin: 0; animation: none; width: 64px; height: 88px; border-width: 4px; } #resCards .hc b { font-size: 11px; } #resCards .hc.none { filter: grayscale(1) brightness(.75); opacity: .3; }
+  #resCards span { position: absolute; right: 3px; bottom: 16px; z-index: 2; font-weight: 900; color: #fff; text-shadow: 0 2px 0 #1c2540; font-size: 17px; }
+  /* 시작 화면: 뒤의 우리 차가 보이게 위쪽에 두고 흐림을 뺀다 · 우리 차 고르기 */
+  #start { place-items: start center; padding-top: 2vh; background: linear-gradient(rgba(16, 22, 40, .72), rgba(16, 22, 40, .1) 78%); backdrop-filter: none; } #start .sheet { padding: 18px 26px; }
+  #carPick { margin-top: 8px; font-weight: 800; } #carPick button { font: inherit; font-weight: 800; font-size: 15px; margin-left: 6px; padding: 7px 14px; border-radius: 12px; border: 3px solid #c9cfdd; background: #fff; color: #1c2540; cursor: pointer; } #carPick button.on { border-color: var(--hot); background: #ffe8e2; }
+  .tag { position: fixed; right: 16px; bottom: 96px; font-size: 12px; color: #fff; opacity: .7; pointer-events: none; }
+</style>
+<script type="importmap">{"imports":{"three":"../vendor/three.module.js","three/addons/":"../vendor/addons/"}}</script>
+</head>
+<body>
+<canvas id="view"></canvas>
+<div id="hurt" class="hud"></div><div id="mud" class="hud"></div><div id="pops" class="hud"></div>
+<div id="hpBox" class="hud pill"><b>우리 차 체력</b><small id="hpNum">100</small><div id="hpTrack"><div id="hpLag"></div><div id="hpBar"></div></div><div id="clingN"></div></div>
+<div id="top" class="hud pill"><span id="fromTo"></span> · <span id="clock">3:00</span><div id="prog"><div id="progBar"></div></div><div id="bossBox"><b id="bossName"></b><div id="bossTrack"><div id="bossBar"></div></div></div></div>
+<div id="right" class="hud pill"><div id="score">0</div><div id="combo"></div></div>
+<div id="big" class="hud"></div><div id="toast" class="hud pill"></div>
+<div id="warnL" class="hud warn"></div><div id="warnR" class="hud warn"></div><div id="warnB" class="hud warn"></div>
+<div id="hand" class="hud"></div>
+<div id="deck" class="hud pill">잡은 카드<b id="deckN">0</b></div>
+<div id="skills" class="hud">
+  <button id="sk0" class="sk"><img src="../assets/cards/web/raptor.webp" alt=""><span>차 고치기 +30<br><small>랩터 <u>0/3</u></small></span><kbd>1</kbd></button>
+  <button id="sk1" class="sk"><img src="../assets/cards/web/raptor.webp" alt=""><span>물폭탄 소나기<br><small>랩터 <u>0/5</u></small></span><kbd>2</kbd></button>
+</div>
+<div id="help" class="hud pill"><b>끌기</b> 탈것 이동(사방) · <b>톡</b> 그 자리로 물풍선 · <b>꾹</b> 큰 물풍선<br>물풍선은 <b>흰 고리 안</b>까지 닿아요 · 키보드: <b>WASD</b> 이동 · <b>스페이스</b> 쏘기 · <b>1·2</b> 스킬</div>
+<div class="tag">시연용 가상 주행 기록 · 실차 데이터 아님</div>
+<div id="start" class="ov"><div class="sheet"><h1>우리 차 지키기 · 쥬라기 시대</h1><p id="startSub">불러오는 중…</p>
+  <ul><li><b>끌면</b> 내 탈것이 우리 차 둘레를 사방으로 움직여요.</li><li>공룡을 <b>톡</b> 하면 그쪽으로 물풍선을 던져요. <b>꾹</b> 눌렀다 떼면 큰 물풍선! 멀면 안 닿으니 <b>다가가서</b> 던져요.</li><li>빨간 원은 공룡이 덮칠 자리예요. 매달린 공룡은 얼른 맞혀서 떼어 내요.</li><li>날아오는 진흙은 쏘거나 <b>몸으로 막아요.</b> 잡은 공룡은 <b>동·은·금</b> 카드가 돼요. 스테고는 <b>큰 물풍선</b>만 들어가요.</li><li>랩터 카드로 <b>스킬</b>: 3장 = 우리 차 체력 +30 · 5장 = 물폭탄 소나기(키보드 1·2).</li></ul>
+  <div id="carPick">우리 차 <button data-car="family">가족차 (도시편)</button><button data-car="suv-luxury">SUV</button></div>
+  <button id="go" class="btn" disabled>출발</button></div></div>
+<div id="result" class="ov" hidden><div class="sheet"><h1 id="resTitle"></h1><p id="resLine"></p><div id="resCards"></div><p id="resStat"></p><button id="again" class="btn">다시 하기</button></div></div>
+<script type="module" src="./src/play.js"></script>
+</body>
+</html>

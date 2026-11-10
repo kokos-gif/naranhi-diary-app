@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>룩 기준 장면 · v2</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #10131c; overflow: hidden; font: 14px/1.5 "Pretendard", "Malgun Gothic", system-ui, sans-serif; }
+  canvas { display: block; width: 100vw; height: 100vh; }
+  #help { position: fixed; left: 14px; bottom: 12px; color: #fff; background: rgba(16, 22, 40, .62); padding: 6px 12px; border-radius: 10px; backdrop-filter: blur(6px); }
+  #help b { color: #ffd23f; }
+  #stat { position: fixed; right: 14px; top: 12px; color: #fff; background: rgba(16, 22, 40, .62); padding: 6px 12px; border-radius: 10px; white-space: pre; text-align: right; }
+  #tag { position: fixed; left: 14px; top: 12px; color: #fff; background: rgba(239, 93, 67, .9); padding: 4px 12px; border-radius: 99px; font-weight: 700; }
+</style>
+<script type="importmap">{"imports":{"three":"../vendor/three.module.js","three/addons/":"../vendor/addons/"}}</script>
+</head>
+<body>
+<canvas id="view"></canvas>
+<div id="tag">1단계 · 룩 기준 장면 (규칙 없음)</div>
+<div id="stat"></div>
+<div id="help"><b>1</b> SUV · <b>2</b> 세단 · <b>T</b> 낮/노을/밤 · <b>R</b> 비 · <b>끌기</b> 돌려 보기 · <b>휠</b> 거리 · <b>C</b> 카메라 · <b>F</b> 초점 흐림 · <b>P</b> 색칠 방식 · <b>스페이스</b> 멈춤</div>
+<script type="module" src="./src/lookdev.js"></script>
+</body>
+</html>
