@@ -13,7 +13,7 @@ const SEAT_BOX = [[62, 12, 22, 18], [62, 34, 22, 18], [27, 10, 18, 13], [27, 25.
 export function seatsSvg(seats, uid = 'a') {
   if (!Array.isArray(seats) || !seats.length) return '';
   const g = `nrSeat-${uid}`, n = seatCount(seats);
-  return `<svg class="seat-map" viewBox="0 0 120 64" role="img" aria-label="함께 탄 자리 ${n}곳 (${seats.length}자리 중)">`
+  return `<svg class="seat-map" viewBox="0 0 120 64" role="img" aria-label="가족들이 앉은 자리 ${n}곳 (${seats.length}자리 중)">`
     + `<defs><linearGradient id="${g}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff8fd0"/><stop offset=".35" stop-color="#ffe08a"/><stop offset=".68" stop-color="#8fe9ff"/><stop offset="1" stop-color="#b79bff"/></linearGradient></defs>`
     + '<path class="car" d="M12 6 H86 Q114 8 116 32 Q114 56 86 58 H12 Q4 58 4 50 V14 Q4 6 12 6 Z"/>'
     + '<path class="glass" d="M93 13 Q106 18 107 32 Q106 46 93 51"/>'

@@ -194,7 +194,7 @@ async function openRecord(j = journey, l = leg, detail = false) {
   const stop = { charge: `충전 ${log.stop.from}% → ${log.stop.to}%`, fuel: `주유 ${log.stop.min}분`, park: '도착 주차' }[log.stop.kind];
   $('recSummary').innerHTML = [   // 셋째 칸 = 근거 칩(src/proof.js)
     [`${log.from} → ${log.to}`, `${log.start} 출발 · 도착까지 ${spanKo(tripMin(log))} · ${log.totalKm.toFixed(0)}km`, 'navi'],
-    ...(log.seats ? [['함께 탄 자리', `${seatCount(log.seats)}자리`, 'car']] : log.synthetic ? [] : [['함께 탄 자리', '받지 못함', 'car']]),
+    ...(log.seats ? [['가족들이 앉은 자리', `${seatCount(log.seats)}자리`, 'car']] : log.synthetic ? [] : [['가족들이 앉은 자리', '받지 못함', 'car']]),   // 11/13 대표: "함께 탄 자리"는 AI 티 → 가족들이 앉은 자리
     ['터널 추정', `${s.tunnels}개`, 'map'],
     ['휴게소', `${s.rests}곳`, 'map'],
     ['와이퍼 사용', s.rains ? `${s.rains}구간` : '없음', 'car'],

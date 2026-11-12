@@ -191,18 +191,95 @@ const META = {
   galbi: { ll: [127.0286, 37.2636], sub: '수원 · 숯불 · 큰 갈비 · 상추쌈', ring: 'SUWON·GALBI·CHARCOAL·', mark: '성곽 야경 · 문루', seed: 6108 },
 };
 
-// 카드 한 장의 값: 도시 장면의 색 + 음식
+// ───────────────────────── 11/13 블랙 · 골드 맛집 카드 ─────────────────────────
+// 대표 지시: "배경이 다 똑같다 → 검은 바탕에 고급스러운 금빛 선(블랙 신용카드처럼) · 음식이 부각되게 · 글씨도 골드톤".
+// 음식 = Codex CLI 그림 생성 투명 PNG(art/<id>.png, 프롬프트 · 생성 횟수 = art/생성기록.json). 도시 풍경 · 식탁 · 코드 그릇 판은 이 카드에서 쓰지 않는다.
+// 판(먼 것부터): 검은 바탕 + 금빛 기요셰 선 · 금빛 조명 · 그림자 + 음식 · 금 가루. 유리 = foodGoldGlass(축제 카드는 옛 foodGlass 그대로).
+const ART = {};
+// 그림을 다 읽은 뒤에 그려야 한다(판 그리기는 동기). 그림을 못 읽은 종은 음식 없이 바탕 · 글씨만 나온다
+export const foodArtReady = typeof Image === 'undefined' ? Promise.resolve() : Promise.all(FOODS.map(f => new Promise(res => {
+  const im = new Image(); im.onload = () => { ART[f.id] = im; res(); }; im.onerror = () => res(); im.src = new URL(`./art/${f.id}.png`, import.meta.url).href;
+})));
+const GOLD_LINE = a => `rgba(214, 178, 96, ${a})`, GOLD_MASK = '#2c2c2c';
+const blackLayer = P => ({ d: 0.9, ext: [-1.5, 1.5, -1.8, 1.8], ppu: 380, draw: (ctx, X, Y, S) => {
+  const g = ctx.createRadialGradient(X(0), Y(0.04), S(0.04), X(0), Y(0.04), S(1.25));
+  g.addColorStop(0, '#221b12'); g.addColorStop(0.42, '#0d0c0b'); g.addColorStop(1, '#030303');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, S(3), S(3.6));
+  const ph0 = (P.meta.seed % 97) * 0.07;   // 종마다 무늬 결이 조금씩 다르게(같은 카드는 늘 같게)
+  ctx.lineWidth = S(0.0016);
+  // 위 · 아래 띠: 서로 엇갈린 물결 선(기요셰)
+  for (const [cy, amp] of [[0.5, 0.06], [-0.47, 0.05]]) for (let i = 0; i < 24; i++) {
+    ctx.strokeStyle = GOLD_LINE(i % 4 === 0 ? 0.2 : 0.09); ctx.beginPath();
+    for (let s = 0; s <= 300; s++) {
+      const x = -1.5 + s / 300 * 3, y = cy + Math.sin(x * 5.4 + i * 0.26 + ph0) * amp * Math.cos(x * 1.1 - i * 0.05) + (i - 12) * 0.0042;
+      if (s) ctx.lineTo(X(x), Y(y)); else ctx.moveTo(X(x), Y(y));
+    }
+    ctx.stroke();
+  }
+  // 음식 뒤 장미 무늬(동심 물결 고리)
+  for (let r = 0; r < 30; r++) {
+    const R = 0.2 + r * 0.0125; ctx.strokeStyle = GOLD_LINE(r % 5 === 0 ? 0.13 : 0.05); ctx.beginPath();
+    for (let a = 0; a <= 360; a += 2) { const t = a * Math.PI / 180, q = R + 0.011 * Math.sin(t * 14 + r * 0.45 + ph0); const x = Math.cos(t) * q, y = 0.03 + Math.sin(t) * q; if (a) ctx.lineTo(X(x), Y(y)); else ctx.moveTo(X(x), Y(y)); }
+    ctx.closePath(); ctx.stroke();
+  }
+} });
+const spotLayer = () => ({ d: 0.35, ext: [-0.75, 0.75, -0.75, 0.8], ppu: 300, add: true, opacity: 0.55, draw: (ctx, X, Y, S) => {
+  const g = ctx.createRadialGradient(X(0), Y(0.06), 0, X(0), Y(0.06), S(0.6));
+  g.addColorStop(0, 'rgba(255, 214, 140, 0.55)'); g.addColorStop(0.45, 'rgba(200, 140, 60, 0.18)'); g.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, S(1.5), S(1.55));
+} });
+const plateLayer = P => ({ d: 0.1, ext: [-0.47, 0.47, -0.42, 0.5], ppu: 1100, draw: (ctx, X, Y, S) => {
+  const im = ART[P.f.id]; if (!im) return;
+  ctx.save(); ctx.filter = `blur(${S(0.03).toFixed(1)}px)`; ctx.fillStyle = 'rgba(0, 0, 0, 0.75)';   // 바닥 그림자
+  ctx.beginPath(); ctx.ellipse(X(0), Y(-0.27), S(0.33), S(0.055), 0, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+  ctx.drawImage(im, X(-0.42), Y(0.46), S(0.84), S(0.84));
+} });
+// 카드 한 장의 값: 검은 바탕 · 금빛 틀 + 음식
 export function foodDeepPalette(f) {
   const sc = SCENE[f.id], m = META[f.id];
-  return { ...sc.pal, f, c: { ll: m.ll, mark: m.mark }, meta: m, frame: sc.pal.frame ?? 0xeef0f6 };
+  return { ...sc.pal, f, c: { ll: m.ll, mark: m.mark }, meta: m, frame: 0xc8a457, night: true, dust: 0xe9c77c };
 }
-// 판 목록(먼 것부터): 하늘 · 해 · 구름 · 도시 장면(식탁보다 먼 것만) · 새 · 식탁 · 음식 · 김 · 빛 알갱이
-export function foodDeepSpecs(P, rnd) {
-  const sc = SCENE[P.f.id];
-  const out = [skyLayer(P, rnd), orbLayer(P), cloudLayer(P, rnd), ...sc.layers(P, rnd).filter(s => s.d > 0.3), nearLayer(P), tableLayer(P), dishLayer(P)];
-  const st = steamLayer(P); if (st) out.push(st);
-  out.push({ points: true, d0: 0.3, d1: 2.8, n: 150, size: 0.022, sprite: 'soft', v: [0.003, 0.008], sway: 0.02, color: P.dust ?? 0xffffff, opacity: 0.7, add: true });
-  return out;
+export function foodDeepSpecs(P) {
+  return [blackLayer(P), spotLayer(P), plateLayer(P),
+    { points: true, d0: 0.25, d1: 1.8, n: 70, size: 0.016, sprite: 'soft', v: [0.002, 0.005], sway: 0.02, color: 0xe9c77c, opacity: 0.5, add: true }];
+}
+// 금박 글씨: 글자마다 원점 기준 세로 금 그라데이션(T 는 글자 자리로 옮겨 그리므로 그라데이션도 그 자리 기준)
+function goldText(ctx, s, x, y, { size, weight = 800, family = GEO, ls = 0, align = 'left', mask = false, soft = false }) {
+  ctx.save(); ctx.translate(x, y);
+  ctx.font = `${weight} ${size}px ${family}`; ctx.letterSpacing = ls + 'px'; ctx.textAlign = align; ctx.textBaseline = 'alphabetic';
+  if (mask) ctx.fillStyle = soft ? '#141414' : GOLD_MASK;   // 무지개 막은 아주 옅게(금빛이 초록 · 분홍으로 물들지 않게) — 기울일 때 빛줄만 살짝
+  else if (soft) ctx.fillStyle = 'rgba(222, 192, 124, 0.78)';
+  else { const g = ctx.createLinearGradient(0, -size, 0, size * 0.15); g.addColorStop(0, '#fff3c8'); g.addColorStop(0.45, '#e2bd66'); g.addColorStop(0.7, '#b58635'); g.addColorStop(1, '#f1d48e'); ctx.fillStyle = g; }
+  ctx.fillText(s, 0, 0); ctx.restore();
+}
+export function foodGoldGlass(ctx, X, Y, S, P, mask) {
+  const f = P.f, L = -0.4, R = 0.4;
+  const line = a => (mask ? GOLD_MASK : GOLD_LINE(a));
+  // 틀: 금 두 줄 + 모서리 꺾쇠
+  ctx.strokeStyle = line(0.95); ctx.lineWidth = S(0.0032); rr(ctx, X(-0.443), Y(0.643), S(0.886), S(1.286), S(0.032)); ctx.stroke();
+  ctx.strokeStyle = line(0.45); ctx.lineWidth = S(0.0014); rr(ctx, X(-0.428), Y(0.628), S(0.856), S(1.256), S(0.025)); ctx.stroke();
+  ctx.strokeStyle = line(1); ctx.lineWidth = S(0.005);
+  for (const [sx, sy] of [[-1, 1], [1, 1], [-1, -1], [1, -1]]) { const x = sx * 0.41, y = sy * 0.61; ctx.beginPath(); ctx.moveTo(X(x), Y(y - sy * 0.045)); ctx.lineTo(X(x), Y(y)); ctx.lineTo(X(x - sx * 0.045), Y(y)); ctx.stroke(); }
+  // 위: 번호 · 시리즈 / 오른쪽 금빛 칩
+  goldText(ctx, `NO.F${f.no}`, X(L), Y(0.548), { size: S(0.027), ls: S(0.006), mask });
+  goldText(ctx, 'LOCAL TASTE COLLECTION', X(L), Y(0.512), { size: S(0.0135), weight: 700, ls: S(0.005), mask, soft: true });
+  const cx = 0.27, cy = 0.555, cw = 0.12, ch = 0.088;
+  if (!mask) { const g = ctx.createLinearGradient(X(cx), Y(cy), X(cx + cw), Y(cy - ch)); g.addColorStop(0, '#f6e2a6'); g.addColorStop(0.5, '#c79a45'); g.addColorStop(1, '#efd38c'); ctx.fillStyle = g; } else ctx.fillStyle = GOLD_MASK;
+  rr(ctx, X(cx), Y(cy), S(cw), S(ch), S(0.014)); ctx.fill();
+  ctx.strokeStyle = mask ? '#777' : 'rgba(90, 62, 20, 0.55)'; ctx.lineWidth = S(0.0022);
+  ctx.beginPath(); ctx.moveTo(X(cx + cw * 0.33), Y(cy)); ctx.lineTo(X(cx + cw * 0.33), Y(cy - ch)); ctx.moveTo(X(cx + cw * 0.67), Y(cy)); ctx.lineTo(X(cx + cw * 0.67), Y(cy - ch));
+  ctx.moveTo(X(cx), Y(cy - ch / 2)); ctx.lineTo(X(cx + cw * 0.33), Y(cy - ch / 2)); ctx.moveTo(X(cx + cw * 0.67), Y(cy - ch / 2)); ctx.lineTo(X(cx + cw), Y(cy - ch / 2)); ctx.stroke();
+  // 아래: 금 구분선 · 큰 이름 · 도시
+  ctx.strokeStyle = line(0.7); ctx.lineWidth = S(0.002);
+  ctx.beginPath(); ctx.moveTo(X(L), Y(-0.335)); ctx.lineTo(X(-0.02), Y(-0.335)); ctx.moveTo(X(0.02), Y(-0.335)); ctx.lineTo(X(R), Y(-0.335)); ctx.stroke();
+  ctx.fillStyle = mask ? GOLD_MASK : '#e2bd66'; ctx.beginPath(); ctx.moveTo(X(0), Y(-0.322)); ctx.lineTo(X(0.012), Y(-0.335)); ctx.lineTo(X(0), Y(-0.348)); ctx.lineTo(X(-0.012), Y(-0.335)); ctx.closePath(); ctx.fill();
+  const big = f.dish.length > 3 ? 0.092 : 0.112;
+  goldText(ctx, f.dish, X(L), Y(-0.47), { size: S(big), weight: 900, family: KR, ls: S(-0.002), mask });
+  goldText(ctx, f.city, X(R), Y(-0.415), { size: S(0.034), weight: 800, family: KR, align: 'right', mask });
+  goldText(ctx, f.cityEn, X(R), Y(-0.452), { size: S(0.0135), weight: 700, ls: S(0.005), align: 'right', mask, soft: true });
+  goldText(ctx, f.en, X(L), Y(-0.53), { size: S(0.02), weight: 800, ls: S(0.008), mask, soft: true });
+  goldText(ctx, `F${f.no}  ·  ${f.cityEn.slice(0, 3)}  ·  2026`, X(L), Y(-0.588), { size: S(0.0145), weight: 700, ls: S(0.006), mask, soft: true });
+  ctx.fillStyle = mask ? GOLD_MASK : '#e2bd66'; spark4(ctx, X(R - 0.02), Y(-0.575), S(0.022));
 }
 
 // ───────────────────────── 유리 면 인쇄(도시 카드와 같은 틀) ─────────────────────────

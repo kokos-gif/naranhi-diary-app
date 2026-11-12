@@ -15,7 +15,7 @@ import './gfx/naranhi-sheen.js';   // 포인터를 따라가는 빛줄(--nr-x)
 // 11/12 대표: 날씨 카드(여행하면 차가 겪은 날씨대로 저절로) · 맛집 카드(그 도시에 도착하면) 두 칸을 더한다. 둘 다 저장소를 쓰지 않고 공개 여행 기록에서 센다
 import { weatherCards, weatherHref, paintWeather, fontsReady, WEATHERS } from './weather.js';
 import { FOODS, foodOfPlace } from './food.js';
-import { foodDeepPalette as foodPalette, foodDeepSpecs as foodSpecs, foodGlass as foodPrint } from '../lab/food-card/deep-food.js';   // 맛집 카드 = 3D 카드(11/12 대표) — 여기는 정면에서 본 평면 그림
+import { foodDeepPalette as foodPalette, foodDeepSpecs as foodSpecs, foodGoldGlass as foodPrint, foodArtReady } from '../lab/food-card/deep-food.js';   // 맛집 카드 = 3D 카드(11/13: 블랙 · 골드 + 음식 그림) — 여기는 정면에서 본 평면 그림
 import { flatFrom } from '../lab/weather-card/flat.js';
 import { FESTIVALS, festDeepPalette, festDeepSpecs, festGlass } from '../lab/food-card/deep-festival.js';   // 축제 카드 8종(11/12 대표)
 import { festivalOfPlace } from '../lab/food-card/festival.js';
@@ -86,32 +86,17 @@ function routeSVG(records) {
     + `<polyline class="glow" points="${line}"/><polyline class="ln" points="${line}"/><circle class="a" cx="${P[0][0].toFixed(1)}" cy="${P[0][1].toFixed(1)}" r="2.2"/><circle class="b" cx="${last[0].toFixed(1)}" cy="${last[1].toFixed(1)}" r="3"/></svg>`;
 }
 
-// ── 카드 전부 펼치기(11/12 대표: "수집함도 꽉 차 있게 — 금 · 은 · 동 + 3D") ──
-// 칸마다 대표 카드 한 장 대신 그 종류의 카드 전부를 깐다. 모은 카드는 제 색 + 장수, 아직인 카드도 그림은 보이되 옅게(장수 · 빛 없음 — 가진 것처럼 보이지 않게)
-const row = (label, cells) => `<span class="gl">${label}</span>${cells}`;
-function dinoDeck(grades) {
-  return `<div class="deck d6">${GRADES.map(([g, label]) => row(label, DINOS.map(d => {
-    const n = cnt(grades[d.kind + g]);
-    return `<div class="mc dino g${g}${n ? '' : ' yet'}" title="${esc(d.short)} ${label}"><img src="./assets/cards/v2/${d.art}.webp" alt="" draggable="false"><b>${esc(d.short)}</b>${n ? `<span class="n">×${n}</span>` : ''}</div>`;
-  }).join(''))).join('')}</div>`;
-}
-function ufoDeck(dex) {
-  const can = new Set(UFO_SLOTS.map(([k, g]) => k + g));
-  return `<div class="deck d7">${UFO_GRADES.map(([g, label]) => row(label, UFO_KINDS.map(k => {
-    if (!can.has(k + g)) return '<div class="mc na"></div>';   // 받을 수 없는 칸(고래선 금 · 동)
-    const n = dex ? cnt(dex[k + g]) : 0;
-    return `<div class="mc ufo${n ? '' : ' yet'}" title="${esc(KIND[k].short)} ${label}">${ufoCard(k, g, n)}${n ? `<span class="n">×${n}</span>` : ''}</div>`;
-  }).join(''))).join('')}</div>`;
-}
 // 3D 도시 카드: 만들어 둔 도시 · 관광지 카드 전부(lab/city-card2/places.js 의 PLACES 16종 — 도시 9 · 관광지 7).
 // 11/12 대표("관광지가 2종만 보인다"): 전에는 받을 수 있는 도시(reward.js 의 CITIES = 구미 · 강릉)만 깔아 2칸이었다. 받은 것은 ×N, 아직인 것도 제 이름으로 깔고 누르면 3D 카드를 연다
 // 11/12 대표("관광지와 도시가 합쳐져 있다"): kind = 'city'(도시 9) · 'spot'(관광지 7)로 칸을 나눈다
 const placesOf = kind => PLACES.filter(p => (p.kind === 'spot') === (kind === 'spot'));
+// 11/13 대표("왜 섬네일이 없고 글씨만?"): 칸마다 카드 얼굴 작은 그림(tools/place-thumbs.mjs 가 3D 카드에서 찍은 정지 그림).
+// 아직 받지 않은 카드는 그림을 감춘 실루엣(대표 결정) — 받은 것만 제 색
 function cityDeck(list, kind = 'city') {
   const got = new Map(list.map(c => [c.key, c]));
   return `<div class="deck d9">${placesOf(kind).map(p => {
     const c = got.get(p.id);
-    return `<a class="mc city mini${c ? ' has' : ''}" href="./lab/city-card2/deep.html?city=${encodeURIComponent(p.id)}" title="${esc(p.ko)} 3D 카드 보기"><div class="face city"><small class="ser">${p.kind === 'spot' ? 'SPOT' : 'CITY'} ${esc(p.no)}</small><strong>${esc(p.ko)}</strong><em class="en">${esc(p.en)}</em><p class="meta">${c ? `${c.visits.length}번 여행 · 받음` : '아직 없음'}</p></div>${c ? `<span class="n">×${c.visits.length}</span>` : ''}</a>`;
+    return `<a class="mc city mini${c ? ' has' : ' sil'}" href="./lab/city-card2/deep.html?city=${encodeURIComponent(p.id)}" title="${esc(p.ko)} 3D 카드 보기"><span class="th"><img src="./assets/cards/places/${encodeURIComponent(p.id)}.webp" alt="" draggable="false" loading="lazy"></span><div class="face city"><small class="ser">${p.kind === 'spot' ? 'SPOT' : 'CITY'} ${esc(p.no)}</small><strong>${esc(p.ko)}</strong><em class="en">${esc(p.en)}</em><p class="meta">${c ? `${c.visits.length}번 여행 · 받음` : '아직 없음'}</p></div>${c ? `<span class="n">×${c.visits.length}</span>` : ''}</a>`;
   }).join('')}</div>`;
 }
 async function fillDeckRoutes() {
@@ -167,49 +152,28 @@ async function fillTrip() {
   if (how && !cityOf(log)) how.innerHTML = `<p>이 여행의 도착지는 아직 도시 카드가 없는 곳이에요</p>${pickTrip('지도에서 다른 여행 고르기')}`;
 }
 
-// ── 공룡: v2 공룡 도감(6종 × 금 · 은 · 동) ──
-function dinoSlot() {
-  // loadGrades 는 막힘 · 깨짐을 빈 값({})으로 돌려준다 → gradesState 로 먼저 읽기 실패('lost')를 가려 "아직 없음"과 따로 말한다(감사 E02)
-  const ok = gradesState() !== 'lost', grades = ok ? loadGrades() : {};
-  let have = 0, best = null;
-  for (const d of DINOS) for (const [g] of GRADES) if (cnt(grades[d.kind + g])) have++;
-  for (const [g, label] of GRADES) {   // GRADES 순서 = 금 → 은 → 동. 가장 높은 등급을 가진 첫 공룡이 대표
-    const d = DINOS.find(x => cnt(grades[x.kind + g]));
-    if (d) { best = { d, g, label }; break; }
-  }
-  const total = DINOS.length * GRADES.length;
-  const face = best
-    ? `<div class="face dino g${best.g}"><img src="./assets/cards/v2/${best.d.art}.webp" alt="" draggable="false"><em>${best.label}</em><b>${esc(best.d.short)}</b></div>`
-    : '<div class="face dino none"><img src="./assets/cards/v2/trex-sticker.webp" alt="" draggable="false"><b>?</b></div>';
-  const how = !ok ? howBox(FAIL, RETRY)
-    : have ? '<p class="s-how">공룡 놀이에서 금 · 은 · 동 카드를 모아요</p>'
-      : howBox('아직 모은 공룡 카드가 없어요', TRIP ? playAct('dino') : pickTrip());
-  // 셈 = 가진 (공룡, 등급) 칸 수(장수가 아니다). 같은 카드를 여러 장 받아도 한 종으로 센다
-  const count = `<b>${ok ? have : '–'}</b><span>/ ${total}</span><small>모은 카드 종류</small><em class="go">공룡 도감 ›</em>`;
-  const hit = '<a class="hit" href="./index.html?album&amp;from=collect" aria-label="공룡 도감 열기"></a>';
-  return slotHTML('dino', '06', 'DINO CARD', '공룡 카드', ok ? 'deck' : 'empty', ok ? dinoDeck(grades) : face, count, how, hit, have ? '' : ' is-empty');   // 11/12: 6종 × 금 · 은 · 동 전부
-}
-
-// ── UFO: UFO 도감(7종 · 받을 수 있는 카드 19종) ──
+// ── 미니게임 수집품(11/13 대표: "공룡 · UFO 카드는 뜬금없다 — 앱 안 미니게임 수집품으로 칸을 줄이고 섬네일을 없앨 것") ──
+// 핵심 칸은 도시 · 관광지 · 날씨 · 맛집 · 축제. 놀이에서 받는 금 · 은 · 동은 한 칸에 놀이별 셈만 글로 보이고, 자세한 것은 각 도감에서 본다
 const UFO_KINDS = Object.keys(KIND);
 const UFO_GRADES = [['A', '금'], ['B', '은'], ['C', '동']];
-// 카드 안 등급 표시는 reward.js 의 cardHTML 이 금 · 은 · 동(GRADE_KO)으로 그린다
+// 카드 안 등급 표시는 reward.js 의 cardHTML 이 금 · 은 · 동(GRADE_KO)으로 그린다(UFO 도감 판이 쓴다)
 const ufoArt = (kind, g) => cardHTML(KIND, kind, g);
 const ufoCard = (kind, g, n, cls = '') => `<div class="hc g-${g}${n ? '' : ' none'}${cls}" style="background:${KIND[kind].col}">${ufoArt(kind, g)}${n ? `<span class="n">×${n}</span>` : ''}</div>`;
-function ufoSlot(dex) {
-  let have = 0, best = null;
-  // 셈과 분모는 받을 수 있는 칸(UFO_SLOTS, 19칸)만 — 구름 고래선은 B 한 칸. 지급 규칙에 없는 칸의 옛 값은 지우지 않고 세지도 않는다
-  if (dex) for (const [k, g] of UFO_SLOTS) if (cnt(dex[k + g])) have++;
-  if (dex) for (const [g] of UFO_GRADES) { const s = UFO_SLOTS.find(([k, sg]) => sg === g && cnt(dex[k + g])); if (s) { best = { k: s[0], g }; break; } }
-  const total = UFO_SLOTS.length;
-  const face = best ? `<div class="hc g-${best.g}" style="background:${KIND[best.k].col}">${ufoArt(best.k, best.g)}</div>` : '<div class="face blank"><b>?</b><small>UFO 카드</small></div>';
-  // 등급 규칙(ufo/src/foes.js 의 gradeOf): 그냥 돌려보내면 동, 종류별 대응(피하기 · 막기 · 끊기 …)을 하면 은, 그 대응을 놓침 없이 하면 금
-  const how = !dex ? howBox(FAIL, RETRY)
-    : have ? '<p class="s-how">돌려보내면 동 · 종류별 조건을 해내면 은 · 금 (조건은 UFO 도감에)</p>'
-      : howBox('아직 모은 UFO 카드가 없어요', TRIP ? playAct('ufo') : pickTrip());
-  const count = `<b>${dex ? have : '–'}</b><span>/ ${total}</span><small>모은 카드 종류</small><em class="go">UFO 도감 ›</em>`;
-  const hit = '<button class="hit" id="ufoHit" type="button" aria-label="UFO 도감 펼치기" aria-haspopup="dialog"></button>';
-  return { html: slotHTML('ufo', '07', 'UFO CARD', 'UFO 카드', dex ? 'deck' : 'empty ufo', dex ? ufoDeck(dex) : face, count, how, hit, have ? '' : ' is-empty'), have, total };   // 11/12: 7종 × 금 · 은 · 동 전부(받을 수 있는 19칸)
+function gameSlot(dex) {
+  // loadGrades 는 막힘 · 깨짐을 빈 값({})으로 돌려준다 → gradesState 로 먼저 읽기 실패('lost')를 가려 "아직 없음"과 따로 말한다(감사 E02)
+  const ok = gradesState() !== 'lost', grades = ok ? loadGrades() : {};
+  let dino = 0, ufo = 0;
+  for (const d of DINOS) for (const [g] of GRADES) if (cnt(grades[d.kind + g])) dino++;   // 셈 = 가진 (종류, 등급) 칸 수(장수가 아니다)
+  if (dex) for (const [k, g] of UFO_SLOTS) if (cnt(dex[k + g])) ufo++;                      // 받을 수 있는 19칸만 센다(구름 고래선은 은 한 칸)
+  const dTotal = DINOS.length * GRADES.length, uTotal = UFO_SLOTS.length;
+  const line = (name, have, total, okRead, go) => `<b>${name}</b><span class="gm-n">${okRead ? have : '–'}<small> / ${total}</small></span><em>${go} ›</em>`;
+  const list = `<div class="gm-list">`
+    + `<a class="gm" href="./index.html?album&amp;from=collect">${line('공룡 놀이 카드', dino, dTotal, ok, '공룡 도감')}</a>`
+    + `<button class="gm" id="ufoHit" type="button" aria-haspopup="dialog">${line('UFO 놀이 카드', ufo, uTotal, !!dex, 'UFO 도감')}</button>`
+    + `</div>`;
+  const how = !ok || !dex ? howBox(FAIL, RETRY) : '<p class="s-how">도착한 뒤 잠깐 놀이에서 받는 금 · 은 · 동 수집품이에요</p>';
+  const count = `<b>${(ok ? dino : 0) + (dex ? ufo : 0)}</b><span>종</span><small>놀이에서 모은 수집품</small>`;
+  return { html: slotHTML('game', '06', 'MINI GAME', '미니게임 수집품', 'deck', list, count, how, '', ' is-game'), ufo, uTotal };
 }
 // 도감 판: 가진 칸만 색, 나머지는 흐리게(게임 결과 화면과 같은 규칙). 은 · 금 카드 아래에는 그 종류의 조건(놀이가 쓰는 말 그대로 — foes.js KIND 의 B · A)
 function dexHTML(dex) {
@@ -249,12 +213,12 @@ function weatherSlot() {
 function foodSlot() {
   const deck = `<div class="deck d4" id="foodDeck">${FOODS.map(f => `<a class="mc food" data-food="${f.id}" href="./lab/food-card/index.html?f=${f.id}&from=collect" title="${esc(f.city)} ${esc(f.dish)} 3D 카드로 보기"><canvas width="250" height="358" aria-hidden="true"></canvas><b>${esc(f.city)} ${esc(f.dish)}</b></a>`).join('')}</div>`;
   const count = `<b id="foodHave">–</b><span>/ ${FOODS.length}</span><small>모은 맛집</small>`;
-  return slotHTML('food', '04', 'FOOD CARD', '맛집 카드', 'deck', deck, count, '<p class="s-how">그 도시에 도착한 여행이 있으면 받아요(종류마다 한 장)</p>', '', '');
+  return slotHTML('food', '04', 'FOOD CARD', '맛집 카드', 'deck', deck, count, '<p class="s-how">맛집에 들러 머물면 받아요(위치 · 주차 · 머문 시간으로 알아봐요)</p>', '', '');
 }
 function festSlot() {
   const deck = `<div class="deck d4" id="festDeck">${FESTIVALS.map(f => `<a class="mc food fest" data-fest="${f.id}" href="./lab/food-card/index.html?set=fest&f=${f.id}&from=collect" title="${esc(f.place)} ${esc(f.name)} 3D 카드로 보기"><canvas width="250" height="358" aria-hidden="true"></canvas><b>${esc(f.city)} ${esc(f.name)}</b></a>`).join('')}</div>`;
   const count = `<b id="festHave">–</b><span>/ ${FESTIVALS.length}</span><small>모은 축제</small>`;
-  return slotHTML('fest', '05', 'FESTIVAL CARD', '축제 카드', 'deck', deck, count, '<p class="s-how">그 도시에 도착한 여행이 있으면 받아요(열리는 때는 해마다 달라요)</p>', '', '');
+  return slotHTML('fest', '05', 'FESTIVAL CARD', '축제 카드', 'deck', deck, count, '<p class="s-how">축제 기간에 축제장 근처에 가면 받아요(날짜 · 위치로 알아봐요)</p>', '', '');
 }
 // 평면 그림 채우기: 한 장씩 쉬어 가며(화면이 멈추지 않게) · 한 장이 실패해도 나머지는 그린다
 const yieldTask = () => new Promise(r => { const mc = new MessageChannel(); mc.port1.onmessage = () => r(); mc.port2.postMessage(0); });
@@ -268,7 +232,7 @@ const tag = (el, n) => { el.querySelector('.n')?.remove(); if (n) el.insertAdjac
 async function fillWeatherFood() {
   const deckW = $('wxDeck'), deckF = $('foodDeck'), deckE = $('festDeck');
   // 맛집 그림: 글꼴을 기다린 뒤, 한 장이 실패해도 나머지 · 날씨 칸은 그대로 간다(11/12 코드리뷰 4 · 5)
-  fontsReady().then(async () => {
+  Promise.all([fontsReady(), foodArtReady]).then(async () => {
     await paintFlat(deckF, '.mc.food:not(.fest)', el => foodPalette(FOODS.find(f => f.id === el.dataset.food)), foodSpecs, foodPrint);
     await paintFlat(deckE, '.mc.fest', el => festDeepPalette(FESTIVALS.find(f => f.id === el.dataset.fest)), festDeepSpecs, festGlass);
   });
@@ -278,8 +242,11 @@ async function fillWeatherFood() {
     for (const c of weatherCards(lg)) (wx[c.w] ??= { n: 0, sky: c.sky }).n++;   // 그림은 처음 받은 날씨의 하늘로
     // 도착한 여행만: 일기(journalOf)와 같은 기준 — 끝이 충전 · 주유면 "근처 도착"이라 세지 않는다(11/12 코드리뷰 9)
     const ev = lg.events ?? [], arrived = ev.some(e => e.event === 'arrive') && !ev.some(e => e.event === 'charge_start' || e.event === 'fuel_start');
-    const f = foodOfPlace(lg.to); if (f && arrived) food[f.id] = (food[f.id] ?? 0) + 1;
-    const e = festivalOfPlace(lg.to); if (e && arrived) fest[e.id] = (fest[e.id] ?? 0) + 1;
+    // 11/13 대표 규칙: 맛집 카드 = 맛집에 들러 머문 기록(정차 · 주차 P)이 있을 때만 · 축제 카드 = 축제 기간(달)에 축제장 근처에 도착했을 때만.
+    // 도착 도시만으로는 주지 않는다 → 지금 공개 시연 기록(G1 11/15 · C1 · A1)에는 맛집 정차도 축제 기간 방문도 없어 둘 다 0장이 맞다
+    for (const s of ev.filter(e => e.event === 'stop' && e.place === 'restaurant')) { const f = foodOfPlace(s.name ?? lg.to); if (f) food[f.id] = (food[f.id] ?? 0) + 1; }
+    const e = festivalOfPlace(lg.to), m = Number(/(\d+)월/.exec(e?.season ?? '')?.[1]), tm = Number(String(lg.date ?? '').slice(5, 7));
+    if (e && arrived && m && m === tm) fest[e.id] = (fest[e.id] ?? 0) + 1;
   }
   for (const el of deckW.querySelectorAll('.mc.wx')) {
     const got = wx[el.dataset.wxc]; tag(el, got?.n ?? 0);
@@ -292,9 +259,9 @@ async function fillWeatherFood() {
 }
 
 // ── 그리기 ──
-const city = citySlot(), dex = readDex('user'), ufo = ufoSlot(dex);
-// 11/12 대표: 도시 · 관광지 · 날씨 · 맛집이 앞, 공룡 · UFO(잠깐 놀이의 카드)는 맨 뒤
-$('slots').innerHTML = city.html + spotSlot() + weatherSlot() + foodSlot() + festSlot() + dinoSlot() + ufo.html;
+const city = citySlot(), dex = readDex('user'), game = gameSlot(dex);
+// 11/13 대표: 핵심 = 도시 · 관광지 · 날씨 · 맛집 · 축제. 놀이 수집품은 맨 뒤 한 칸
+$('slots').innerHTML = city.html + spotSlot() + weatherSlot() + foodSlot() + festSlot() + game.html;
 fillWeatherFood().catch(() => { for (const id of ['wxHave', 'foodHave', 'festHave']) $(id).textContent = '–'; });
 // 칸 일곱은 옆으로 이어진다(한 화면에 셋). 머리의 칸 이름을 누르면 그 칸으로
 document.querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', () => document.querySelector(`.slot[data-kind="${b.dataset.go}"]`)?.scrollIntoView({ behavior: 'smooth', inline: 'start', block: 'nearest' })));
@@ -305,7 +272,7 @@ addEventListener('click', e => { if (e.target.closest('[data-retry]')) location.
 
 // UFO 도감 판 열기 · 닫기
 const dexBox = $('dex');
-$('dexCount').textContent = dex ? `${ufo.have} / ${ufo.total}` : '불러오지 못함';
+$('dexCount').textContent = dex ? `${game.ufo} / ${game.uTotal}` : '불러오지 못함';
 $('dexSub').textContent = `${UFO_KINDS.length}종의 UFO · 카드 ${UFO_SLOTS.length}종`;
 $('dexGrid').innerHTML = dexHTML(dex);
 if (!dex) $('dexHow').innerHTML = `${FAIL} ${RETRY}`;
@@ -318,7 +285,7 @@ addEventListener('keydown', e => { if (e.key === 'Escape' && !dexBox.hidden) clo
 
 // ?kind = 홈에서 보던 카드 종류: 그 칸을 강조하고 포커스를 옮긴다(새 화면 · 탭을 만들지 않는다 — 감사 S06)
 if (KIND_IN) {
-  const slot = document.querySelector(`.slot[data-kind="${KIND_IN}"]`);
+  const slot = document.querySelector(`.slot[data-kind="${KIND_IN === 'dino' || KIND_IN === 'ufo' ? 'game' : KIND_IN}"]`);   // 11/13: 공룡 · UFO 는 미니게임 수집품 한 칸
   if (slot) {
     slot.classList.add('picked');
     let target = slot.querySelector('.hit') ?? slot.querySelector('.act');

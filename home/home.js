@@ -221,7 +221,8 @@ const trips = logs.map((lg, i) => lg && { id: IDS[i], lg, no: i + 1 }).filter(t 
 const KINDS = [['place', '관광지'], ['dino', '공룡'], ['ufo', 'UFO']];
 // 자리: 0 = 앞(크게, 지도 오른쪽 동해 위), 1 = 뒤 왼쪽 아래, 2 = 뒤 오른쪽 위
 // 11/12 대표("세 번째 카드 겹침이 애매하다"): 앞 카드 오른쪽, 두 장은 왼쪽 뒤로 계단처럼 — 세 장이 다 보이게(전에는 셋째가 앞 카드 뒤 위로 조금만 보였다)
-const SLOT = [{ x: 0.39, y: -0.08, z: 0, s: 1.04, ry: -0.22 }, { x: -0.1, y: -0.26, z: -0.8, s: 0.86, ry: 0.4 }, { x: -0.52, y: 0.24, z: -1.6, s: 0.76, ry: 0.5 }];
+// 11/13 대표("세 장이 너무 빽빽하게 겹친다 · 앞 카드가 속초 글자에 붙는다"): 뒤 두 장을 왼쪽으로 더 벌리고(겹침 줄임), 앞 카드는 조금 작게
+const SLOT = [{ x: 0.3, y: -0.08, z: 0, s: 0.98, ry: -0.22 }, { x: -0.3, y: -0.22, z: -0.9, s: 0.84, ry: 0.42 }, { x: -0.86, y: 0.22, z: -1.8, s: 0.74, ry: 0.52 }];
 
 // ───────────────────────── 상태 · 바탕 지도 ─────────────────────────
 const q = new URLSearchParams(location.search);
@@ -413,7 +414,7 @@ const probe = new THREE.Object3D(), pv = new THREE.Vector3();
 function fitShift() {
   const panel = document.querySelector('.panel')?.getBoundingClientRect(); if (!panel?.width) return 0;
   const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
-  const limit = (panel.left - 1.4 * rem) / innerWidth * 2 - 1, sl = SLOT[0];
+  const limit = (panel.left - 3.4 * rem) / innerWidth * 2 - 1, sl = SLOT[0];   // 11/13: 정보 판과의 틈 1.4 → 3.4rem
   let maxX = -9;
   for (const ry of [sl.ry - 0.7, sl.ry + 0.7]) for (const rx of [-0.27, 0.27]) {
     probe.position.set(sl.x, sl.y, sl.z); probe.scale.setScalar(sl.s); probe.rotation.set(rx, ry, 0); probe.updateMatrixWorld();

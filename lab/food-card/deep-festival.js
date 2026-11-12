@@ -27,6 +27,19 @@ function flower5(ctx, x, y, r, rot, petal, center) {                       // �
   ctx.fillStyle = center; ctx.beginPath(); ctx.arc(x, y, r * 0.2, 0, TAU); ctx.fill();
 }
 const flutter = (m, t, i, sp = 9) => { m.scale.x = 0.55 + 0.45 * Math.abs(Math.sin(t * sp + i)); m.position.y = m.userData.y + Math.sin(t * 1.3 + i) * 0.012; };
+// 11/13 다시 그린 네 장(머드 · 나비 · 탈춤 · 눈꽃)이 같이 쓰는 도구: 빛 번짐 · 사람 실루엣
+const glowAt = (ctx, X, Y, S, x, y, r, c0, c1) => { const g = ctx.createRadialGradient(X(x), Y(y), 0, X(x), Y(y), S(r)); g.addColorStop(0, c0); g.addColorStop(1, c1); ctx.fillStyle = g; ctx.fillRect(X(x - r), Y(y + r), S(2 * r), S(2 * r)); };
+// 사람 실루엣(발 = (x, y), 키 = h). pose = [몸 기울기, 왼팔, 오른팔, 왼다리, 오른다리] — 라디안, 0 = 아래로 · π = 위로
+function figure(ctx, X, Y, S, x, y, h, [lean, a1, a2, l1, l2], col) {
+  ctx.save(); ctx.fillStyle = col; ctx.strokeStyle = col; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  const hip = [x, y + h * 0.47], neck = [x + Math.sin(lean) * h * 0.3, y + h * 0.47 + Math.cos(lean) * h * 0.3];
+  const limb = (p, a, len, w) => { ctx.lineWidth = S(w); ctx.beginPath(); ctx.moveTo(X(p[0]), Y(p[1])); ctx.lineTo(X(p[0] + Math.sin(a) * len), Y(p[1] - Math.cos(a) * len)); ctx.stroke(); };
+  limb(hip, l1, h * 0.47, h * 0.075); limb(hip, l2, h * 0.47, h * 0.075);
+  ctx.lineWidth = S(h * 0.15); ctx.beginPath(); ctx.moveTo(X(hip[0]), Y(hip[1])); ctx.lineTo(X(neck[0]), Y(neck[1])); ctx.stroke();
+  const sh = [neck[0], neck[1] - h * 0.03]; limb(sh, a1, h * 0.34, h * 0.055); limb(sh, a2, h * 0.34, h * 0.055);
+  ctx.beginPath(); ctx.arc(X(neck[0] + Math.sin(lean) * h * 0.08), Y(neck[1] + h * 0.1), S(h * 0.075), 0, TAU); ctx.fill();
+  ctx.restore();
+}
 
 // ───────────────────────── 진해 벚꽃: 개울 따라 벚나무 터널 · 작은 다리 · 앞을 가린 꽃가지 ─────────────────────────
 const JINHAE = {
@@ -83,71 +96,135 @@ const FIREWORKS = {
   float: { n: 90, size: 0.026, color: 0xffe2a0, v: [0.03, 0.07], sway: 0.01, opacity: 0.8, add: true },
 };
 
-// ───────────────────────── 보령 머드: 서해 노을 해변 · 깃발 줄 · 바람 미끄럼틀 · 앞의 진흙 웅덩이 ─────────────────────────
+// ───────────────────────── 보령 머드(11/13 다시 그림): 서해 갯벌 노을 역광 · 물 고인 갯벌에 비친 해 · 진흙 놀이하는 사람들 실루엣 · 빛나는 진흙 방울 ─────────────────────────
+// 대표: "머드 · 나비 축제 퀄리티가 떨어진다 · AI 티". 낮 그림 + 가운데 큰 물건 대신, 불꽃 · 반딧불 카드처럼 빛과 실루엣과 깊이로 그린다
 const MUD = {
-  pal: { ...DEEP.kkotji.pals[0], name: '해변 노을', seed: 233, mid: ['#c08a5a', '#8a5a36'], tree: '#5a3a2a', side: ['#d8b07a', '#a87a4a'],
-    sand: ['#f2d4a4', '#c89a64'], mud: ['#6a4428', '#3a2414', '#8a5e3a'], flags: ['#ff5a6a', '#ffd23f', '#3fb4ff', '#5ad67a', '#ffffff'], slide: ['#ffd23f', '#ff6a8a', '#3fb4ff'] },
+  pal: { name: '갯벌 노을', seed: 241, frame: 0x3a2622, title: '#ffe7b8', sub: '#ffd2a6', glint: '#fff0c8',
+    sky: [[0, '#1c1430'], [0.42, '#5a2a4a'], [0.7, '#c4583e'], [0.88, '#f39a4a'], [1, '#ffd27a']],
+    orb: { x: 0.14, y: HOR + 0.075, r: 0.1, color: '#fff3d0', g0: 'rgba(255,214,140,0.9)', g1: 'rgba(255,120,60,0)' },
+    band: '#ffcf8a', cloud: '#ff9c6e', haze: ['#b9584a', '#7a3440'], far: ['#5a2836', '#34162a'], rim: '#ffb26a', mid: ['#3a1e26', '#1e1018'], tree: '#140a10', side: ['#2a1418', '#140a0e'],
+    flat: ['#ffcf86', '#d27a4e', '#5a2a30', '#24121a'], dark: '#170b10', dust: 0xffcf96, back: NIGHT_BACK },
   layers: (P, rnd) => [
-    hazeLayer(P, x => HOR + 0.03 + 0.04 * G(x, 1.0, 0.5)), seaBand(P, rnd),
-    { d: 1.2, ext: WIDE, ppu: 460, draw: (ctx, X, Y, S) => { ctx.fillStyle = vg(ctx, Y, HOR - 0.03, HOR - 0.3, P.sand[0], P.sand[1]); ctx.fillRect(0, Y(HOR - 0.03), X(WIDE[1]), S(0.5));
-      ctx.strokeStyle = 'rgba(255,255,255,0.5)'; ctx.lineWidth = S(0.003); ctx.beginPath(); trace(ctx, X, Y, WIDE[0], WIDE[1], x => HOR - 0.03 + 0.004 * Math.sin(x * 14)); ctx.stroke(); } },
-    { d: 0.95, ext: [-1.2, 1.2, HOR - 0.12, HOR + 0.4], ppu: 700, draw: (ctx, X, Y, S) => {   // 바람 미끄럼틀(줄무늬 아치) · 깃발 줄
-      const sx = 0.42, sb = HOR - 0.06; for (let k = 0; k < 3; k++) { ctx.strokeStyle = P.slide[k]; ctx.lineWidth = S(0.022); ctx.beginPath(); ctx.ellipse(X(sx), Y(sb), S(0.2 - k * 0.022), S(0.2 - k * 0.022), 0, Math.PI, 0); ctx.stroke(); }
-      ctx.fillStyle = P.slide[0]; ctx.fillRect(X(sx - 0.24), Y(sb + 0.005), S(0.48), S(0.02));
-      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = S(0.0015); ctx.beginPath(); ctx.moveTo(X(-1.1), Y(HOR + 0.28)); ctx.quadraticCurveTo(X(-0.3), Y(HOR + 0.18), X(0.2), Y(HOR + 0.3)); ctx.quadraticCurveTo(X(0.7), Y(HOR + 0.2), X(1.2), Y(HOR + 0.3)); ctx.stroke();
-      for (let i = 0; i < 40; i++) { const x = -1.08 + i * 0.058, y = x < 0.2 ? HOR + 0.28 - 0.1 * (1 - ((x + 0.45) / 0.65) ** 2) : HOR + 0.3 - 0.1 * (1 - ((x - 0.7) / 0.5) ** 2); ctx.fillStyle = P.flags[i % P.flags.length]; poly(ctx, X, Y, [[x - 0.015, y], [x + 0.015, y], [x, y - 0.035]]); ctx.fill(); }
+    hazeLayer(P, x => HOR + 0.012 + 0.035 * G(x, -0.95, 0.28) + 0.028 * G(x, 0.98, 0.22) + 0.012 * G(x, -0.5, 0.12)),   // 먼 섬
+    { d: 1.6, ext: WIDE, ppu: 420, draw: (ctx, X, Y, S) => {   // 물 고인 갯벌: 하늘이 비친 거울 · 해 기둥 · 갯골
+      ctx.fillStyle = lin(ctx, 0, Y(HOR), 0, Y(WIDE[2]), [[0, P.flat[0]], [0.12, P.flat[1]], [0.45, P.flat[2]], [1, P.flat[3]]]); ctx.fillRect(0, Y(HOR), X(WIDE[1]), S(1.2));
+      ctx.save(); ctx.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < 160; i++) {
+        const t = rnd(), y = HOR - 0.004 - t * t * 0.7, w = (0.02 + rnd() * 0.06) * (1 - t * 0.6), x = P.orb.x + (rnd() - 0.5) * (0.05 + t * 0.35);
+        ctx.globalAlpha = (1 - t) * (0.35 + rnd() * 0.5); ctx.fillStyle = rnd() < 0.3 ? '#fff4d8' : '#ffc070'; ctx.fillRect(X(x - w / 2), Y(y), S(w), S(0.0025 + (1 - t) * 0.002));
+      }
+      ctx.restore(); ctx.globalAlpha = 1;
+      for (let k = 0; k < 5; k++) {   // 갯골: 어두운 물길 + 빛 받은 가장자리
+        const y0 = HOR - 0.08 - k * 0.11, a = (rnd() - 0.5) * 0.3;
+        ctx.strokeStyle = 'rgba(30,14,20,0.55)'; ctx.lineWidth = S(0.012 + k * 0.006); ctx.beginPath(); ctx.moveTo(X(-1.9), Y(y0)); ctx.bezierCurveTo(X(-0.6), Y(y0 + 0.04 + a * 0.1), X(0.3), Y(y0 - 0.05), X(1.9), Y(y0 + a * 0.2)); ctx.stroke();
+        ctx.strokeStyle = 'rgba(255,190,120,0.35)'; ctx.lineWidth = S(0.002); ctx.stroke();
+      }
+    } },
+    { d: 1.0, ext: [-1.3, 1.3, HOR - 0.1, HOR + 0.42], ppu: 700, draw: (ctx, X, Y, S) => {   // 축제 자리(역광 실루엣): 바람 미끄럼틀 · 천막 · 깃발 줄 · 줄 조명
+      const sx = 0.62, sb = HOR - 0.005;
+      ctx.fillStyle = P.dark; ctx.beginPath(); ctx.moveTo(X(sx - 0.26), Y(sb)); ctx.quadraticCurveTo(X(sx - 0.2), Y(sb + 0.3), X(sx), Y(sb + 0.31)); ctx.quadraticCurveTo(X(sx + 0.2), Y(sb + 0.3), X(sx + 0.26), Y(sb)); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = P.rim; ctx.lineWidth = S(0.003); ctx.globalAlpha = 0.6; ctx.beginPath(); ctx.moveTo(X(sx - 0.255), Y(sb + 0.02)); ctx.quadraticCurveTo(X(sx - 0.2), Y(sb + 0.295), X(sx - 0.02), Y(sb + 0.305)); ctx.stroke(); ctx.globalAlpha = 1;
+      for (const [x, w, h] of [[-0.78, 0.2, 0.09], [-0.52, 0.16, 0.08]]) { ctx.fillStyle = P.dark; poly(ctx, X, Y, [[x - w / 2, HOR], [x - w / 2, HOR + h * 0.6], [x, HOR + h], [x + w / 2, HOR + h * 0.6], [x + w / 2, HOR]]); ctx.fill(); }
+      const rope = x => HOR + 0.34 - 0.09 * (1 - (x / 1.2) ** 2);
+      ctx.strokeStyle = P.dark; ctx.lineWidth = S(0.0018); ctx.beginPath(); trace(ctx, X, Y, -1.25, 1.25, rope); ctx.stroke();
+      for (let i = 0; i < 46; i++) { const x = -1.2 + i * 0.053, y = rope(x); ctx.fillStyle = P.dark; poly(ctx, X, Y, [[x - 0.014, y], [x + 0.014, y], [x, y - 0.034]]); ctx.fill(); }
+      ctx.save(); ctx.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < 30; i++) glowAt(ctx, X, Y, S, -0.95 + i * 0.022, HOR + 0.075 - 0.012 * Math.sin(i * 0.5), 0.012, 'rgba(255,210,140,0.9)', 'rgba(255,160,80,0)');
+      ctx.restore();
+    } },
+    { d: 0.7, ext: [-1.0, 1.0, HOR - 0.35, HOR + 0.25], ppu: 800, draw: (ctx, X, Y, S) => {   // 진흙 놀이하는 사람들(테두리 빛 + 물그림자)
+      const poses = [[0.1, 2.7, -2.6, 0.25, -0.2], [-0.2, 1.2, -0.9, 0.5, -0.4], [0, 2.9, 2.4, 0.1, -0.1], [0.3, -1.4, 1.9, -0.45, 0.35], [0, 0.4, -0.4, 0.15, -0.15], [-0.1, 2.5, -2.8, 0.35, -0.3]];
+      [[-0.62, 0.11], [-0.4, 0.13], [-0.22, 0.1], [0.3, 0.12], [0.45, 0.095], [0.78, 0.11], [-0.82, 0.09], [0.02, 0.085]].forEach(([x, h], i) => {
+        const y = HOR - 0.12 - (i % 3) * 0.035, ps = poses[i % poses.length];
+        ctx.save(); ctx.globalAlpha = 0.28; ctx.translate(0, Y(y) * 2); ctx.scale(1, -1); figure(ctx, X, Y, S, x, y, h * 0.9, ps, '#2a1218'); ctx.restore();
+        figure(ctx, X, Y, S, x + 0.0025, y + 0.002, h, ps, P.rim); figure(ctx, X, Y, S, x, y, h, ps, P.dark);
+      });
     } },
   ],
-  hero: (P, rnd) => [{ d: 0.3, ext: [-0.8, 0.8, -0.9, 0.1], ppu: 800, draw: (ctx, X, Y, S) => {   // 진흙 웅덩이: 윤기 · 물결 · 튀어 오른 방울(둥근 덩이가 포물선으로)
-    ctx.fillStyle = vg(ctx, Y, -0.1, -0.9, P.sand[1], '#6a4a2a'); ctx.fillRect(0, Y(-0.1), X(0.8), S(0.8));
-    ctx.beginPath(); ctx.ellipse(X(0.05), Y(-0.24), S(0.46), S(0.12), 0, 0, TAU); ctx.fillStyle = lin(ctx, 0, Y(-0.12), 0, Y(-0.36), [[0, P.mud[2]], [0.5, P.mud[0]], [1, P.mud[1]]]); ctx.fill();
-    ctx.strokeStyle = 'rgba(255,230,200,0.45)'; ctx.lineWidth = S(0.003); for (const k of [0.3, 0.55, 0.8]) { ctx.beginPath(); ctx.ellipse(X(0.08), Y(-0.23), S(0.4 * k), S(0.1 * k), 0, 3.4, 6.0); ctx.stroke(); }
-    blurFill({ ctx, S }, S(0.01), 0.5, () => { ctx.beginPath(); ctx.ellipse(X(-0.1), Y(-0.17), S(0.18), S(0.018), 0, 0, TAU); }, '#ffe8d0');
-    ctx.fillStyle = lin(ctx, 0, Y(-0.12), 0, Y(-0.22), [[0, P.mud[2]], [1, P.mud[0]]]); ctx.beginPath(); ctx.moveTo(X(-0.02), Y(-0.21)); ctx.quadraticCurveTo(X(0.0), Y(-0.08), X(0.04), Y(-0.06)); ctx.quadraticCurveTo(X(0.08), Y(-0.08), X(0.1), Y(-0.21)); ctx.fill();   // 가운데 솟은 진흙 기둥
-    for (let i = 0; i < 30; i++) { const a = rnd() * Math.PI, rr0 = 0.1 + rnd() * 0.1, x = 0.04 + Math.cos(a) * rr0 * 1.3, y = -0.2 + Math.sin(a) * rr0 * 0.6 + rnd() * 0.04, r = 0.005 + rnd() * 0.01;
-      ctx.fillStyle = rad(ctx, X(x - r * 0.3), Y(y + r * 0.3), 0, S(r * 1.2), [[0, P.mud[2]], [0.7, P.mud[0]], [1, P.mud[1]]]); ctx.beginPath(); ctx.ellipse(X(x), Y(y), S(r), S(r * 1.15), 0, 0, TAU); ctx.fill();
-      ctx.fillStyle = 'rgba(255,240,220,0.7)'; ctx.beginPath(); ctx.arc(X(x - r * 0.35), Y(y + r * 0.4), S(r * 0.25), 0, TAU); ctx.fill(); }
+  hero: (P, rnd) => [{ d: 0.3, ext: [-0.8, 0.8, -0.9, 0.25], ppu: 900, draw: (ctx, X, Y, S) => {   // 앞: 젖은 진흙 바닥(해 반사) · 역광에 가장자리만 빛나는 진흙 방울
+    ctx.fillStyle = lin(ctx, 0, Y(-0.28), 0, Y(-0.9), [[0, '#3a1c1c'], [1, '#120808']]); ctx.beginPath(); ctx.moveTo(X(-0.8), Y(-0.9)); trace(ctx, X, Y, -0.8, 0.8, x => -0.3 + 0.03 * Math.sin(x * 4 + 1)); ctx.lineTo(X(0.8), Y(-0.9)); ctx.fill();
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 60; i++) { const x = -0.8 + rnd() * 1.6, y = -0.32 - rnd() * 0.3, w = 0.01 + rnd() * 0.05; ctx.globalAlpha = 0.15 + rnd() * 0.3; ctx.fillStyle = '#ffb46a'; ctx.fillRect(X(x), Y(y), S(w), S(0.0025)); }
+    ctx.restore();
+    for (const [cx, cy, sp, n] of [[-0.3, -0.3, 0.2, 16], [0.34, -0.29, 0.16, 12]]) for (let i = 0; i < n; i++) {   // 바닥에서 낮게 튀는 작은 방울(공중에 뜬 공처럼 보이지 않게)
+      const t = rnd(), dir = rnd() < 0.5 ? -1 : 1, x = cx + dir * t * sp * (0.6 + rnd() * 0.5), y = cy + 4 * t * (1 - t) * (0.04 + rnd() * 0.07), r = 0.0025 + rnd() * 0.005;
+      ctx.globalAlpha = 0.9; ctx.fillStyle = '#2a1410'; ctx.beginPath(); ctx.ellipse(X(x), Y(y), S(r), S(r * 1.25), dir * 0.5, 0, TAU); ctx.fill();
+      ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.strokeStyle = '#ffd08a'; ctx.globalAlpha = 0.9; ctx.lineWidth = S(r * 0.45); ctx.beginPath(); ctx.arc(X(x), Y(y), S(r * 0.9), -2.5, -0.5); ctx.stroke(); ctx.restore();
+    }
+    ctx.globalAlpha = 1;
   } }],
-  float: { n: 50, size: 0.02, color: 0xfff0d8, v: [0.004, 0.012], sway: 0.03, opacity: 0.5, add: true },
+  float: { n: 70, size: 0.022, color: 0xffc890, v: [0.004, 0.01], sway: 0.03, opacity: 0.55, add: true },
 };
 
-// ───────────────────────── 함평 나비꽃: 꽃밭 줄(원근) · 큰 나비 셋(날갯짓) ─────────────────────────
-function butterfly(ctx, X, Y, S, x, y, s, rot, cols) {
-  ctx.save(); ctx.translate(X(x), Y(y)); ctx.rotate(rot); const w = S(s);
-  const wing = (sx, up) => { ctx.beginPath(); if (up) { ctx.moveTo(0, 0); ctx.bezierCurveTo(sx * w * 0.6, -w * 1.25, sx * w * 1.45, -w * 0.95, sx * w * 1.2, -w * 0.15); ctx.bezierCurveTo(sx * w * 1.0, w * 0.08, sx * w * 0.4, w * 0.05, 0, 0); } else { ctx.moveTo(0, w * 0.05); ctx.bezierCurveTo(sx * w * 0.9, w * 0.1, sx * w * 1.0, w * 0.75, sx * w * 0.45, w * 0.85); ctx.bezierCurveTo(sx * w * 0.2, w * 0.9, sx * w * 0.05, w * 0.5, 0, w * 0.1); } };
+// ───────────────────────── 함평 나비꽃(11/13 다시 그림): 안개 낀 봄 아침 · 빛줄기 · 끝없는 꽃밭 줄 · 반투명 나비 떼 · 앞의 초점 밖 꽃 ─────────────────────────
+// 나비: 날개를 반투명 색 그라데이션으로(만화 스티커 X). open = 날개 펼침(0~1), glow = 뒤에서 받은 빛 번짐
+function butterfly(ctx, X, Y, S, x, y, s, rot, cols, open = 1, glow = false) {
+  ctx.save(); ctx.translate(X(x), Y(y)); ctx.rotate(rot); const w = S(s), o = Math.max(0.15, open);
+  if (glow) { ctx.shadowColor = 'rgba(255,240,248,0.9)'; ctx.shadowBlur = w * 0.7; }
+  const wing = (sx, up) => {
+    ctx.beginPath();
+    if (up) { ctx.moveTo(0, 0); ctx.bezierCurveTo(sx * o * w * 0.6, -w * 1.25, sx * o * w * 1.45, -w * 0.95, sx * o * w * 1.2, -w * 0.15); ctx.bezierCurveTo(sx * o * w * 1.0, w * 0.08, sx * o * w * 0.4, w * 0.05, 0, 0); }
+    else { ctx.moveTo(0, w * 0.05); ctx.bezierCurveTo(sx * o * w * 0.9, w * 0.1, sx * o * w * 1.0, w * 0.75, sx * o * w * 0.45, w * 0.85); ctx.bezierCurveTo(sx * o * w * 0.2, w * 0.9, sx * o * w * 0.05, w * 0.5, 0, w * 0.1); }
+  };
   for (const sx of [-1, 1]) for (const up of [true, false]) {
-    wing(sx, up); ctx.fillStyle = lin(ctx, 0, -w, sx * w * 1.3, w * 0.6, [[0, cols[0]], [0.6, cols[1]], [1, cols[2]]]); ctx.fill();
-    ctx.save(); ctx.clip(); ctx.strokeStyle = cols[3]; ctx.lineWidth = Math.max(1, w * 0.07); ctx.stroke();
-    ctx.fillStyle = '#ffffff'; for (const [a, b, r] of up ? [[0.95, -0.75, 0.1], [1.15, -0.45, 0.08], [0.6, -0.95, 0.07]] : [[0.6, 0.62, 0.08]]) { ctx.beginPath(); ctx.arc(sx * w * a, w * b, w * r, 0, TAU); ctx.fill(); }
-    ctx.strokeStyle = 'rgba(0,0,0,0.25)'; ctx.lineWidth = Math.max(1, w * 0.02); for (let k = 0; k < 4; k++) { ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(sx * w * (0.5 + k * 0.22), up ? -w * (0.9 - k * 0.22) : w * (0.3 + k * 0.15)); ctx.stroke(); }
-    ctx.restore();
+    wing(sx, up); const g = ctx.createLinearGradient(0, 0, sx * o * w * 1.3, up ? -w : w * 0.8); g.addColorStop(0, cols[0]); g.addColorStop(0.55, cols[1]); g.addColorStop(1, cols[2]); ctx.fillStyle = g; ctx.fill();
+    ctx.save(); ctx.shadowBlur = 0; ctx.globalAlpha *= 0.55; ctx.strokeStyle = cols[3]; ctx.lineWidth = Math.max(0.6, w * 0.025); ctx.stroke(); ctx.restore();
+    if (w > 14) { ctx.save(); ctx.shadowBlur = 0; ctx.clip(); ctx.strokeStyle = 'rgba(40,20,30,0.18)'; ctx.lineWidth = Math.max(0.5, w * 0.012); for (let k = 0; k < 4; k++) { ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(sx * o * w * (0.5 + k * 0.22), up ? -w * (0.9 - k * 0.22) : w * (0.3 + k * 0.15)); ctx.stroke(); } ctx.restore(); }
   }
-  ctx.fillStyle = cols[3]; ctx.beginPath(); ctx.ellipse(0, w * 0.15, w * 0.07, w * 0.42, 0, 0, TAU); ctx.fill();
-  ctx.strokeStyle = cols[3]; ctx.lineWidth = Math.max(1, w * 0.03); for (const sx of [-1, 1]) { ctx.beginPath(); ctx.moveTo(0, -w * 0.2); ctx.quadraticCurveTo(sx * w * 0.15, -w * 0.55, sx * w * 0.25, -w * 0.62); ctx.stroke(); }
+  ctx.shadowBlur = 0; ctx.fillStyle = cols[3]; ctx.beginPath(); ctx.ellipse(0, w * 0.15, w * 0.06, w * 0.4, 0, 0, TAU); ctx.fill();
+  ctx.strokeStyle = cols[3]; ctx.lineWidth = Math.max(0.5, w * 0.025); for (const sx of [-1, 1]) { ctx.beginPath(); ctx.moveTo(0, -w * 0.2); ctx.quadraticCurveTo(sx * w * 0.15, -w * 0.55, sx * w * 0.25, -w * 0.62); ctx.stroke(); }
   ctx.restore();
 }
+const BFLY = [
+  ['rgba(255,240,190,0.92)', 'rgba(255,196,90,0.85)', 'rgba(232,130,50,0.8)', '#3a2412'],
+  ['rgba(255,232,246,0.92)', 'rgba(255,160,206,0.82)', 'rgba(200,90,160,0.8)', '#3a1028'],
+  ['rgba(232,246,255,0.92)', 'rgba(150,204,255,0.82)', 'rgba(80,120,224,0.8)', '#14203a'],
+  ['rgba(255,255,255,0.95)', 'rgba(244,240,255,0.85)', 'rgba(206,200,236,0.8)', '#2a2a3a'],
+];
 const BUTTERFLY = {
-  pal: { ...DEEP.boseong.pals[0], name: '꽃밭 아침', seed: 235, side: ['#7aba6a', '#4e8a4a'], mid: ['#8ac07a', '#5a9a5a'], tree: '#3e6a3e', rows: ['#ffd84a', '#ff8ac0', '#c8a0ff', '#ffffff', '#ff6a6a', '#8ae0ff'] },
+  pal: { name: '꽃밭 아침 안개', seed: 243, frame: 0xf6eef2, title: '#ffffff', sub: '#fff0f6', glint: '#ffffff',
+    sky: [[0, '#5a78c4'], [0.45, '#9fb4e2'], [0.78, '#eccfd2'], [1, '#ffe2c0']],
+    orb: { x: -0.3, y: HOR + 0.24, r: 0.06, color: '#fffaf0', g0: 'rgba(255,244,220,0.95)', g1: 'rgba(255,226,210,0)' },
+    band: '#fff1e2', cloud: '#ffffff', haze: ['#eadbe6', '#d8c8de'], far: ['#cfc4de', '#b4b0d0'], rim: '#fff6ea', mid: ['#b4cf98', '#86aa78'], tree: '#6a8a6a', side: ['#9cc08a', '#76a070'],
+    rows: ['#ffe066', '#ff9cc8', '#c9a8ff', '#fff6f0', '#ff8a7a', '#ffd84a'], dust: 0xfff6d8, back: { paper: '#f6f2f6', ink: '#3a3048' } },
   layers: (P, rnd) => [
-    hazeLayer(P, x => HOR + 0.06 + 0.04 * Math.sin(x * 2 + 1)), ridgeLayer(P, x => HOR + 0.03 + 0.07 * G(x, -0.7, 0.5) + 0.06 * G(x, 0.8, 0.5) + 0.01 * Math.sin(x * 9)),
-    hillsLayer(P, rnd, x => HOR - 0.005 + 0.025 * Math.sin(x * 3 + 2), 1.6),
-    { d: 1.05, ext: [-1.9, 1.9, -0.9, HOR], ppu: 600, draw: (ctx, X, Y, S) => {   // 꽃밭 줄: 수평선 쪽으로 좁아지는 색 띠 + 꽃점
-      for (let k = 0; k < 14; k++) { const y0 = HOR - 0.004 - 0.006 * Math.pow(k, 1.55), y1 = HOR - 0.004 - 0.006 * Math.pow(k + 1, 1.55); ctx.fillStyle = k % 2 ? '#5a9a4a' : P.rows[(k / 2 | 0) % P.rows.length]; ctx.fillRect(0, Y(y0), X(1.9), Y(y1) - Y(y0) + 1);
-        if (k % 2 === 0) { ctx.fillStyle = '#ffffff'; ctx.globalAlpha = 0.5; for (let i = 0; i < 80; i++) { disc(ctx, X, Y, S, -1.9 + rnd() * 3.8, y1 + (y0 - y1) * rnd(), 0.002 + k * 0.0004); ctx.fill(); } ctx.globalAlpha = 1; } }
+    hazeLayer(P, x => HOR + 0.05 + 0.035 * Math.sin(x * 1.8 + 1)),
+    ridgeLayer(P, x => HOR + 0.02 + 0.05 * G(x, -0.8, 0.5) + 0.04 * G(x, 0.9, 0.5) + 0.006 * Math.sin(x * 8)),
+    { d: 1.05, ext: [-1.9, 1.9, -1.1, HOR], ppu: 620, draw: (ctx, X, Y, S) => {   // 꽃밭 줄(원근) — 줄마다 꽃 점 · 먼 줄은 안개로 옅게
+      for (let k = 0; k < 22; k++) {
+        const y0 = HOR - 0.002 - 0.0042 * Math.pow(k, 1.6), y1 = HOR - 0.002 - 0.0042 * Math.pow(k + 1, 1.6), green = k % 2 === 1, fog = Math.max(0, 1 - k / 9);
+        ctx.fillStyle = green ? '#7aa268' : P.rows[(k / 2 | 0) % P.rows.length]; ctx.fillRect(0, Y(y0), X(1.9), Y(y1) - Y(y0) + 1);
+        if (!green) { const r = 0.0014 + k * 0.00045; for (let i = 0; i < 260; i++) { ctx.globalAlpha = 0.5 + rnd() * 0.5; ctx.fillStyle = rnd() < 0.3 ? '#ffffff' : P.rows[((k / 2 | 0) + 1) % P.rows.length]; disc(ctx, X, Y, S, -1.9 + rnd() * 3.8, y1 + (y0 - y1) * rnd(), r); ctx.fill(); } ctx.globalAlpha = 1; }
+        if (fog > 0) { ctx.fillStyle = `rgba(246,232,236,${(0.32 * fog).toFixed(3)})`; ctx.fillRect(0, Y(y0), X(1.9), Y(y1) - Y(y0) + 1); }
+      }
+    } },
+    { d: 0.85, ext: [-1.4, 1.4, -0.7, 0.7], ppu: 260, add: true, opacity: 0.32, draw: (ctx, X, Y) => {   // 해에서 내려오는 빛줄기(옅게 — 꽃밭 색을 덮지 않게)
+      const sx = P.orb.x, sy = P.orb.y, L = 1.6;
+      for (let i = 0; i < 9; i++) {
+        const a = -1.15 + i * 0.12 + (rnd() - 0.5) * 0.05, w = 0.03 + rnd() * 0.05;
+        const g = ctx.createLinearGradient(X(sx), Y(sy), X(sx + Math.cos(a) * L), Y(sy + Math.sin(a) * L)); g.addColorStop(0, 'rgba(255,246,226,0.32)'); g.addColorStop(1, 'rgba(255,246,226,0)');
+        ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(X(sx), Y(sy)); ctx.lineTo(X(sx + Math.cos(a - w) * L), Y(sy + Math.sin(a - w) * L)); ctx.lineTo(X(sx + Math.cos(a + w) * L), Y(sy + Math.sin(a + w) * L)); ctx.closePath(); ctx.fill();
+      }
+    } },
+    { d: 0.65, ext: [-1.0, 1.0, -0.25, 0.55], ppu: 700, tick: (m, t, i) => { m.position.y = m.userData.y + Math.sin(t * 0.7 + i) * 0.01; }, draw: (ctx, X, Y, S) => {   // 나비 떼
+      for (let i = 0; i < 34; i++) { const x = -0.95 + rnd() * 1.9, y = -0.2 + rnd() * 0.72, s = 0.008 + rnd() * rnd() * 0.02; ctx.globalAlpha = 0.55 + rnd() * 0.4; butterfly(ctx, X, Y, S, x, y, s, (rnd() - 0.5) * 1.2, BFLY[i % BFLY.length], 0.2 + rnd() * 0.8); }
+      ctx.globalAlpha = 1;
     } },
   ],
   hero: (P, rnd) => [
-    { d: 0.9, ext: [-0.4, 0.0, 0.0, 0.3], ppu: 700, tick: (m, t, i) => flutter(m, t, i + 1, 8), draw: (ctx, X, Y, S) => butterfly(ctx, X, Y, S, -0.2, 0.15, 0.06, -0.3, ['#ffe27a', '#ffb02a', '#e86a1a', '#2a1a10']) },
-    { d: 0.5, ext: [0.05, 0.55, 0.0, 0.45], ppu: 800, tick: (m, t, i) => flutter(m, t, i + 2, 10), draw: (ctx, X, Y, S) => butterfly(ctx, X, Y, S, 0.3, 0.22, 0.07, 0.35, ['#c8f0ff', '#6ab4ff', '#3a5ad8', '#101830']) },
-    { d: 0.26, ext: [-0.4, 0.4, -0.38, 0.2], ppu: 1000, tick: (m, t, i) => flutter(m, t, i, 7), draw: (ctx, X, Y, S) => {
-      for (let i = 0; i < 18; i++) { const x = -0.36 + rnd() * 0.72, y = -0.36 + rnd() * 0.1; flower5(ctx, X(x), Y(y), S(0.02 + rnd() * 0.015), rnd() * TAU, P.rows[i % P.rows.length], '#ffcf3a'); }
-      butterfly(ctx, X, Y, S, 0.04, -0.07, 0.14, -0.12, ['#ffd0ec', '#ff7ab8', '#b03a8a', '#2a0e20']);
+    { d: 0.45, ext: [0.0, 0.5, 0.0, 0.4], ppu: 900, tick: (m, t, i) => flutter(m, t, i + 2, 9), draw: (ctx, X, Y, S) => { butterfly(ctx, X, Y, S, 0.24, 0.19, 0.07, 0.3, BFLY[1], 1, true); butterfly(ctx, X, Y, S, 0.08, 0.31, 0.04, -0.4, BFLY[0], 0.7, true); } },
+    { d: 0.27, ext: [-0.8, 0.8, -0.9, 0.3], ppu: 800, draw: (ctx, X, Y, S) => {   // 앞: 초점 밖 꽃(큰 흐린 동그라미) · 꽃대 셋
+      for (let i = 0; i < 26; i++) { const x = -0.8 + rnd() * 1.6, y = -0.62 + rnd() * 0.32, r = 0.03 + rnd() * 0.07; blurFill({ ctx, S }, S(r * 0.35), 0.55 + rnd() * 0.3, () => { ctx.beginPath(); ctx.arc(X(x), Y(y), S(r), 0, TAU); }, P.rows[i % P.rows.length]); }
+      for (const [x, h, c] of [[-0.62, 0.42, 3], [-0.5, 0.33, 1], [0.6, 0.36, 2]]) {
+        ctx.strokeStyle = '#4e7a48'; ctx.lineWidth = S(0.004); ctx.beginPath(); ctx.moveTo(X(x), Y(-0.9)); ctx.quadraticCurveTo(X(x + 0.02), Y(-0.9 + h * 0.6), X(x + 0.01), Y(-0.9 + h)); ctx.stroke();
+        flower5(ctx, X(x + 0.01), Y(-0.9 + h), S(0.032), 0.3 * x, P.rows[c], '#ffcf3a');
+      }
     } },
   ],
-  float: { n: 60, size: 0.026, color: 0xfff6c8, v: [0.003, 0.01], sway: 0.06, opacity: 0.6, add: true },
+  float: { n: 70, size: 0.024, color: 0xfff6d8, v: [0.002, 0.008], sway: 0.06, opacity: 0.6, add: true },
 };
 
-// ───────────────────────── 안동 탈춤: 가을 마을 · 초롱 줄 · 앞에 큰 하회탈 ─────────────────────────
+// ───────────────────────── 안동 탈춤(11/13 다시 그림): 달밤 하회마을 마당 · 장작불 · 한삼 소매를 휘날리며 춤추는 탈꾼 셋 · 불티 ─────────────────────────
 function hahoe(ctx, X, Y, S, cx, cy, s) {                                  // 양반탈: 길쭉한 얼굴 · 감긴 초승달 눈 · 이마 주름 · 긴 코 · 팔자 주름 · 떨어진 턱
   const p = (x, y) => [X(cx + x * s), Y(cy + y * s)];
   const face = () => { ctx.beginPath(); ctx.moveTo(...p(-0.5, -0.32)); ctx.bezierCurveTo(...p(-0.66, 0.1), ...p(-0.7, 0.7), ...p(-0.42, 1.02)); ctx.bezierCurveTo(...p(-0.2, 1.2), ...p(0.2, 1.2), ...p(0.42, 1.02)); ctx.bezierCurveTo(...p(0.7, 0.7), ...p(0.66, 0.1), ...p(0.5, -0.32)); ctx.quadraticCurveTo(...p(0, -0.42), ...p(-0.5, -0.32)); ctx.closePath(); };
@@ -175,51 +252,138 @@ function hahoe(ctx, X, Y, S, cx, cy, s) {                                  // �
   curve([[-0.2, -0.56], [0, -0.62], [0.2, -0.56]], 0.014, '#6a4422');
   ctx.strokeStyle = '#5a3a1e'; ctx.lineWidth = S(s * 0.014); for (const sx of [-1, 1]) { ctx.beginPath(); ctx.moveTo(...p(sx * 0.4, -0.44)); ctx.lineTo(...p(sx * 0.46, -0.33)); ctx.stroke(); }   // 턱 끈
 }
+// 탈꾼 한 사람: 도포 실루엣 · 불빛 받은 하회탈 · 한삼(긴 흰 소매)이 춤 동작대로 휘날린다. sleeves = [[끝 x, 끝 y, 휘는 정도], …] (발 기준 상대 좌표 · 키 배수)
+function dancer(ctx, X, Y, S, x, y, h, sway, sleeves, gat) {
+  const body = '#0b0606', sh = [x + sway * h * 0.05, y + h * 0.72];
+  ctx.fillStyle = body;
+  poly(ctx, X, Y, [[x - h * 0.24 + sway * h * 0.08, y], [x + h * 0.26 + sway * h * 0.08, y], [x + h * 0.08, y + h * 0.52], [x - h * 0.08, y + h * 0.52]]); ctx.fill();   // 도포 자락
+  rr(ctx, X(sh[0] - h * 0.1), Y(sh[1] + h * 0.04), S(h * 0.2), S(h * 0.26), S(h * 0.05)); ctx.fill();                                                                     // 몸통
+  for (const [ex, ey, bend] of sleeves) {                                                                                                                                   // 한삼: 흰 천이 길게 흐른다(번진 바깥 + 또렷한 안쪽)
+    const x1 = sh[0] + ex * h, y1 = sh[1] + ey * h, mx = (sh[0] + x1) / 2 + bend * h, my = (sh[1] + y1) / 2 + Math.abs(bend) * h * 0.6;
+    ctx.strokeStyle = body; ctx.lineCap = 'round'; ctx.lineWidth = S(h * 0.06); ctx.beginPath(); ctx.moveTo(X(sh[0]), Y(sh[1])); ctx.quadraticCurveTo(X(mx), Y(my), X(x1), Y(y1)); ctx.stroke();
+    // 한삼 천: 손끝에서 바깥으로 갈수록 넓어지는 띠(빛나는 막대가 아니라 천처럼 — 한쪽 가장자리만 불빛을 받는다)
+    const q = t => { const u = 1 - t; return [u * u * (sh[0] + (x1 - sh[0]) * 0.4) + 2 * u * t * (mx + bend * h * 0.3) + t * t * (x1 + (x1 - mx) * 0.5), u * u * (sh[1] + (y1 - sh[1]) * 0.4 + Math.abs(bend) * h * 0.25) + 2 * u * t * my + t * t * (y1 + (y1 - my) * 0.5)]; };
+    const L2 = [], R2 = [];
+    for (let i = 0; i <= 16; i++) { const t = i / 16, [px, py] = q(t), [nx, ny] = q(Math.min(1, t + 0.02)), [ox, oy] = q(Math.max(0, t - 0.02)), dx = nx - ox, dy = ny - oy, len = Math.hypot(dx, dy) || 1, w = h * (0.012 + 0.05 * t * (1.2 - t * 0.4)) * (1 + 0.15 * Math.sin(t * 9 + bend * 20));
+      L2.push([px - dy / len * w, py + dx / len * w]); R2.push([px + dy / len * w, py - dx / len * w]); }
+    const pts = [...L2, ...R2.reverse()];
+    ctx.save(); ctx.shadowColor = 'rgba(255,220,180,0.55)'; ctx.shadowBlur = S(h * 0.06);
+    ctx.fillStyle = lin(ctx, X(sh[0]), Y(sh[1]), X(x1), Y(y1 - h * 0.1), [[0, 'rgba(236,228,220,0.85)'], [0.6, 'rgba(250,244,236,0.9)'], [1, 'rgba(255,214,170,0.75)']]);
+    poly(ctx, X, Y, pts); ctx.fill(); ctx.restore();
+    ctx.strokeStyle = 'rgba(255,190,120,0.7)'; ctx.lineWidth = S(h * 0.006); ctx.beginPath(); R2.forEach(([px, py], i) => (i ? ctx.lineTo(X(px), Y(py)) : ctx.moveTo(X(px), Y(py)))); ctx.stroke();
+  }
+  const hy = sh[1] + h * 0.17;
+  hahoe(ctx, X, Y, S, sh[0], hy - h * 0.03, h * 0.075);                                                                                                                     // 탈(불빛을 받아 밝다)
+  if (gat) { ctx.fillStyle = body; ctx.beginPath(); ctx.ellipse(X(sh[0]), Y(hy + h * 0.075), S(h * 0.13), S(h * 0.018), 0, 0, TAU); ctx.fill(); rr(ctx, X(sh[0] - h * 0.045), Y(hy + h * 0.15), S(h * 0.09), S(h * 0.08), S(h * 0.02)); ctx.fill(); }   // 갓
+}
+// 장작불: 겹친 불꽃 혀(노랑 → 주황 → 빨강) · 속 밝은 심지
+function bonfire(ctx, X, Y, S, x, y, s, rnd) {
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  glowAt(ctx, X, Y, S, x, y + s * 0.4, s * 2.2, 'rgba(255,150,60,0.45)', 'rgba(255,90,30,0)');
+  for (const [k, c0, c1] of [[1, 'rgba(255,90,40,0.75)', 'rgba(200,40,20,0)'], [0.72, 'rgba(255,160,60,0.9)', 'rgba(255,90,30,0)'], [0.45, 'rgba(255,236,170,1)', 'rgba(255,190,90,0)']]) {
+    for (let i = 0; i < 5; i++) {
+      const ox = (i - 2) * s * 0.22 * k, h = s * k * (0.9 + rnd() * 0.6), w = s * k * 0.28;
+      const g = ctx.createLinearGradient(0, Y(y), 0, Y(y + h)); g.addColorStop(0, c0); g.addColorStop(1, c1); ctx.fillStyle = g;
+      ctx.beginPath(); ctx.moveTo(X(x + ox - w), Y(y)); ctx.quadraticCurveTo(X(x + ox - w * 0.8), Y(y + h * 0.55), X(x + ox + (rnd() - 0.5) * w), Y(y + h)); ctx.quadraticCurveTo(X(x + ox + w * 0.8), Y(y + h * 0.55), X(x + ox + w), Y(y)); ctx.closePath(); ctx.fill();
+    }
+  }
+  ctx.restore();
+  ctx.fillStyle = '#1a0a06'; for (const a of [-0.5, 0.5, 0]) { ctx.save(); ctx.translate(X(x), Y(y - s * 0.03)); ctx.rotate(a); ctx.fillRect(-S(s * 0.6), -S(s * 0.04), S(s * 1.2), S(s * 0.08)); ctx.restore(); }   // 장작
+}
 const MASK = {
-  ...fromCity('andong', 0),
-  extra: (P, rnd) => [{ d: 0.62, ext: [-0.9, 0.9, -0.2, 0.55], ppu: 700, tick: (m, t, i) => { m.rotation.z = Math.sin(t * 0.6 + i) * 0.006; }, draw: (ctx, X, Y, S) => {   // 초롱 줄(빨강 · 파랑 · 노랑)
-    ctx.strokeStyle = '#3a2a2a'; ctx.lineWidth = S(0.002); ctx.beginPath(); ctx.moveTo(X(-0.9), Y(0.42)); ctx.quadraticCurveTo(X(0), Y(0.25), X(0.9), Y(0.44)); ctx.stroke();
-    for (let i = 0; i < 13; i++) { const x = -0.84 + i * 0.14, t = (x + 0.9) / 1.8, y = 0.42 * (1 - t) + 0.44 * t - 0.17 * 4 * t * (1 - t) - 0.012;
-      ctx.fillStyle = ['#e8484a', '#3a6ae0', '#ffcf3a'][i % 3]; rr(ctx, X(x - 0.018), Y(y), S(0.036), S(0.05), S(0.014)); ctx.fill(); ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.fillRect(X(x - 0.012), Y(y - 0.006), S(0.006), S(0.036)); }
-  } }],
-  hero: (P, rnd) => [{ d: 0.27, ext: [-0.45, 0.55, -0.4, 0.35], ppu: 1100, tick: (m, t, i) => { m.rotation.z = Math.sin(t * 0.8 + i) * 0.02; }, draw: (ctx, X, Y, S) => {
-    ctx.strokeStyle = '#4a2a1a'; ctx.lineWidth = S(0.004); ctx.beginPath(); ctx.moveTo(X(0.08), Y(0.35)); ctx.lineTo(X(0.08), Y(0.17)); ctx.stroke();   // 매단 끈
-    hahoe(ctx, X, Y, S, 0.08, -0.06, 0.2);
-  } }],
-  float: { n: 60, size: 0.025, color: 0xffe0a0, v: [0.006, 0.016], sway: 0.03, opacity: 0.55, add: true },
-};
-
-// ───────────────────────── 평창 눈꽃: 눈 덮인 산 · 눈 덮인 숲 · 눈 조각 성 · 앞의 눈 쌓인 솔가지 ─────────────────────────
-const SNOW = {
-  pal: { name: '눈 내린 낮', seed: 237, frame: 0xeef4fa, title: '#ffffff', sub: '#e8f6ff', glint: '#ffffff',
-    sky: [[0, '#3a6ac8'], [0.5, '#8ab4ea'], [0.85, '#dceaf8'], [1, '#f4f8fc']], orb: { x: -0.32, y: 0.3, r: 0.06, color: '#fffdf4', g0: 'rgba(255,250,240,0.8)', g1: 'rgba(220,235,255,0)' },
-    band: '#ffffff', cloud: '#ffffff', haze: ['#d8e4f6', '#b8cae8'], far: ['#f2f6fc', '#b8c8e4'], rim: '#ffffff', mid: ['#e8f0fa', '#a8bcdc'], tree: '#3a5a6a', side: ['#f0f6fc', '#b0c4e0'],
-    snow: ['#ffffff', '#dfe9f6', '#a8bedc'], pine: ['#2e5a5a', '#1c3e44'], ice: ['#e8f6ff', '#a8d4f0', '#6aa8d8'], dust: 0xffffff, back: { paper: '#eef2f8', ink: '#28304a' } },
-  layers: (P, rnd) => [
-    hazeLayer(P, x => HOR + 0.08 + 0.05 * Math.sin(x * 2.2)),
-    ridgeLayer(P, x => HOR + 0.04 + 0.16 * G(x, -0.6, 0.35) + 0.2 * G(x, 0.5, 0.4) + 0.06 * G(x, 1.3, 0.3) + 0.012 * Math.sin(x * 11)),
-    { d: 1.5, ext: WIDE, ppu: 520, draw: (ctx, X, Y, S) => {                 // 눈 덮인 숲(뾰족 나무 + 흰 지붕)
-      const f = x => HOR + 0.02 + 0.03 * Math.sin(x * 3 + 1);
-      fillBelow(ctx, X, Y, WIDE, f, vg(ctx, Y, HOR + 0.05, HOR - 0.1, P.mid[0], P.mid[1]));
-      for (let x = WIDE[0]; x < WIDE[1]; x += 0.02 + rnd() * 0.02) { const h = 0.04 + rnd() * 0.05, y = f(x) - 0.004;
-        ctx.fillStyle = P.pine[1]; poly(ctx, X, Y, [[x - h * 0.3, y], [x, y + h], [x + h * 0.3, y]]); ctx.fill(); ctx.fillStyle = P.snow[0]; poly(ctx, X, Y, [[x - h * 0.16, y + h * 0.5], [x, y + h], [x + h * 0.16, y + h * 0.5], [x, y + h * 0.62]]); ctx.fill(); }
+  ...fromCity('andong', 1, { name: '탈춤 달밤', title: '#ffe2b0', sub: '#ffcf9a', glint: '#ffe8c0', dust: 0xffb060, back: NIGHT_BACK }),
+  extra: (P, rnd) => [
+    { d: 0.62, ext: [-0.9, 0.9, -0.2, 0.55], ppu: 700, tick: (m, t, i) => { m.rotation.z = Math.sin(t * 0.6 + i) * 0.006; }, draw: (ctx, X, Y, S) => {   // 초롱 줄(불 켠 초롱 · 번짐)
+      const at2 = t => 0.42 * (1 - t) + 0.44 * t - 0.17 * 4 * t * (1 - t);
+      ctx.strokeStyle = '#1a0e0e'; ctx.lineWidth = S(0.002); ctx.beginPath(); ctx.moveTo(X(-0.9), Y(0.42)); ctx.quadraticCurveTo(X(0), Y(0.25), X(0.9), Y(0.44)); ctx.stroke();
+      for (let i = 0; i < 13; i++) {
+        const x = -0.84 + i * 0.14, y = at2((x + 0.9) / 1.8) - 0.012, col = ['#ff6a4a', '#ffb24a', '#ffd86a'][i % 3];
+        ctx.save(); ctx.globalCompositeOperation = 'lighter'; glowAt(ctx, X, Y, S, x, y - 0.025, 0.07, 'rgba(255,170,90,0.5)', 'rgba(255,120,60,0)'); ctx.restore();
+        ctx.fillStyle = col; rr(ctx, X(x - 0.018), Y(y), S(0.036), S(0.05), S(0.014)); ctx.fill(); ctx.fillStyle = 'rgba(255,250,220,0.7)'; ctx.fillRect(X(x - 0.006), Y(y - 0.008), S(0.012), S(0.034));
+      }
     } },
-    { d: 0.75, ext: [-0.9, 0.9, -0.5, 0.4], ppu: 900, draw: (ctx, X, Y, S) => {   // 눈 조각 성(탑 셋 · 아치 문 · 얼음 창) + 눈 더미
-      ctx.fillStyle = vg(ctx, Y, HOR - 0.02, -0.5, P.snow[0], P.snow[1]); ctx.beginPath(); ctx.moveTo(X(-0.9), Y(-0.5)); trace(ctx, X, Y, -0.9, 0.9, x => HOR - 0.04 + 0.03 * Math.sin(x * 4)); ctx.lineTo(X(0.9), Y(-0.5)); ctx.fill();
-      const cx = 0.3, b = HOR - 0.03, shade = (x0, w) => lin(ctx, X(x0), 0, X(x0 + w), 0, [[0, P.snow[0]], [0.6, P.snow[1]], [1, P.snow[2]]]);
-      for (const [x, w, h] of [[cx - 0.16, 0.07, 0.22], [cx + 0.09, 0.07, 0.22], [cx - 0.05, 0.1, 0.3]]) { ctx.fillStyle = shade(x, w); ctx.fillRect(X(x), Y(b + h), S(w), S(h)); for (let k = 0; k < 3; k++) ctx.fillRect(X(x + k * w / 3), Y(b + h + 0.018), S(w / 5), S(0.02));
-        ctx.fillStyle = P.ice[1]; rr(ctx, X(x + w * 0.35), Y(b + h - 0.04), S(w * 0.3), S(0.04), S(0.01)); ctx.fill(); }
-      ctx.fillStyle = shade(cx - 0.12, 0.27); ctx.fillRect(X(cx - 0.12), Y(b + 0.13), S(0.27), S(0.13));
-      ctx.fillStyle = P.ice[2]; ctx.beginPath(); ctx.moveTo(X(cx - 0.03), Y(b)); ctx.lineTo(X(cx - 0.03), Y(b + 0.05)); ctx.arc(X(cx + 0.005), Y(b + 0.05), S(0.035), Math.PI, 0); ctx.lineTo(X(cx + 0.04), Y(b)); ctx.fill();
+    { d: 0.5, ext: [-1.0, 1.0, -0.8, 0.3], ppu: 300, add: true, opacity: 0.85, draw: (ctx, X, Y, S) => glowAt(ctx, X, Y, S, 0.05, -0.36, 0.85, 'rgba(255,140,60,0.42)', 'rgba(255,90,30,0)') },   // 마당을 비추는 불빛
+  ],
+  hero: (P, rnd) => [
+    { d: 0.36, ext: [-0.9, 0.9, -0.9, 0.5], ppu: 800, draw: (ctx, X, Y, S) => {   // 마당 바닥 · 춤추는 탈꾼 셋
+      ctx.fillStyle = lin(ctx, 0, Y(-0.26), 0, Y(-0.9), [[0, '#2a140c'], [0.4, '#1a0c08'], [1, '#080404']]); ctx.beginPath(); ctx.moveTo(X(-0.9), Y(-0.9)); trace(ctx, X, Y, -0.9, 0.9, x => -0.27 + 0.01 * Math.sin(x * 5)); ctx.lineTo(X(0.9), Y(-0.9)); ctx.fill();
+      dancer(ctx, X, Y, S, -0.04, -0.3, 0.3, 0.3, [[-0.55, 0.35, 0.12], [0.5, 0.05, -0.1]], false);
+      dancer(ctx, X, Y, S, -0.44, -0.36, 0.38, -0.6, [[-0.35, 0.55, -0.15], [0.55, 0.42, 0.1]], true);
+      dancer(ctx, X, Y, S, 0.42, -0.34, 0.36, 0.5, [[-0.6, 0.15, 0.1], [0.4, 0.62, -0.12]], false);
+    } },
+    { d: 0.28, ext: [-0.5, 0.5, -0.9, 0.35], ppu: 900, tick: (m, t, i) => { m.material.opacity = 0.85 + 0.15 * Math.sin(t * 9 + i); }, draw: (ctx, X, Y, S) => {   // 장작불 · 불티
+      bonfire(ctx, X, Y, S, 0.1, -0.4, 0.11, rnd);
+      ctx.save(); ctx.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < 46; i++) { const x = 0.06 + (rnd() - 0.5) * 0.5 * rnd(), y = -0.36 + rnd() * 0.62, r = 0.002 + rnd() * 0.004; ctx.globalAlpha = 0.4 + rnd() * 0.6; ctx.fillStyle = rnd() < 0.5 ? '#ffd08a' : '#ff8a4a'; disc(ctx, X, Y, S, x, y, r); ctx.fill(); }
+      ctx.restore(); ctx.globalAlpha = 1;
     } },
   ],
-  hero: (P, rnd) => [{ d: 0.27, ext: [-0.8, 0.8, -0.9, 0.0], ppu: 800, draw: (ctx, X, Y, S) => {   // 앞의 눈 둔덕 + 눈 쌓인 솔가지
-    ctx.fillStyle = vg(ctx, Y, -0.2, -0.9, P.snow[0], P.snow[2]); ctx.beginPath(); ctx.moveTo(X(-0.8), Y(-0.9)); trace(ctx, X, Y, -0.8, 0.8, x => -0.26 + 0.06 * Math.sin(x * 3 + 1) + 0.04 * G(x, 0.5, 0.2)); ctx.lineTo(X(0.8), Y(-0.9)); ctx.fill();
-    ctx.fillStyle = 'rgba(255,255,255,0.8)'; for (let i = 0; i < 80; i++) { disc(ctx, X, Y, S, -0.8 + rnd() * 1.6, -0.3 - rnd() * 0.4, 0.002); ctx.fill(); }
-    pineTree(ctx, X, Y, S, -0.5, -0.3, 0.5, 0.25, rnd, '#3a2a24', P.pine);
-    ctx.fillStyle = P.snow[0]; for (let k = 0; k < 5; k++) { const t = 0.42 + k * 0.14; ctx.beginPath(); ctx.ellipse(X(-0.5 + 0.25 * 0.5 * 0.35 * t * t + (k % 2 ? 0.07 : -0.07)), Y(-0.3 + 0.5 * t + 0.03), S(0.09 - k * 0.012), S(0.016), 0, Math.PI, 0); ctx.fill(); }
+  float: { n: 80, size: 0.022, color: 0xffb060, v: [0.02, 0.05], sway: 0.04, opacity: 0.75, add: true },
+};
+
+// ───────────────────────── 평창 눈꽃(11/13 다시 그림): 파란 저녁(블루아워) · 눈 덮인 산 · 안에서 빛나는 얼음 성 · 줄 조명 · 앞의 눈 둔덕과 솔가지 ─────────────────────────
+function iceCastle(ctx, X, Y, S, cx, b, P) {
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  glowAt(ctx, X, Y, S, cx, b + 0.16, 0.5, 'rgba(110,220,255,0.38)', 'rgba(110,220,255,0)');
+  glowAt(ctx, X, Y, S, cx + 0.08, b + 0.2, 0.36, 'rgba(170,140,255,0.28)', 'rgba(170,140,255,0)');
+  ctx.restore();
+  const shade = (x0, w, y0, h) => { const g = ctx.createLinearGradient(X(x0), Y(y0 + h), X(x0 + w), Y(y0)); g.addColorStop(0, P.ice[0]); g.addColorStop(0.45, P.ice[1]); g.addColorStop(1, P.ice[2]); return g; };
+  const block = (x0, w, y0, h) => { ctx.fillStyle = shade(x0, w, y0, h); ctx.fillRect(X(x0), Y(y0 + h), S(w), S(h)); ctx.strokeStyle = 'rgba(255,255,255,0.75)'; ctx.lineWidth = S(0.002); ctx.beginPath(); ctx.moveTo(X(x0), Y(y0)); ctx.lineTo(X(x0), Y(y0 + h)); ctx.lineTo(X(x0 + w), Y(y0 + h)); ctx.stroke(); };
+  block(cx - 0.21, 0.42, b, 0.12);                                                                                       // 성벽
+  for (let k = 0; k < 9; k++) { ctx.fillStyle = P.ice[0]; ctx.fillRect(X(cx - 0.21 + k * 0.048), Y(b + 0.135), S(0.026), S(0.016)); }
+  for (const [dx, w, h] of [[-0.2, 0.06, 0.2], [-0.12, 0.07, 0.28], [-0.035, 0.09, 0.37], [0.075, 0.07, 0.27], [0.155, 0.055, 0.19]]) {
+    const x0 = cx + dx; block(x0, w, b, h);
+    ctx.fillStyle = shade(x0 - 0.01, w + 0.02, b + h, 0.09); poly(ctx, X, Y, [[x0 - 0.008, b + h], [x0 + w / 2, b + h + w * 1.25], [x0 + w + 0.008, b + h]]); ctx.fill();   // 뾰족 지붕
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';                                                                  // 안에서 빛나는 창
+    for (let r = 0; r < Math.floor(h / 0.09); r++) { const wy = b + h - 0.05 - r * 0.085; glowAt(ctx, X, Y, S, x0 + w / 2, wy - 0.015, 0.035, 'rgba(255,240,200,0.7)', 'rgba(255,200,140,0)'); ctx.fillStyle = 'rgba(255,248,224,0.95)'; rr(ctx, X(x0 + w * 0.36), Y(wy), S(w * 0.28), S(0.03), S(w * 0.14)); ctx.fill(); }
+    ctx.restore();
+  }
+  ctx.fillStyle = '#1a2f66'; ctx.beginPath(); ctx.moveTo(X(cx - 0.035), Y(b)); ctx.lineTo(X(cx - 0.035), Y(b + 0.05)); ctx.arc(X(cx), Y(b + 0.05), S(0.035), Math.PI, 0); ctx.lineTo(X(cx + 0.035), Y(b)); ctx.fill();   // 문
+  ctx.save(); ctx.globalCompositeOperation = 'lighter'; glowAt(ctx, X, Y, S, cx, b + 0.03, 0.05, 'rgba(255,220,160,0.7)', 'rgba(255,180,120,0)'); ctx.restore();
+}
+const SNOW = {
+  pal: { name: '눈꽃 저녁', night: true, seed: 247, frame: 0xdfe8f4, title: '#ffffff', sub: '#dcefff', glint: '#ffffff',
+    sky: [[0, '#070d24'], [0.45, '#152c5c'], [0.8, '#3c5e96'], [1, '#86a4d4']],
+    orb: { x: 0.34, y: 0.44, r: 0.042, color: '#f6f8ff', g0: 'rgba(214,230,255,0.55)', g1: 'rgba(170,200,255,0)' },
+    band: '#bcd4ff', cloud: '#22386a', haze: ['#3e5e92', '#2c4878'], far: ['#7a96c4', '#3a5684'], rim: '#e4f2ff', mid: ['#5a78a8', '#2e4878'], tree: '#0c1a2e', side: ['#3a5684', '#1e3458'],
+    snow: ['#eef5ff', '#b6cbec', '#6f8cc0'], pine: ['#163352', '#0b1d32'], ice: ['#e6fdff', '#86e2ff', '#4a7ee6'], dust: 0xffffff, back: NIGHT_BACK },
+  layers: (P, rnd) => [
+    hazeLayer(P, x => HOR + 0.09 + 0.05 * Math.sin(x * 2.2)),
+    ridgeLayer(P, x => HOR + 0.05 + 0.17 * G(x, -0.6, 0.35) + 0.21 * G(x, 0.55, 0.4) + 0.06 * G(x, 1.3, 0.3) + 0.012 * Math.sin(x * 11)),
+    { d: 1.5, ext: WIDE, ppu: 520, draw: (ctx, X, Y, S) => {   // 눈 덮인 숲 · 산장 불빛 몇
+      const f = x => HOR + 0.02 + 0.03 * Math.sin(x * 3 + 1);
+      fillBelow(ctx, X, Y, WIDE, f, vg(ctx, Y, HOR + 0.05, HOR - 0.1, P.mid[0], P.mid[1]));
+      for (let x = WIDE[0]; x < WIDE[1]; x += 0.02 + rnd() * 0.02) {
+        const h = 0.04 + rnd() * 0.05, y = f(x) - 0.004;
+        ctx.fillStyle = P.pine[1]; poly(ctx, X, Y, [[x - h * 0.3, y], [x, y + h], [x + h * 0.3, y]]); ctx.fill();
+        ctx.fillStyle = P.snow[1]; poly(ctx, X, Y, [[x - h * 0.16, y + h * 0.5], [x, y + h], [x + h * 0.16, y + h * 0.5], [x, y + h * 0.62]]); ctx.fill();
+      }
+      ctx.save(); ctx.globalCompositeOperation = 'lighter'; for (const x of [-1.1, -0.72, 0.9, 1.25]) glowAt(ctx, X, Y, S, x, f(x) + 0.012, 0.03, 'rgba(255,214,150,0.8)', 'rgba(255,170,100,0)'); ctx.restore();
+    } },
+    { d: 0.78, ext: [-0.95, 0.95, -0.55, 0.55], ppu: 900, draw: (ctx, X, Y, S) => {   // 눈밭 · 빛나는 얼음 성 · 줄 조명 · 눈에 비친 빛
+      ctx.fillStyle = vg(ctx, Y, HOR - 0.02, -0.55, '#8aa6d6', '#3a5486'); ctx.beginPath(); ctx.moveTo(X(-0.95), Y(-0.55)); trace(ctx, X, Y, -0.95, 0.95, x => HOR - 0.03 + 0.025 * Math.sin(x * 4)); ctx.lineTo(X(0.95), Y(-0.55)); ctx.fill();
+      ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.beginPath(); ctx.ellipse(X(0.14), Y(HOR - 0.07), S(0.36), S(0.05), 0, 0, TAU); ctx.fillStyle = 'rgba(120,220,255,0.22)'; ctx.fill(); ctx.restore();
+      iceCastle(ctx, X, Y, S, 0.14, HOR - 0.03, P);
+      const rope = x => HOR + 0.2 - 0.06 * (1 - ((x + 0.45) / 0.5) ** 2);
+      ctx.strokeStyle = '#0c1630'; ctx.lineWidth = S(0.0016); ctx.beginPath(); trace(ctx, X, Y, -0.95, 0.05, rope); ctx.stroke();
+      ctx.save(); ctx.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < 26; i++) { const x = -0.93 + i * 0.038; glowAt(ctx, X, Y, S, x, rope(x) - 0.004, 0.014, ['rgba(255,214,150,0.95)', 'rgba(160,230,255,0.95)', 'rgba(255,170,220,0.95)'][i % 3], 'rgba(255,255,255,0)'); }
+      ctx.restore();
+    } },
+  ],
+  hero: (P, rnd) => [{ d: 0.27, ext: [-0.8, 0.8, -0.9, 0.7], ppu: 800, draw: (ctx, X, Y, S) => {   // 앞: 눈 둔덕(반짝임) · 눈 쌓인 솔가지 · 초점 밖 눈송이
+    ctx.fillStyle = vg(ctx, Y, -0.22, -0.9, '#9cb6e2', '#2a3e6c'); ctx.beginPath(); ctx.moveTo(X(-0.8), Y(-0.9)); trace(ctx, X, Y, -0.8, 0.8, x => -0.28 + 0.05 * Math.sin(x * 3 + 1) + 0.04 * G(x, 0.5, 0.2)); ctx.lineTo(X(0.8), Y(-0.9)); ctx.fill();
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; for (let i = 0; i < 70; i++) { ctx.globalAlpha = 0.4 + rnd() * 0.6; ctx.fillStyle = rnd() < 0.3 ? '#bff4ff' : '#ffffff'; spark4(ctx, X(-0.8 + rnd() * 1.6), Y(-0.3 - rnd() * 0.4), S(0.004 + rnd() * 0.008)); } ctx.restore(); ctx.globalAlpha = 1;
+    for (const [sx, y0] of [[-1, 0.62], [1, 0.58]]) {                                                                   // 위 모서리 솔가지(어두운 실루엣 + 눈)
+      for (let k = 0; k < 7; k++) {
+        const x = sx * (0.8 - k * 0.055), y = y0 - k * 0.022, len = 0.12 - k * 0.01;
+        ctx.fillStyle = '#0a1426'; ctx.beginPath(); ctx.ellipse(X(x), Y(y), S(len), S(0.018), sx * 0.25, 0, TAU); ctx.fill();
+        ctx.fillStyle = P.snow[0]; ctx.beginPath(); ctx.ellipse(X(x), Y(y + 0.008), S(len * 0.8), S(0.008), sx * 0.25, Math.PI, 0); ctx.fill();
+      }
+    }
+    for (let i = 0; i < 14; i++) { const x = -0.8 + rnd() * 1.6, y = -0.6 + rnd() * 1.2, r = 0.012 + rnd() * 0.03; blurFill({ ctx, S }, S(r * 0.6), 0.22 + rnd() * 0.25, () => { ctx.beginPath(); ctx.arc(X(x), Y(y), S(r), 0, TAU); }, '#ffffff'); }
   } }],
-  float: { n: 160, size: 0.04, color: 0xffffff, v: [0.03, 0.07], sway: 0.05, opacity: 0.95 },
+  float: { n: 170, size: 0.034, color: 0xffffff, v: [0.025, 0.06], sway: 0.05, opacity: 0.9 },
 };
 
 // ───────────────────────── 무주 반딧불: 깊은 밤 숲 · 개울 · 풀숲 · 반딧불 ─────────────────────────

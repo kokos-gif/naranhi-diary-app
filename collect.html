@@ -224,6 +224,27 @@
   .mc.city.mini .ser { font-size: .42rem; margin: 0; } .mc.city.mini .en { font-size: .42rem; letter-spacing: .18em; margin-top: .15rem; }
   .mc.city.mini .meta { font-size: .5rem; margin-top: .15rem; }
   .mc.city.mini:not(.has) { opacity: .62; } .mc.city.mini:hover, .mc.city.mini:focus-visible { outline: .14rem solid #8fe9ff; opacity: 1; }
+  /* 11/13 대표("왜 섬네일이 없고 글씨만?"): 칸 바탕 = 카드 얼굴 그림(assets/cards/places). 글은 아래 어두운 띠 위.
+     아직 받지 않은 카드는 실루엣(색 · 무늬를 걷은 어두운 윤곽, 대표 결정) — 받은 카드만 제 색 + 금빛 테 */
+  .mc.city.mini .th { position: absolute; inset: 0; z-index: 0; overflow: hidden; border-radius: inherit; background: #0b0d16; }
+  .mc.city.mini .th img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 42%; }
+  .mc.city.mini .face.city { z-index: 1; justify-content: flex-end; background: linear-gradient(180deg, rgba(7, 8, 13, 0) 28%, rgba(7, 8, 13, .55) 55%, rgba(7, 8, 13, .9) 92%); box-shadow: inset 0 0 0 .1rem rgba(207, 214, 255, .4); }
+  .mc.city.mini .face.city::after { display: none; }
+  .mc.city.mini.sil { opacity: .9; }
+  .mc.city.mini.sil .th img { filter: grayscale(1) brightness(.26) contrast(1.9); }
+  .mc.city.mini.has .face.city { box-shadow: inset 0 0 0 .12rem #ffe08a, inset 0 0 1rem rgba(255, 224, 138, .25); }
+  /* 11/13 대표: 공룡 · UFO 카드는 "앱 안 미니게임 수집품" 한 칸 · 그림 없이 놀이별 셈만 */
+  .slot.is-game .deck-stage { display: flex; align-items: center; }
+  .gm-list { display: grid; gap: .8rem; width: 100%; }
+  .gm { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto; gap: .25rem 1rem; align-items: center; padding: 1.1rem 1.2rem; border-radius: .8rem;
+    font: inherit; text-align: left; color: var(--ink); text-decoration: none; cursor: pointer; background: rgba(20, 23, 38, .72); border: .06rem solid rgba(207, 214, 255, .26); }
+  .gm b { font-size: 1.2rem; font-weight: 900; }
+  .gm .gm-n { grid-row: span 2; font-size: 2.1rem; font-weight: 900; font-variant-numeric: tabular-nums; } .gm .gm-n small { font-size: .95rem; font-weight: 700; color: var(--ink2); }
+  .gm em { font-style: normal; font-size: .85rem; font-weight: 700; color: var(--ink2); }
+  .gm:hover, .gm:focus-visible { border-color: #8fe9ff; }
+  /* 11/13: 맛집 · 축제 카드 두 줄을 가운데로 모은다(줄 사이가 크게 벌어지지 않게) */
+  #foodDeck, #festDeck { grid-template-rows: auto auto; align-content: center; row-gap: 1rem; }
+  #foodDeck .mc.food:not(.fest) { border-color: #6b5527; } #foodDeck .mc.food:not(.fest):hover, #foodDeck .mc.food:not(.fest):focus-visible { border-color: #e2bd66; }
   .deck.d4 { grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); gap: .7rem .55rem; }
   .mc.wx, .mc.food { display: block; overflow: hidden; color: var(--ink); text-decoration: none; background: #141726; border: .16rem solid #dfe2ee; }
   .mc.food { border-color: #2b2e3d; background: #050609; } .mc.food:hover, .mc.food:focus-visible { border-color: #cdb8ff; }   /* 11/12: 검정 + 홀로 3D 카드 */
@@ -246,9 +267,9 @@
 </header>
 <section class="head">
   <h1>수집함</h1>
-  <p class="lead">여행과 놀이로 모은 일곱 종류의 카드 · 옆으로 밀어 보기</p>
-  <nav class="go-row" aria-label="카드 종류로 가기"><button type="button" data-go="place">도시</button><button type="button" data-go="spot">관광지</button><button type="button" data-go="weather">날씨</button><button type="button" data-go="food">맛집</button><button type="button" data-go="fest">축제</button><button type="button" data-go="dino">공룡</button><button type="button" data-go="ufo">UFO</button></nav>
-  <p class="eng"><span class="dia" aria-hidden="true"><i></i><i></i><i></i></span>COLLECTION · 03 SETS · CITY / DINO / UFO</p>
+  <p class="lead">여행으로 모은 다섯 종류의 카드와 놀이 수집품 · 옆으로 밀어 보기</p>
+  <nav class="go-row" aria-label="카드 종류로 가기"><button type="button" data-go="place">도시</button><button type="button" data-go="spot">관광지</button><button type="button" data-go="weather">날씨</button><button type="button" data-go="food">맛집</button><button type="button" data-go="fest">축제</button><button type="button" data-go="game">놀이 수집품</button></nav>
+  <p class="eng"><span class="dia" aria-hidden="true"><i></i><i></i><i></i></span>COLLECTION · CITY / SPOT / WEATHER / FOOD / FESTIVAL</p>
 </section>
 <main class="slots" id="slots"></main>
 <div class="dex" id="dex" hidden>

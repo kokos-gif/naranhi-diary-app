@@ -9,6 +9,7 @@ import { CITIES } from './cities.js';
 import { makeWorld } from './deep-world.js';
 import { DEEP } from './deep-cities.js';
 import { demoLegs, journeyOf } from './trip.js';
+import { makeWallpaper, saveWallpaper } from '../../src/wallpaper.js';   // 11/13: 휴대폰 배경화면 저장
 
 const FOV = 30, DCAM = 2.6, WIN_W = 0.93, WIN_H = 1.33;                     // DCAM: 크게 볼 때 카메라 거리
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
@@ -139,6 +140,23 @@ setCity(new URLSearchParams(location.search).get('city') || 'sokcho');
 function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
 addEventListener('resize', resize); resize();
 
+// ───────────────────────── 휴대폰 배경화면(11/13 대표) ─────────────────────────
+// 보고 있는 카드(없으면 첫 카드)의 창을 정면에서 크게 다시 찍는다 → src/wallpaper.js 가 세로 화면 그림으로
+function cardFace(i) {
+  const card = cards[i] ?? cards[0]; if (!card) return null;
+  const W = 1302, H = Math.round(W * WIN_H / WIN_W), keep = { size: renderer.getSize(new THREE.Vector2()), pr: renderer.getPixelRatio(), rx: card.group.rotation.x, ry: card.group.rotation.y };
+  const shot = new THREE.PerspectiveCamera(2 * Math.atan(WIN_H / 2 / DCAM) * 180 / Math.PI, WIN_W / WIN_H, 0.01, 60);
+  shot.position.set(card.group.position.x, 0, DCAM); shot.lookAt(card.group.position.x, 0, 0);
+  card.group.rotation.set(0, 0, 0); card.group.updateMatrixWorld(true);
+  for (const m of card.inner) m.stencilFunc = THREE.EqualStencilFunc;
+  renderer.setPixelRatio(1); renderer.setSize(W, H, false); renderer.render(scene, shot);
+  const out = document.createElement('canvas'); out.width = W; out.height = H; out.getContext('2d').drawImage(renderer.domElement, 0, 0, W, H);
+  renderer.setPixelRatio(keep.pr); renderer.setSize(keep.size.x, keep.size.y, false); card.group.rotation.set(keep.rx, keep.ry, 0);
+  return out;
+}
+const wallOf = i => { const k = cards[i] ? i : 0, face = cardFace(k); return face && makeWallpaper(face, { title: city.ko, sub: `${cards[k].P.name} · 나란히 다이어리` }); };
+document.getElementById('wall')?.addEventListener('click', () => { const i = st.focus >= 0 ? st.focus : 0, cv = wallOf(i); if (cv) saveWallpaper(cv, `나란히-다이어리-${city.id}-${i + 1}`); });
+
 const cam = { x: 0, z: 6, yaw: 0, pitch: 0 }; let last = performance.now();
 function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000), t = now / 1000, k = 1 - Math.exp(-dt * 6); last = now;
@@ -171,4 +189,5 @@ window.__c3d = {
   pose: (yaw, pitch = 0) => { st.pose = { yaw, pitch }; }, free: () => { st.pose = null; },
   step: (n = 60) => { for (let i = 0; i < n; i++) { last = performance.now() - 33; frame(performance.now()); } },
   get cards() { return cards.length; }, get cityId() { return city?.id; },
+  wallpaper: (i = 0) => wallOf(i)?.toDataURL('image/jpeg', 0.92) ?? null,   // 확인 · 영상용: 휴대폰 배경화면 그림(데이터 주소)
 };

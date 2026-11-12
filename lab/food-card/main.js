@@ -2,11 +2,14 @@
 // 판 목록 · 유리 인쇄 · 뒷면만 카드 것(deep-food.js · deep-festival.js)이고, 깊이 판을 쌓는 일은 날씨 카드의 world.js 를 같이 쓴다.
 import * as THREE from '../../vendor/three.module.js';
 import { makeWorld } from '../weather-card/world.js';
-import { FOODS, foodDeepPalette, foodDeepSpecs, foodGlass, foodBack } from './deep-food.js';   // 11/12 개편: 도시 카드 문법(도시 풍경 + 창가 식탁 위 음식)
+import { FOODS, foodDeepPalette, foodDeepSpecs, foodGoldGlass, foodBack, foodArtReady } from './deep-food.js';   // 11/13 개편: 블랙 · 골드 카드 + 음식 그림(art/*.png)
 import { FESTIVALS, festDeepPalette, festDeepSpecs, festGlass, festBack } from './deep-festival.js';
 const FEST = new URLSearchParams(location.search).get('set') === 'fest';
 const LIST = FEST ? FESTIVALS : FOODS, KIND = FEST ? '축제' : '맛집', nameOf = f => `${f.city} ${FEST ? f.name : f.dish}`;
-const foodPalette = FEST ? festDeepPalette : foodDeepPalette, foodSpecs = FEST ? festDeepSpecs : foodDeepSpecs, foodPrint = FEST ? festGlass : foodGlass, makeBack = FEST ? festBack : foodBack, PER = 4;
+const foodPalette = FEST ? festDeepPalette : foodDeepPalette, foodSpecs = FEST ? festDeepSpecs : foodDeepSpecs, foodPrint = FEST ? festGlass : foodGoldGlass, makeBack = FEST ? festBack : foodBack, PER = 4;
+if (!FEST) await foodArtReady;   // 음식 그림을 다 읽은 뒤 카드를 만든다(판 그리기는 동기)
+import { flatFrom } from '../weather-card/flat.js';                 // 배경화면용 정면 그림
+import { makeWallpaper, saveWallpaper } from '../../src/wallpaper.js';
 
 const FOV = 30, DCAM = 2.6, WIN_W = 0.93, WIN_H = 1.33, GAP = 1.1, SPAN = GAP * (PER - 1) + 1.25;
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
@@ -112,6 +115,10 @@ btnIn.addEventListener('click', () => { if (st.focus < 0) st.focus = 1; st.flip 
 btnFlip.addEventListener('click', () => { st.flip = !st.flip; st.dive = 0; sync(); });
 btnAll.addEventListener('click', () => { st.focus = -1; st.dive = 0; st.flip = false; sync(); });
 addEventListener('keydown', e => { if (e.key === 'Escape') { st.focus = -1; st.dive = 0; st.flip = false; sync(); } });
+// 11/13 대표: 휴대폰 배경화면 저장 — 보고 있는 카드(없으면 묶음의 첫 장)를 정면 평면 그림으로 크게 그려 세로 화면 그림으로
+const wallOf = i => { const f = LIST[Math.max(0, page) * PER + Math.max(0, i)]; if (!f) return null; const P = foodPalette(f); return makeWallpaper(flatFrom(P, foodSpecs, foodPrint, 1302), { title: nameOf(f), sub: `${KIND} 카드 · 나란히 다이어리` }); };
+$('wall')?.addEventListener('click', () => { const cv = wallOf(st.focus); if (cv) saveWallpaper(cv, `나란히-다이어리-${FEST ? 'fest' : 'food'}-${LIST[Math.max(0, page) * PER + Math.max(0, st.focus)].id}`); });
+window.__wall = i => wallOf(i)?.toDataURL('image/jpeg', 0.92) ?? null;   // 확인 · 영상용
 
 // ───────────────────────── 고르기: 여덟 장 = 네 장씩 두 묶음 ─────────────────────────
 document.title = `${KIND} 카드 — 3D`; wBox.setAttribute('aria-label', KIND);

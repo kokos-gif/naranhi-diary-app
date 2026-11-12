@@ -5,6 +5,8 @@ import * as THREE from '../../vendor/three.module.js';
 import { WEATHERS, SKIES, palette } from './palette.js';
 import { makeWorld } from './world.js';
 import { makeBack } from './print.js';
+import { flatCard } from './flat.js';                                   // 11/13: 배경화면용 정면 그림
+import { makeWallpaper, saveWallpaper } from '../../src/wallpaper.js';
 
 const FOV = 30, DCAM = 2.6, WIN_W = 0.93, WIN_H = 1.33, GAP = 1.1, SPAN = GAP * (SKIES.length - 1) + 1.25;
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
@@ -110,6 +112,10 @@ btnIn.addEventListener('click', () => { if (st.focus < 0) st.focus = 1; st.flip 
 btnFlip.addEventListener('click', () => { st.flip = !st.flip; st.dive = 0; sync(); });
 btnAll.addEventListener('click', () => { st.focus = -1; st.dive = 0; st.flip = false; sync(); });
 addEventListener('keydown', e => { if (e.key === 'Escape') { st.focus = -1; st.dive = 0; st.flip = false; sync(); } });
+// 11/13 대표: 휴대폰 배경화면 저장 — 보고 있는 하늘(없으면 첫 하늘)의 카드를 정면 평면 그림으로 크게 그려 세로 화면 그림으로
+const wallOf = i => { if (!weather) return null; const s = SKIES[Math.max(0, i)] ?? SKIES[0], face = flatCard(weather.id, s.id, { width: 1302 }); return face && makeWallpaper(face, { title: `${weather.ko} · ${palette(weather, s).skyName}`, sub: '날씨 카드 · 나란히 다이어리' }); };
+$('wall')?.addEventListener('click', () => { const cv = wallOf(st.focus); if (cv) saveWallpaper(cv, `나란히-다이어리-weather-${weather.id}-${(SKIES[Math.max(0, st.focus)] ?? SKIES[0]).id}`); });
+window.__wall = i => wallOf(i)?.toDataURL('image/jpeg', 0.92) ?? null;   // 확인 · 영상용
 
 // ───────────────────────── 날씨 · 하늘 고르기 ─────────────────────────
 for (const w of WEATHERS) { const b = document.createElement('button'); b.dataset.id = w.id; b.innerHTML = `<b>${w.no}</b>${w.ko}`; wBox.append(b); }
