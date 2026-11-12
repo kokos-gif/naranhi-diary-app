@@ -193,7 +193,8 @@ export function makeTripWorld({ THREE, addLayer, tex, inner, DCAM, HOR, WIN_W, W
     ctx.fillStyle = paper; ctx.fillRect(0, 0, W, H);
     const g = ctx.createLinearGradient(0, 0, W, 0); [[0, '#ff5fa2'], [0.36, '#ff8a5c'], [0.58, '#ffd166'], [1, '#35d6c8']].forEach(([s, c]) => g.addColorStop(s, c)); ctx.fillStyle = g; ctx.fillRect(0, 0, W, 26);
     ctx.strokeStyle = ink; ctx.lineWidth = 3; rr(ctx, 40, 56, W - 80, H - 96, 14); ctx.stroke();
-    T(ctx, `여행 기록 · ${String(trip.no).padStart(3, '0')}`, W / 2, 112, { family: KR, weight: 800, size: 20, ls: 2, fill: ink });
+    T(ctx, '이동 기록', W / 2, 112,   // 앞면 단추 · 일기와 같은 이름(코덱스 감사 V07)
+ { family: KR, weight: 800, size: 20, ls: 2, fill: ink });
     ctx.save(); ctx.font = `900 200px ${KR}`; const s = `${lg.from} → ${lg.to}`, m = ctx.measureText(s), ratio = m.width / (m.actualBoundingBoxAscent + m.actualBoundingBoxDescent); ctx.restore();
     block(ctx, s, { x: 90, top: 150, h: Math.min(96, 750 / ratio), align: 'left', fill: ink });
     T(ctx, `${lg.date.replaceAll('-', '.')}  ·  ${lg.start} 출발  ·  ${lg.title}`, 92, 300, { family: KR, weight: 700, size: 26, align: 'left', fill: ink });

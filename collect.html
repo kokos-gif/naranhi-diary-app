@@ -157,6 +157,26 @@
   .dex-grid .hc.none { filter: grayscale(1) brightness(.75); opacity: .26; box-shadow: none; }
   .dex-grid .hc .n { position: absolute; right: .25rem; bottom: 1.75rem; z-index: 3; font-weight: 900; font-size: 1.15rem; color: #fff; text-shadow: 0 .12rem 0 #1c2540; }
   .dex-how { margin: .9rem 0 0; text-align: center; font-size: 1.15rem; font-weight: 700; color: var(--ink2); }
+
+  /* ── 11/12 감사 S05 · S06 · E02 · E06 반영 */
+  /* ?kind 로 들어온 칸: 테두리 강조(포커스는 collect.js 가 옮긴다) */
+  .slot.picked { outline: .2rem solid #8fe9ff; outline-offset: .25rem; box-shadow: 0 0 2.4rem rgba(143, 233, 255, .22); }
+  /* 빈 칸 · 읽기 실패: 안내 한 줄 + 실제 다음 행동(놀이 · 여행 고르기 · 다시 불러오기). 칸 전체 누르기(.hit)보다 위에 둔다 */
+  .s-how p { margin: 0; }
+  .act { position: relative; z-index: 2; display: inline-flex; align-items: center; max-width: 100%; min-height: 3rem; margin-top: .45rem; padding: .3rem 1.1rem; border-radius: 999px; font-weight: 800; font-size: 1.05rem; line-height: 1.25; color: var(--ink); border: .07rem solid transparent; background: linear-gradient(#0d0e13, #0d0e13) padding-box, var(--holo) border-box; }
+  .dex-how .act { margin: 0 0 0 .6rem; vertical-align: middle; }
+  .slot.is-empty .c3d { width: 10rem; height: 14rem; }   /* 빈 자리 카드는 조금 작게: 안내 + 버튼 자리 */
+  /* 열 수 있는 여행이 없는 도시 칩: 링크처럼 보이지 않게(무지개 테 · 손가락 커서 없음) */
+  .chip.off { background: none; border: .07rem dashed rgba(242, 238, 227, .3); color: var(--ink2); cursor: default; }
+  .s-count small { line-height: 1.2; }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
+  /* UFO 도감 칸: 카드 + 은 · 금 조건 글. 카드를 조금 줄여 조건 글 자리를 만든다 */
+  .dex-grid .cell { display: flex; flex-direction: column; align-items: center; gap: .3rem; }
+  .dex-grid .hc { width: 5.2rem; height: 7.3rem; }
+  .dex-grid .rule { max-width: 7.4rem; min-height: 2rem; font-size: .8rem; font-weight: 700; line-height: 1.25; text-align: center; color: var(--ink2); }
+  .hc.na small { text-align: center; padding: 0 .2rem; }
+  /* 밝은 카드 그림 위 장수(×N): 흰 글자에 어두운 바탕을 깔아 대비 4.5:1 이상(전역 --ink 는 그대로) */
+  .dex-grid .hc .n { padding: 0 .35rem; border-radius: .5rem; background: rgba(13, 14, 19, .86); text-shadow: none; line-height: 1.3; }
 </style>
 </head>
 <body>
@@ -169,15 +189,16 @@
 </header>
 <section class="head">
   <h1>수집함</h1>
-  <p class="lead">정차 중 잠깐 놀이로 모은 카드 세 가지</p>
+  <p class="lead">놀이로 모은 세 종류의 카드</p>
   <p class="eng"><span class="dia" aria-hidden="true"><i></i><i></i><i></i></span>COLLECTION · 03 SETS · CITY / DINO / UFO</p>
 </section>
 <main class="slots" id="slots"></main>
 <div class="dex" id="dex" hidden>
   <div class="dex-sheet nr-card" role="dialog" aria-modal="true" aria-labelledby="dexTitle">
-    <header><div><small>UFO DEX · 7 KINDS × 3 GRADES</small><h2 id="dexTitle">UFO 도감<b id="dexCount"></b></h2></div><button class="close" id="dexClose" type="button">닫기</button></header>
+    <header><div><small id="dexSub">7종의 UFO · 카드 19종</small><h2 id="dexTitle">UFO 도감<b id="dexCount"></b></h2></div><button class="close" id="dexClose" type="button">닫기</button></header>
     <div class="dex-grid" id="dexGrid"></div>
-    <p class="dex-how">동 = 돌려보내기 · 은 = 그 UFO 에 맞게 막기 · 금 = 그 대응을 끝까지 · 흐린 칸은 아직 없는 카드</p>
+    <!-- 등급 규칙 = ufo/src/foes.js 의 gradeOf(돌려보내기만 = 동, 종류별 대응 = 은, 놓침 없이 = 금). 은 · 금 조건 글은 카드 아래(KIND 의 B · A) -->
+    <p class="dex-how" id="dexHow">동 = 돌려보내기 · 은 · 금 = 카드 아래 조건까지 해내기 · 흐린 칸 = 아직 받지 않은 카드 · 점선 칸 = 해당 등급 없음(구름 고래선은 은 카드만 있어요)</p>
   </div>
 </div>
 <script type="module" src="./src/collect.js"></script>

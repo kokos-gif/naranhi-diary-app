@@ -98,17 +98,18 @@ export function diaryFinish(log, G) {
     const run = newRun();
     if (SAVE) saveParts(run, job);
     let first = true;
-    // 저장하지 못한 구성은 찍은 척하지 않는다: 카드는 저장돼 있던 상태 그대로 보이고, 못 한 것을 줄마다 알리고 "못 한 것만 다시 저장" 단추를 둔다
+    // 저장하지 못한 구성은 찍은 척하지 않는다: 카드는 저장돼 있던 상태 그대로 보이고, 못 한 것을 줄마다 알리고(실패 줄) "다시 저장" 단추를 둔다(다시 저장은 실패한 구성만 한다)
+    // 글자 색은 card-hud.css 의 .say(보통) · .say.sub(보조) · .say.fail(실패)을 따른다(11/12 감사 V04). 새로 받은 상위 카드와 이미 받은 카드를 같은 "받았어요"로 합치지 않는다
     const paint = () => {
       const P = run.parts, pl = P.plays, st = P.stickers, up = P.upper;
       let n = pl?.ok ? pl.n : 0;
       if (!pl?.ok) { const r = readStore(PLAYS); n = r.ok ? playOf(r.v, KEY).n : 0; }
       const card = memCardHtml(memoryCard(log), { size: 'big', stamped: n > 0, plays: n, delay: first && pl?.ok ? 1900 : 0 });
-      const say = [!SAVE && '시험 판이라 도장 · 도감 · 일기 스티커 · 상위 카드를 저장하지 않았어요',
-        st?.ok && st.n && `일기에 공룡 스티커 ${st.n}장을 붙였어요`,
-        up?.ok && up.card && `${up.card.name} 상위 카드${up.dup ? '는 이미 받았어요' : '를 받았어요'}`].filter(Boolean).map(s => `<p class="car-say">${s}</p>`).join('');
-      const fails = failedParts(run).map(([k, why]) => `<p class="car-say fail">${PART[k]}${WHY[why] ? ` — ${WHY[why]}` : ''}</p>`);
-      const retry = fails.length ? '<button type="button" id="diaryRetry" class="btn">못 한 것만 다시 저장</button>' : '';
+      const say = [!SAVE && ['sub', '시험 판이라 도장 · 도감 · 일기 스티커 · 상위 카드를 저장하지 않았어요'],
+        st?.ok && st.n && ['', `일기에 공룡 스티커 ${st.n}장을 붙였어요`],
+        up?.ok && up.card && (up.dup ? ['sub', `${up.card.name} 상위 카드는 이 여행으로 이미 받았어요`] : ['', `끝까지 해서 ${up.card.name} 상위 카드를 새로 받았어요`])].filter(Boolean).map(([k, s]) => `<p class="car-say say${k ? ' ' + k : ''}">${s}</p>`).join('');
+      const fails = failedParts(run).map(([k, why]) => `<p class="car-say say fail">${PART[k]}${WHY[why] ? ` — ${WHY[why]}` : ''}</p>`);
+      const retry = fails.length ? '<button type="button" id="diaryRetry" class="btn">다시 저장</button>' : '';
       let box = document.getElementById('diaryEnd');
       if (!box) { const line = document.getElementById('resLine'); if (!line) return; line.insertAdjacentHTML('afterend', '<div id="diaryEnd"></div>'); box = document.getElementById('diaryEnd'); }
       box.innerHTML = card + say + fails.join('') + retry;
@@ -116,12 +117,6 @@ export function diaryFinish(log, G) {
       first = false;
     };
     paint();
-    const again = document.getElementById('again');
-    if (again && !document.getElementById('diaryBack')) {
-      const b = document.createElement('button');
-      b.type = 'button'; b.id = 'diaryBack'; b.className = 'btn diary-back'; b.textContent = '일기로 돌아가기';
-      b.addEventListener('click', () => { location.href = fromHome ? `../home.html?trip=${encodeURIComponent(KEY)}` : `../index.html?diary=${encodeURIComponent(KEY)}`; });
-      again.parentNode.insertBefore(b, again);
-    }
+    // 돌아가기 단추(11/12 감사 S02): 예전 "일기로 돌아가기"(여기서 만들던 단추)는 결과 판의 「이 여행으로 돌아가기」(play.html #resBack · 주소는 play.js 가 activities.js 의 backHref 로)로 옮겼다 — from 과 관계없이 항상 보인다
   } catch (e) { console.warn('그림일기 연결(결과 화면) 실패', e); }
 }

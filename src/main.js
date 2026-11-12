@@ -10,7 +10,8 @@ import { memoryCard, memCardHtml, CAR_THANKS } from './memory.js';
 import { STYLE1 as SKIN } from './skins.js';
 import { loadModels } from './models.js';
 import { sfx, setMusic, stopMusic } from './fx.js';
-import { dinobookHtml, DINOS, GRADES, loadGrades } from './dinobook.js';
+import { dinobookHtml, DINOS, GRADES, loadGrades, gradesState } from './dinobook.js';
+import { openActivities, playHref } from './activities.js';   // 잠깐 놀이 목록(구조 지침 6절): 일기 · 이동 상세의 놀이 단추를 여기서 만든다
 import { journalOf, journalSvg, diaryOf, saveScene, compareLine } from './journal.js';
 import { chips, seatsSvg, seatCount } from './proof.js';
 import { tripIds } from './trips.js';   // 근거 칩 · 오늘의 자리표(11/12 "차가 기록한다")
@@ -52,8 +53,10 @@ async function openShelf() {
     const j = journalOf(lg), dy = diaryOf(id), [mo = '', d = '', dow = ''] = j.dateShort.split(' ');
     if (n > 0) stamped++;
     km += lg.totalKm;
-    const code = `<i>DIARY N°${String(i + 1).padStart(2, '0')}</i>`;
-    const tail = n > 0 ? `<em class="cv-stamp"><i class="cv-star" aria-hidden="true"></i>놀이 도장${n > 1 ? ` ${n}` : ''}</em>` : `<i>${id} · ${j.dateText.slice(0, 4)}</i>`;
+    // 가족이 고른 장면을 표지에서도 알아보게(구조 지침 8절). 내부 기록 번호(G1 · A1)는 화면에 내지 않는다(코덱스 감사 6절)
+    const pick = dy.scene ? j.scenes.find(s => s.id === dy.scene)?.label : null;
+    const code = pick ? `<i class="cv-pick">고른 장면 · ${pick}</i>` : `<i>일기 ${String(i + 1).padStart(2, '0')}</i>`;
+    const tail = n > 0 ? `<em class="cv-stamp"><i class="cv-star" aria-hidden="true"></i>놀이 도장${n > 1 ? ` ${n}` : ''}</em>` : `<i>${j.dateText.slice(0, 4)}년</i>`;
     const facts = [`${lg.start} 출발`, `${h ? h + '시간 ' : ''}${m}분`, `${lg.totalKm.toFixed(0)}km`];
     return `<button type="button" class="cv" data-trip="${id}" aria-label="${j.dateText} ${lg.from}에서 ${lg.to}까지 그림일기 펼치기">
       <span class="cv-pic">${coverSvg(j, dy)}</span>
@@ -66,14 +69,34 @@ async function openShelf() {
   const total = logs.filter(Boolean).length;
   $('shelfFacts').innerHTML = [['일기', total, '장'], ['도장 찍힌 일기', stamped, '장'], ['함께 달린 거리', Math.round(km), 'km']]
     .map(([k, v, unit]) => `<div><dt>${k}</dt><dd>${v}<small>${unit}</small></dd></div>`).join('');
+  // 못 읽은 기록은 조용히 빼지 않고 알린다 — "없음"과 "못 읽음"은 다르다(코덱스 감사 E02)
+  const failed = logs.length - total;
+  $('shelfNote').hidden = !failed;
+  $('shelfNote').innerHTML = failed ? `<b>${total ? `일기 ${failed}장을 불러오지 못했어요` : '일기를 불러오지 못했어요'}</b><button type="button" class="secondary" data-reload>다시 불러오기</button>` : '';
   show('shelf');
 }
+// 일기를 열지 못했을 때: 앨범으로 돌아와 같은 일기를 다시 열 수 있게 한다(처음 주소로 들어온 경우도 같은 흐름 · 코덱스 감사 E03)
+async function diaryFail(id, err) {
+  console.error('일기 열기 실패', err);
+  await openShelf().catch(() => show('shelf'));
+  $('shelfNote').hidden = false;
+  $('shelfNote').innerHTML = `<b>일기를 열지 못했어요</b><button type="button" class="secondary" data-retry="${id}">다시 열기</button>`;
+}
+const tryDiary = id => openDiary(id).catch(err => diaryFail(id, err));
+// 잠깐 놀이 단추(일기 · 이동 상세 공통). 차가 주차(P)가 아니면 누를 수 없다. 2구간(개발 확인)의 공룡은 옛 놀이 그대로
+const playButtons = () => openActivities(QA).map(a => `<button type="button" class="secondary dy-act" data-play="${a.id}"${sig.gear !== 'P' ? ' disabled' : ''}>${a.name}<small>주차 중 · ${a.id === 'dino' && !isNewPlay() ? '3분' : a.time}</small></button>`).join('');
 // 표지 그림: 일기 그림(journalSvg)을 5:7 표지에 꽉 차게 가운데를 잘라 쓴다. 그림 속 글자는 CSS 로 숨기고,
 // 그림 정의 id(jr…)는 일기 화면 그림과 겹치지 않게 cv… 로 바꾼다(같은 id 가 두 번 있으면 숨은 쪽 정의를 집어 그림이 깨질 수 있다)
 const coverSvg = (j, dy) => journalSvg(j, { scene: dy.scene, stickers: dy.stickers })
   .replaceAll(`jr${j.id}`, `cv${j.id}`)
   .replace('class="dy-svg"', 'class="cv-svg" preserveAspectRatio="xMidYMid slice" aria-hidden="true"');
-document.addEventListener('click', e => { const t = e.target.closest('[data-trip]'); if (t) openDiary(t.dataset.trip); });
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-trip]'); if (t) { tryDiary(t.dataset.trip); return; }
+  if (e.target.closest('[data-reload]')) { openShelf(); return; }
+  const r = e.target.closest('[data-retry]'); if (r) { tryDiary(r.dataset.retry); return; }
+  const p = e.target.closest('[data-play]');
+  if (p && !p.disabled) { if (p.dataset.play === 'dino' && !isNewPlay()) start(); else location.href = playHref(p.dataset.play, logId(), 'diary', './'); }
+});
 const logId = () => `${journey}${leg}`;
 
 // ───────── 그림일기 한 장(11/10 A안 「일기 속 공룡 소동」) ─────────
@@ -102,8 +125,7 @@ async function renderDiary() {
     + (dy.stickers.length ? `<p class="kid">공룡 스티커 ${dy.stickers.length}장</p>` : '');
   $('dyAsk').textContent = '남기고 싶은 장면';
   $('dyScenes').innerHTML = j.scenes.map(s => `<button type="button" class="dy-scene${s.id === kid?.id ? ' on' : ''}" aria-pressed="${s.id === kid?.id}" data-scene="${s.id}">${s.label}</button>`).join('');
-  $('dyPlay').innerHTML = `공룡 놀이 <small>주차 중 · ${isNewPlay() ? '약 2분' : '3분'}</small>`;
-  $('dyPlay').disabled = sig.gear !== 'P';
+  $('dyPlays').innerHTML = playButtons();
   // 같은 길, 다른 날: 같은 출발지·도착지의 다른 일기(지금 보관함에 있는 것 중)
   const others = (await Promise.all(SHELF.filter(o => o !== id).map(o => loadLog(o).catch(() => null)))).filter(o => o && o.from === diaryLog.from && o.to === diaryLog.to);
   if (sid !== session || logId() !== id) return;   // 그사이 다른 화면을 열었으면 그리지 않는다
@@ -116,28 +138,43 @@ async function renderDiary() {
 document.addEventListener('click', e => {
   const sc = e.target.closest('[data-scene]');
   if (sc && !$('diary').hidden) {
-    try { saveScene(logId(), sc.dataset.scene); } catch { $('dyAsk').textContent = '저장하지 못했어요. 다시 눌러 주세요'; return; }
+    // 실패 이유에 맞게 알린다. 손상된 원문은 그대로 두고 덮어쓰지 않는다(src/journal.js · 코덱스 감사 E03)
+    try { saveScene(logId(), sc.dataset.scene); } catch (err) {
+      $('dyAsk').textContent = err?.why === 'corrupt' ? '저장된 일기를 읽지 못해 이번 선택은 저장하지 않았어요' : err?.why === 'blocked' ? '이 브라우저에서는 선택을 저장할 수 없어요' : '선택을 저장하지 못했어요';
+      return;
+    }
     renderDiary();
     return;
   }
   const d = e.target.closest('[data-diary]');
-  if (d) openDiary(d.dataset.diary);
+  if (d) tryDiary(d.dataset.diary);
 });
 // 새 놀이(v2)로 넘어가는 판인가: 1구간이고 ?v1 이 아닐 때
 function isNewPlay(l = leg) { return l === 1 && !new URLSearchParams(location.search).has('v1'); }
 function playLabel(l = leg) { return `놀이 시작 <small>주차 중 · ${isNewPlay(l) ? '약 2분' : '3분'}</small>`; }
 const OLD_HINT = '좌우로 움직여 겨누고, 톡톡 눌러 물풍선을 쏴요. 꾹 눌렀다 떼면 큰 물풍선! 두 손가락·휠·▲▼로 시야를 바꿔요.<br>키보드: 방향키·AD 이동 · 스페이스 쏘기(꾹 = 큰 물풍선) · E 응원 별 · G 기어';
 
-async function openRecord(j = journey, l = leg) {
+// detail = 일기에서 "이동 상세"로 들어옴(코덱스 감사 S01): 오른쪽은 놀이 준비 대신 시각별 기록 · 같은 일기로 돌아가기, 놀이는 아래 작게.
+// 옛 기록 화면(놀이 결과의 "기록 보기" · ?qa 2구간)은 그대로 둔다
+async function openRecord(j = journey, l = leg, detail = false) {
   endSession();
   const sid = session, nextLog = await loadLog(`${j}${l}`);
   if (sid !== session) return false;
   journey = j; leg = l;
   log = nextLog;
+  document.querySelector('.sheet.record').classList.toggle('detail', detail);
+  $('recBack').hidden = $('recDetail').hidden = !detail;
+  if (detail) {
+    const jr = journalOf(log);
+    $('recLines').innerHTML = jr.lines.map(x => `<p>${x.s}${chips(x.src)}</p>`).join('');
+    $('recReplay').hidden = logId() !== 'G1';   // 경로 재생은 지금 서울 → 강릉 기록만 있다. 다른 기록을 그 재생으로 대신 잇지 않는다
+    $('recReplay').href = `./lab/route-recap/index.html?from=diary&trip=${logId()}`;
+    $('recPlays').innerHTML = playButtons();
+  }
   document.querySelectorAll('[data-journey]').forEach(b => b.classList.toggle('on', b.dataset.journey === j));
   $('shelfHome').href = `./home.html?trip=${logId()}`;
   document.querySelectorAll('[data-leg]').forEach(b => b.classList.toggle('on', Number(b.dataset.leg) === l));
-  $('recTitle').textContent = `${log.date} · ${log.title}`;
+  $('recTitle').textContent = detail ? `${journalOf(log).dateShort} · ${log.title}` : `${log.date} · ${log.title}`;   // 이동 상세는 일기와 같은 날짜 표기
   makeMap($('recMap'), log, { big: true }).draw(null);
   const s = log.summary, h = Math.floor(log.durationMin / 60), m = Math.round(log.durationMin % 60);
   const stop = { charge: `충전 ${log.stop.from}% → ${log.stop.to}%`, fuel: `주유 ${log.stop.min}분`, park: '도착 주차' }[log.stop.kind];
@@ -476,21 +513,22 @@ function openAlbum() {
   endSession();
   const album = loadAlbum();
   const grades = loadGrades(), slots = DINOS.flatMap(d => GRADES.map(([g]) => Number(grades[d.kind + g])));
-  const n = slots.filter(v => Number.isFinite(v) && v >= 1).length;
-  $('albumCount').textContent = `${n} / ${slots.length}종`;
-  $('albumBar').style.width = `${(n / slots.length) * 100}%`;
-  $('dinobook').innerHTML = dinobookHtml(grades);   // 제목과 진행률도 새 놀이의 누적 도감을 따른다. 옛 카드는 아래에 보존한다.
+  const n = slots.filter(v => Number.isFinite(v) && v >= 1).length, lost = gradesState() === 'lost';
+  // 공룡은 6종 × 금 · 은 · 동 = 18칸. "18종"이라 하지 않는다(코덱스 감사 6절). 못 읽었으면 0장처럼 보이지 않게 따로 알린다(E02)
+  $('albumCount').textContent = lost ? '카드를 불러오지 못했어요' : `모은 카드 ${n} / ${slots.length}`;
+  $('albumBar').style.width = `${lost ? 0 : (n / slots.length) * 100}%`;
+  $('dinobook').innerHTML = lost ? '<p class="dinobook-empty">저장된 공룡 카드를 읽지 못했어요. 지우지 않고 그대로 두었어요.</p>' : dinobookHtml(grades);   // 옛 카드는 아래에 보존한다
   $('albumGrid').innerHTML = CARDS.map(c => cardHtml({ ...c, why: album[c.id]?.why, rec: album[c.id]?.rec }, !!album[c.id])).join('');
   show('album');
 }
 
 // 정차 잠금: D가 되면 게임을 멈추고(상태는 그대로 둔다) 잠금 화면을 띄운다
-function lock() { $('lock').hidden = false; $('lockMsg').textContent = '주행 중에는 놀이를 할 수 없어요'; $('resume').hidden = true; $('lockPark').hidden = sig.gear === 'P'; }
+function lock() { $('lock').hidden = false; $('lockMsg').textContent = '놀이는 주차한 뒤에 이용할 수 있어요'; $('resume').hidden = true; $('lockPark').hidden = sig.gear === 'P'; }
 sig.on(gear => {
   $('gear').textContent = gear;
   $('gear').classList.toggle('d', gear === 'D');
   $('play').disabled = gear !== 'P';
-  $('dyPlay').disabled = gear !== 'P';
+  document.querySelectorAll('[data-play]').forEach(b => { b.disabled = gear !== 'P'; });
   if (gear === 'D') {
     lockAt = performance.now();
     if (game && !game.finished && !$('game').hidden) { locked = true; stopMusic(); }
@@ -614,8 +652,8 @@ document.querySelectorAll('.qa-only').forEach(el => { el.hidden = !QA; });
 $('shelfBtn').addEventListener('click', openShelf);
 // (11/12) 앨범 머리의 "공룡 도감" 단추는 탭(지도 · 앨범 · 수집함)으로 바뀌었다. 도감은 수집함 → index.html?album 으로 들어온다
 $('dyBack').addEventListener('click', openShelf);
-$('dyPlay').addEventListener('click', start);
-$('dyRecord').addEventListener('click', () => openRecord(journey, leg));
+$('dyRecord').addEventListener('click', () => openRecord(journey, leg, true));
+for (const id of ['recBack', 'recToDiary']) $(id).addEventListener('click', () => tryDiary(logId()));   // 이동 상세 → 같은 일기
 // ?diary=A1: 놀이(v2)에서 "그림일기로 돌아가기"를 누르면 같은 일기로 돌아온다
 const startDiary = new URLSearchParams(location.search).get('diary');
 const startTrip = new URLSearchParams(location.search).get('trip');
@@ -626,9 +664,10 @@ $('shelfHome').href = `./home.html?trip=${initialTrip}`;
 // ?album: 공룡 도감을 바로 연다(수집함에서 올 때 &from=collect → 돌아가기가 수집함으로)
 const startParams = new URLSearchParams(location.search);
 const openAlbumAtStart = async () => { openAlbum(); albumReturn = startParams.get('from') === 'collect' ? 'collect' : 'shelf'; };
-(validTrip(startDiary) ? openDiary(startDiary) : startParams.has('album') ? openAlbumAtStart() : openShelf()).catch(err => {
+// 처음 주소로 일기를 못 열면 옛 기록 화면이 아니라 앨범 + "다시 열기"로(코덱스 감사 E03)
+(validTrip(startDiary) ? tryDiary(startDiary) : startParams.has('album') ? openAlbumAtStart() : openShelf()).catch(err => {
   console.error('기록 불러오기 실패', err);
-  $('recTitle').textContent = '기록을 불러오지 못했어요';
-  $('play').disabled = true;
-  show('record');
+  show('shelf');
+  $('shelfNote').hidden = false;
+  $('shelfNote').innerHTML = '<b>기록을 불러오지 못했어요</b><button type="button" class="secondary" data-reload>다시 불러오기</button>';
 });

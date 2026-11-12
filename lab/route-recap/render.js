@@ -203,12 +203,13 @@ function cardType(ctx,rect,alpha=1){
 function finalCopy(ctx,W,H,fold,portrait){
   if(portrait)return;
   ctx.save();ctx.globalAlpha=ease((fold-.82)/.18);
-  text(ctx,'가족 앨범 / 001',110,245,16,C.lime,700);
-  text(ctx,'지나온 길,',105,339,72,C.white,700);text(ctx,'이동 기록에 남다.',105,425,72,C.white,700);
+  // 재생 끝 장면: 저장 여부와 상관없이 보이므로 "앨범에 남았다"고 말하지 않는다(감사 E05 — 저장 결과는 app.js 의 안내 줄이 따로 말한다)
+  text(ctx,'이동 요약 / 001',110,245,16,C.lime,700);
+  text(ctx,'지나온 길,',105,339,72,C.white,700);text(ctx,'한 장으로 요약.',105,425,72,C.white,700);
   line(ctx,110,470,190,470,'#68816a',2);
   text(ctx,'서울 → 강릉',110,522,27,C.white,700);
   text(ctx,'2026.11.15  ·  05:10 — 08:22',110,564,21,C.muted);
-  text(ctx,'경로와 결산이 담긴 이동 기록',110,648,22,C.muted);
+  text(ctx,'경로 · 시간 · 정차를 한 장에',110,648,22,C.muted);
   round(ctx,110,693,184,37,18,'#8fe9ff12','#8fe9ff40');text(ctx,'시연 기록 완성',202,718,15,C.lime,700,'center');
   ctx.restore();
 }

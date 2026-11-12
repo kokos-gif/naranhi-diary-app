@@ -16,6 +16,10 @@ const KEY = 'escort-v2-grades';
 export function loadGrades() {
   try { const v = JSON.parse(localStorage.getItem(KEY) || '{}'); return v && typeof v === 'object' ? v : {}; } catch { return {}; }
 }
+// 읽기 상태(코덱스 감사 E02): 'none' 없음 · 'ok' 정상 · 'lost' 못 읽음(손상 · 막힘). loadGrades 는 못 읽으면 빈 값을 주므로, "0장"으로 보이지 않게 부르는 쪽이 이것으로 따로 알린다
+export function gradesState() {
+  try { const s = localStorage.getItem(KEY); if (s == null) return 'none'; const v = JSON.parse(s); return v && typeof v === 'object' ? 'ok' : 'lost'; } catch { return 'lost'; }
+}
 const count = (grades, key) => Math.max(0, Math.floor(Number(grades[key]) || 0));
 
 // 여정 한 줄에 적을 칸 수: 그 여정에서 받은 카드 가운데 v2 항목('v2:' 로 시작)만 센다

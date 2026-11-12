@@ -80,8 +80,9 @@ canvas { display: block; width: 100vw; height: 100vh; }
 .cc-face small { font-size: .95rem; font-weight: 700; opacity: .9; } .cc-face strong { font-size: 3.4rem; font-weight: 900; line-height: 1.05; margin-top: .2rem; text-shadow: 0 .25rem 0 rgba(0, 0, 0, .3); }
 .cc-ufo { flex: 1; position: relative; display: block; margin: .2rem -.9rem; } .cc-ufo svg { position: absolute; inset: 0; width: 100%; height: 100%; } .cc-ufo rect:first-child { fill: transparent; }
 .cc-face em { font-style: normal; font-size: .95rem; font-weight: 700; opacity: .92; }
-.cc-side { text-align: left; max-width: 22rem; } .cc-side h2 { margin: 0; font-size: 1.9rem; font-weight: 900; color: #3a2a9a; } .cc-side p { font-size: 1.25rem; }
-.cc-note { font-size: 1.1rem !important; color: #6a6f88 !important; width: 100%; }
+/* 11/12 감사 V04: 결과 판은 어두운 홀로 판(#171b2c → #0b0c12)이다. 고정 진보라(#3a2a9a) · 회청(#6a6f88) + !important 대신 판 변수(--cg-dark 보통 · --nh-text 보조)를 따른다 */
+.cc-side { text-align: left; max-width: 22rem; } .cc-side h2 { margin: 0; font-size: 1.9rem; font-weight: 900; color: var(--cg-dark, var(--ink)); } .cc-side p { font-size: 1.25rem; }
+.sheet .cc-note { font-size: 1.1rem; color: var(--nh-text, #586470); width: 100%; }
 #resCards { display: flex; gap: .5rem; justify-content: center; margin: .6rem 0; flex-wrap: wrap; } #resCards .col { display: flex; flex-direction: column; gap: .35rem; align-items: center; } #resCards .col small { font-weight: 900; font-size: 1.1rem; color: #4a5370; }
 #resCards .hc { margin: 0; animation: none; width: 3.9rem; height: 5.4rem; border-width: .22rem; } #resCards .hc b { font-size: .8rem; } #resCards .hc em { width: 1.2rem; height: 1.2rem; font-size: .8rem; } #resCards .hc.none { filter: grayscale(1) brightness(.75); opacity: .3; }
 #resCards span { position: absolute; right: .2rem; bottom: 1.1rem; z-index: 3; font-weight: 900; color: #fff; text-shadow: 0 .12rem 0 #1c2540; font-size: 1.1rem; }
@@ -97,7 +98,8 @@ canvas { display: block; width: 100vw; height: 100vh; }
 .ov.lock { z-index: 50; background: rgba(10, 12, 30, .9); backdrop-filter: blur(8px); }
 .ov.lock .sheet { width: min(90vw, 36rem); }
 #fail { z-index: 9; }
-.cc-save { font-weight: 700; color: #3a2a9a !important; }
+.cc-save { font-weight: 700; }   /* 색: card-hud.css 의 .say(보통) · .say.fail(실패) */
+#resStat .say { display: block; margin-top: .2rem; }   /* 결과 줄 나누기: 놀이 결과 · 이 여행에 남은 것 · 저장 상태 · 알림 */
 #retrySave { background: #e5484d; box-shadow: 0 .4rem 0 #a8282c; margin-right: 1rem; } #retrySave[hidden] { display: none; }
 
 /* 11/11 밤: 손패(앞에 모이는 홀로 카드) · 기술 네 가지 되살림(r1 모양 + 방어막 · 세 갈래). 새 카드 알림은 왼쪽 가운데로 옮겼다 */

@@ -64,6 +64,14 @@ export function saveRun(prev, { log, grades, resultId, store = 'user', stamp = n
   return { id: resultId, stamp: st, city: city ? (keep(p.city) ?? grantCity(log, store)) : null, dex: keep(p.dex) ?? saveDex(grades, resultId, store) };
 }
 export function readDex(store = 'user') { const r = read(KEYS[store].dex); if (!r.ok) return null; const { _applied, ...v } = r.v; return v; }
+// 준비판 보상 약속(11/12 감사 S03): 이 여행으로 도시 상위 카드를 이미 받았는가 — grantCity 의 dup 판정(escort-ufo-cards 의 visits)을 읽기만 한다(쓰지 않는다).
+// 돌려주는 값: true = 이미 받음 · false = 아직(또는 도시 카드가 없는 도착지) · null = 보관함을 읽지 못함
+export function gotCity(log, store = 'user') {
+  const c = cityOf(log); if (!c) return false;
+  const r = read(KEYS[store].cards); if (!r.ok) return null;
+  const prev = r.v[c.key] ?? {}, visits = Array.isArray(prev.visits) ? prev.visits : prev.last ? [String(prev.last)] : [];
+  return visits.includes(log.id);
+}
 export const WHY = { blocked: '이 화면에서 보관함을 쓸 수 없어요', corrupt: '보관함 자료가 깨져 있어 덮어쓰지 않았어요', write: '보관함에 쓰지 못했어요(공간이 모자라거나 막혀 있어요)' };
 
 // UFO 도감에서 실제로 받을 수 있는 칸(11/12 D3) = 19개 [종류, 등급]: 일반 6종 × A · B · C(foes.js 의 gradeOf · 정찰선 무리 규칙) + 구름 고래선 B(game.js 의 고래선 지급은 B 하나뿐).
@@ -89,13 +97,17 @@ export function ufoSVG(kind, col) {
   return `<svg viewBox="0 0 60 84" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${SKY}${art}</svg>`;
 }
 // 카드 한 장: 그림(파일 또는 SVG) · 등급 겹(C 일반 · B 포일 · A 홀로, CSS) · 등급 글자 · 이름. 이름 · 등급은 그림에 넣지 않고 여기서 올린다
-export const cardHTML = (KIND, kind, grade) => `${ART[kind] ? `<img src="${ART[kind]}" alt="" draggable="false">` : ufoSVG(kind, KIND[kind].col)}<s class="sh"></s><s class="sw"></s><em>${grade}</em><b>${KIND[kind].short}</b>`;
+// 사용자에게 보이는 등급 글자는 금 · 은 · 동(11/12 감사). 저장값 A · B · C 는 그대로다
+export const GRADE_KO = Object.freeze({ A: '금', B: '은', C: '동' });
+export const cardHTML = (KIND, kind, grade) => `${ART[kind] ? `<img src="${ART[kind]}" alt="" draggable="false">` : ufoSVG(kind, KIND[kind].col)}<s class="sh"></s><s class="sw"></s><em>${GRADE_KO[grade] ?? grade}</em><b>${KIND[kind].short}</b>`;
 
-// 결과 화면의 도시 카드(S급). note = 저장 상태 한 줄. 누르면 3D 카드 화면으로 간다
-export function cityCardHTML(c, log, note) {
+// 결과 화면의 도시 카드(S급). note = 저장 상태 한 줄. 누르면 3D 카드 화면(구미) 또는 지도 위 그 여행의 장소 카드로 간다
+// state(11/12 감사): 'new' = 이번에 받음 · 'have' = 이 여행으로 이미 받음 · 'fail' = 보관 실패 · 'test' = 시험 판(보관 안 함). 새 카드 · 이미 있던 카드 · 실패를 같은 "받았어요"로 합치지 않는다
+const CITY_SAY = { new: n => `끝까지 지켜서 ${n} 상위 카드를 받았어요`, have: n => `${n} 상위 카드는 이 여행으로 이미 받았어요`, fail: n => `${n} 상위 카드를 아직 보관하지 못했어요`, test: n => `시험 판이라 ${n} 상위 카드를 보관하지 않았어요` };
+export function cityCardHTML(c, log, note, state = 'new') {
   const km = Math.round(log.totalKm);
   return `<div class="city-card"><div class="cc-face"><span class="cc-s">S</span><small>${log.from.replace(/시청$/, '')} → ${c.name} · ${km}km</small><strong>${c.name}</strong><i class="cc-ufo">${ufoSVG('mother', '#a9a3d9')}</i><em>${log.date} 도착${c.n ? ` · ${c.n}번째 여행` : ''}</em></div></div>
-    <div class="cc-side"><h2>상위 카드 · ${c.name}</h2><p>끝까지 지켜서 ${c.name} 상위 카드를 받았어요</p><p class="cc-save">${note}</p><a class="btn" href="${c.key === 'gumi' ? cityLink(c) : `../home.html?trip=${encodeURIComponent(log.id)}`}">${c.key === 'gumi' ? '3D 카드 보기' : '일기에서 보기'}</a></div>`;
+    <div class="cc-side"><h2>상위 카드 · ${c.name}</h2><p>${(CITY_SAY[state] ?? CITY_SAY.new)(c.name)}</p><p class="cc-save say${state === 'fail' ? ' fail' : ''}">${note}</p><a class="back-link" href="${c.key === 'gumi' ? cityLink(c) : `../home.html?trip=${encodeURIComponent(log.id)}&card=place`}">${c.key === 'gumi' ? '3D 카드 보기' : '여행 카드 보기'}</a></div>`;
 }
 
 // 놀이 도장(11/12): 일기에서 들어온 UFO 판도 공룡 놀이와 같은 놀이 횟수(escort-plays)에 1을 더한다 → 일기 한 장에 도장이 찍힌다.

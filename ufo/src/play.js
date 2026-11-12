@@ -4,12 +4,13 @@
 //   새 여행 기록 알림(window.pleosJourneysChanged)은 진행 중인 판을 바꾸지 않는다. 결과 화면에 한 줄로만 알린다.
 import { makeGate } from './gate.js';
 import { loadJourney, JourneyError } from './journey.js';
+import { backHref } from '../../src/activities.js';
 
 const qs = new URLSearchParams(location.search), $ = id => document.getElementById(id);
 const gate = makeGate();
 window.pleosJourneysChanged = id => { window.__ufoNewJourney = String(id ?? '') || 'new'; };
 const JID = qs.get('journey') ?? qs.get('log') ?? 'C1';
-const back = qs.get('from') === 'diary' ? `../index.html?diary=${encodeURIComponent(JID)}` : `../home.html?trip=${encodeURIComponent(JID)}`;
+const back = backHref('ufo', JID, qs.get('from'), '../');   // 같은 여행으로: 일기에서 왔으면 그 일기, 아니면 지도 위 그 여행의 UFO 카드(src/activities.js)
 $('startSub').textContent = '불러오는 중…';
 try {
   const log = await loadJourney(JID, { native: gate.native });

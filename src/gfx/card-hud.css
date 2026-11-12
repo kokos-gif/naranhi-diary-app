@@ -147,19 +147,33 @@
 /* 판마다 영문 딱지 */
 #pauseMenu .sheet::before { content: '잠깐 쉬어요'; }
 #result .sheet::before { content: '놀이 결과'; }
-#fail .sheet::before { content: '기록'; }
-#gateLock .sheet::before { content: '주행 중'; }
+#fail .sheet::before { content: '놀이 준비'; }
+/* 화면 잠금 딱지(11/12 감사): 확인 전(unknown)은 '차 상태 확인 중', 실제 주행(restricted)만 '주행 중'. 상태는 ufo/src/gate.js 가 data-state 로 단다. 잠금 정책은 그대로 */
+#gateLock .sheet::before { content: '차 상태 확인 중'; }
+#gateLock[data-state="restricted"] .sheet::before { content: '주행 중'; }
 
 /* 멈춤 · 결과 판의 단추 줄: 주요 단추 1개(청록 티켓) + 보조 단추(선 티켓) */
 #pauseMenu .sheet { width: min(90vw, 38rem); }
 .sheet .actions { display: flex; justify-content: center; align-items: stretch; gap: .8rem; flex-wrap: wrap; }
 .sheet .actions .btn { margin: 0; }
 .sheet .back-link, #again, #retrySave { margin: 0; min-height: var(--tap); padding: 0 1.6rem; border-radius: .6rem; box-shadow: inset 0 0 0 1.5px var(--cg-tkline); background: var(--cg-paper); color: var(--cg-dark); font-weight: 800; }
-#again { color: var(--cg-paper); background: var(--cg-tk); box-shadow: none; }
+/* 결과 판(11/12 감사 S02): 주 단추 = 「이 여행으로 돌아가기」(a.btn) · 「한 번 더 놀기」(#again)는 보조.
+   홀로 겉옷(naranhi-holo-game.css)의 '#again 무지개 면'보다 앞서도록 .sheet 를 붙인다. 색은 판 변수라 종이 판 · 홀로 판 모두 맞는다 */
+.sheet #again { color: var(--cg-dark); background: var(--cg-paper); box-shadow: inset 0 0 0 1.5px var(--cg-tkline); }
+.sheet button.back-link { font-family: inherit; border: 1.5px solid transparent; cursor: pointer; }   /* 실패 판의 「다시 불러오기」처럼 단추로 쓰는 보조 단추 */
+.sheet a.btn { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; box-sizing: border-box; }
+#result .actions { margin-top: .9rem; }
+#result .actions .btn { font-size: 1.6rem; min-width: 0; padding: 0 1.8rem; }
+/* 결과 판 상태 글자(11/12 감사 V04): 보통 · 보조 · 실패. 판 바탕 = 홀로 #171b2c~#0b0c12 / 종이 #FFFDF8.
+   보통 = --cg-dark(홀로 #f2eee3 약 15:1 · 종이 #22312A 약 13:1) · 보조 = --nh-text(홀로 #b9bfd3 약 9:1 · 종이 대체 #586470 약 6:1)
+   실패 = 붉은 글자 대신 보통 글자 + 붉은 띠 · 옅은 붉은 바탕(어느 판에서도 4.5:1 이상 — 빨간 글자는 어두운 판 · 밝은 판 둘 다 맞추기 어렵다) */
+.sheet .say { color: var(--cg-dark); }
+.sheet .say.sub { color: var(--nh-text, #586470); }
+.sheet .say.fail { color: var(--cg-dark); background: rgba(229, 72, 77, .16); box-shadow: inset .28rem 0 0 #e5484d; border-radius: .35rem; padding: .2rem .6rem .2rem .9rem; }
 .sheet details { margin-top: 1.1rem; border-top: 1px dashed var(--cg-tkline); padding-top: .7rem; color: #586470; }
 .sheet details summary { list-style: none; cursor: pointer; font: 800 .72rem/1 var(--cg-geo); letter-spacing: .25em; text-transform: uppercase; color: #8a929a; }
 .sheet details summary::-webkit-details-marker { display: none; }
-.sheet details summary::before { content: '시연 설정 · '; }
+/* '시연 설정' 글자는 HTML 의 <summary> 한 군데만 쓴다(11/12 감사: CSS content 와 겹쳐 두 번 보였다) */
 #demoGear, #gateDemo { font: inherit; font-weight: 800; min-height: 3rem; padding: 0 1.2rem; margin-top: .6rem; border-radius: .5rem; border: 0; box-shadow: inset 0 0 0 1.5px var(--cg-tkline); background: #fff; color: var(--cg-dark); cursor: pointer; }
 
 /* 결과 판: 길 줄 · 카드 도감(점선 앨범) · 한 줄 기록 */
@@ -171,3 +185,5 @@
 #resStat { font-size: 1rem; color: #586470; }
 
 #startBack { box-shadow: none; background: none; min-height: 2.6rem; padding: 0; }
+/* 결과 판이 화면보다 길어도(UFO 도감 19칸 등) 「이 여행으로 돌아가기 · 한 번 더 놀기」는 늘 화면 아래에 보이게(코덱스 감사 S02 · 11/12) */
+#result .actions { position: sticky; bottom: 0; z-index: 6; margin-bottom: -1rem; padding: .9rem 0 1rem; background: linear-gradient(rgba(11, 12, 18, 0), #0b0c12 38%); }

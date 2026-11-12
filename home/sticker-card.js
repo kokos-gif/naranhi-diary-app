@@ -125,8 +125,9 @@ export function stickerLayers(kind, o) {
     ctx.fillStyle = pg; ctx.fillRect(X(x0), Y(by), S(x1 - x0), S(by - y1));
     ctx.textAlign = 'center'; ctx.fillStyle = '#fff';
     if (o.locked) {
-      ctx.font = `900 ${S(0.062)}px Pretendard, sans-serif`; ctx.fillText('잠깐 놀이로 받기', X(0), Y(y1 + 0.105));
-      ctx.font = `700 ${S(0.03)}px Pretendard, sans-serif`; ctx.fillStyle = 'rgba(242,238,227,0.8)'; ctx.fillText('정차 중 · 약 2분 · 이 여행의 카드', X(0), Y(y1 + 0.05));
+      // 그림 안 글자는 단추가 아니다 — 상태만 말하고, 시작은 옆 정보 판의 실제 단추로(코덱스 감사 S05)
+      ctx.font = `900 ${S(0.062)}px Pretendard, sans-serif`; ctx.fillText('아직 모으지 않은 카드', X(0), Y(y1 + 0.105));
+      ctx.font = `700 ${S(0.03)}px Pretendard, sans-serif`; ctx.fillStyle = 'rgba(242,238,227,0.8)'; ctx.fillText('이 여행에서 놀이를 하면 생겨요', X(0), Y(y1 + 0.05));
     } else {
       ctx.font = `900 ${S(0.075)}px Pretendard, sans-serif`; ctx.fillText(o.name ?? '', X(0), Y(y1 + 0.11));
       ctx.font = `700 ${S(0.028)}px Pretendard, sans-serif`; ctx.fillStyle = 'rgba(242,238,227,0.8)'; ctx.fillText(o.sub ?? '', X(0), Y(y1 + 0.05));

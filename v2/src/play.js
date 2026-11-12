@@ -23,6 +23,7 @@ import { makeKidPlane } from './cars.js';
 import { makeFamilyCar } from '../../src/gfx/props.js';
 import { snd } from './sound.js';
 import { diaryStart, diaryFinish } from './diary.js';
+import { backHref } from '../../src/activities.js';   // 놀이 → 같은 여행으로 돌아가는 주소(11/12 감사 S02)
 import { makeSignals } from '../../src/signals.js';
 import { makeJuice } from '../../src/gfx/juice.js';
 import { enableToonLighting, ToonPost } from '../../src/gfx/toon.js';
@@ -385,7 +386,7 @@ function collect(c) {
 const cardRng = rngFrom('v2-cards-' + log.id), GORD = { C: 0, B: 1, A: 2 };
 function drop(kind, x, z, y, n, lucky) { for (let i = 0; i < n; i++) { const r = cardRng(), grade = r < (lucky ? 0.25 : 0.1) ? 'A' : r < (lucky ? 0.65 : 0.35) ? 'B' : 'C'; G.cards.push({ kind, x: x + (i - (n - 1) / 2) * 1.2, z, y, age: -i * 0.12, grade }); } }
 // 카드 한 장 그리기(손패·도감 공통): 그림 · 반짝임 두 겹(등급마다 다름, play.html CSS) · 등급 글자 · 이름
-const cardHTML = (kind, grade) => `${ART[kind] ? `<img src="../assets/cards/v2/${ART[kind]}.webp" alt="">` : `<i>${KIND[kind].name[0]}</i>`}<s class="sh"></s><s class="sw"></s><em>${grade}</em><b>${KIND[kind].short}</b>`;
+const cardHTML = (kind, grade) => `${ART[kind] ? `<img src="../assets/cards/v2/${ART[kind]}.webp" alt="">` : `<i>${KIND[kind].name[0]}</i>`}<s class="sh"></s><s class="sw"></s><em>${{ A: '금', B: '은', C: '동' }[grade] ?? grade}</em><b>${KIND[kind].short}</b>`;   // 보이는 등급은 금 · 은 · 동(저장값 A · B · C 는 그대로)
 
 // ── 초거대 공룡에게 인사: 톡 하면(사거리와 무관) 물풍선이 크게 날아가고, 5번 맞히면 카드 한 장(싸우는 상대가 아니다) ──
 const gSphere = new THREE.Sphere();
@@ -660,12 +661,12 @@ function render(dt, raw) {
 function finish() {
   G.finished = true; G.on = false; diaryFinish(log, G);
   $('pauseGame').hidden = true;
-  const total = G.hand.length, grade = G.respawns === 0 && G.hp >= 60 ? '완벽하게 지켰어요' : G.respawns <= 1 ? '잘 지켰어요' : '끝까지 함께 왔어요';
-  $('resTitle').textContent = `우리 차를 ${grade}`; $('resLine').textContent = `${log.from} → ${log.to} · 점수 ${G.score.toLocaleString()}`;
+  const total = G.hand.length;
+  $('resTitle').textContent = G.respawns === 0 && G.hp >= 60 ? '우리 차를 완벽하게 지켰어요' : G.respawns <= 1 ? '우리 차를 잘 지켰어요' : '우리 차와 끝까지 함께 왔어요'; $('resLine').textContent = `${log.from} → ${log.to} · 점수 ${G.score.toLocaleString()}`;
   // 도감: 공룡 6종 × 등급 3칸(금·은·동). 모은 칸은 그림과 장수, 못 모은 칸은 흐리게
   let filled = 0;
   $('resCards').innerHTML = Object.keys(KIND).map(kind => `<div class="col"><small>${KIND[kind].short}</small>${['A', 'B', 'C'].map(g => { const n = G.grades[kind + g] ?? 0; if (n) filled++; return `<div class="hc k-${kind} g-${g}${n ? '' : ' none'}">${cardHTML(kind, g)}${n ? `<span>×${n}</span>` : ''}</div>`; }).join('')}</div>`).join('');
-  $('resStat').textContent = `모은 카드 ${total}장 · 도감 ${filled}/18종`;
+  $('resStat').textContent = `모은 카드 ${total}장 · 이번 판 도감 ${filled}/18칸`;   // 18 = 공룡 6종 × 금 · 은 · 동(종 수가 아니라 칸 수)
   setTimeout(() => { $('result').hidden = false; }, 1400);
 }
 let last = performance.now();
@@ -714,13 +715,15 @@ sig.on(gear => { updatePause(); if (gear === 'D') pauseGame(); });
 addEventListener('blur', () => { if (G.on) pauseGame(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden && G.on) pauseGame(); });
 $('again').addEventListener('click', () => location.reload());
+// 돌아갈 곳(11/12 감사 S02): from=diary 면 그 일기, 그 밖에는 지도 위 이 여행의 공룡 카드. 시작 · 멈춤 · 결과가 같은 주소를 쓴다
+const BACK = backHref('dino', LOG_ID, qs.get('from'), '../');
 const startBack = $('startBack');
 if (startBack) {
-  const backToDiary = qs.get('from') === 'diary';
-  startBack.href = backToDiary ? `../index.html?diary=${LOG_ID}` : `../home.html?trip=${LOG_ID}`;
-  startBack.textContent = '← 일기로';
-  $('leaveGame').href = startBack.href;
+  startBack.href = BACK;
+  startBack.textContent = qs.get('from') === 'diary' ? '← 일기로' : '← 지도로';
 }
+$('leaveGame').href = BACK;
+if ($('resBack')) $('resBack').href = BACK;
 // 스킬 단추(손가락·마우스) · 시작 화면의 우리 차 고르기
 SKILLS.forEach((s, i) => $('sk' + i).addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); snd.unlock(); useSkill(i); }));
 function pickCar(name) {   // 그림만 바뀐다(규칙은 같다). 고른 것은 기억해 둔다
@@ -733,7 +736,7 @@ pickCar(car === cars.family ? 'family' : 'kenney');
 function pickFire(mode) {   // 쏘기 방식: 직접 톡 / 자동(규칙은 같다 — 자동은 작은 물풍선만, 큰 물풍선·스킬은 손으로)
   AUTO = mode === 'auto'; try { localStorage.setItem('v2fire', mode); } catch { /* 저장 못 해도 진행 */ }
   document.querySelectorAll('#firePick button').forEach(b => b.classList.toggle('on', b.dataset.fire === mode));
-  $('help').innerHTML = AUTO ? '<b>WASD·끌기</b> 이동 · 쏘기는 <b>자동</b><br><b>길게 누르기</b> 큰 물풍선 · <b>1·2</b> 기술' : '<b>WASD·끌기</b> 이동 · <b>클릭·톡</b> 쏘기<br><b>길게 누르기</b> 큰 물풍선 · <b>1·2</b> 기술';
+  $('help').innerHTML = AUTO ? '<b>WASD·끌기</b> 이동 · 쏘기는 <b>자동</b><br><b>길게 누르기</b> 큰 물풍선 · <b>PC 1–4</b> 기술' : '<b>WASD·끌기</b> 이동 · <b>클릭·톡</b> 쏘기<br><b>길게 누르기</b> 큰 물풍선 · <b>PC 1–4</b> 기술';
 }
 document.querySelectorAll('#firePick button').forEach(b => b.addEventListener('click', () => pickFire(b.dataset.fire)));
 pickFire(AUTO ? 'auto' : 'tap');

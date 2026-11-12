@@ -71,3 +71,30 @@ button:focus-visible, a:focus-visible, summary:focus-visible { outline-color: #8
 .dy-note, .dy-scene, .signal, .dinobook-tile, .facts, .dy-day { background: var(--nr-glit), var(--nr-noise) 0 0 / 180px 180px, var(--nr-film), #141726; box-shadow: inset 0 0 0 1px rgba(183, 155, 255, .32); }
 .dy-play, .play-hero, .dy-scene.on, .primary { background: var(--nr-sheen), var(--nr-noise) 0 0 / 180px 180px, var(--grad); }
 .dy-pic { box-shadow: 0 0 0 1px rgba(207, 214, 255, .6), 0 0 0 .45rem #0d0e13, 0 0 0 calc(.45rem + 1px) rgba(213, 188, 131, .55), 0 0 1.8rem rgba(143, 233, 255, .14); }
+
+/* ───────── 코덱스 감사 반영(2026-11-12) ───────── */
+/* V02 · V03: 밝은 바탕(금 · 은 · 동 칸, 종이 그림) 위 글자는 다크 화면의 --ink(밝은 색)가 아니라 전용 짙은 잉크로. 전역 --ink 는 그대로 */
+.dinobook-slot.on:is(.gA, .gB, .gC) { color: #1a1c26; }
+.dy-svg text { fill: #191b24; stroke: #fffdf7; }
+.dy-svg .sub { fill: #3c3e4c; }
+/* 잠깐 놀이(일기 · 이동 상세): 기록보다 크게 외치지 않는 조용한 판 + 놀이 목록(src/activities.js) */
+.dy-play { display: block; padding: .7rem .8rem .8rem; color: var(--ink); background: var(--nr-glit), var(--nr-noise) 0 0 / 180px 180px, #141726; box-shadow: inset 0 0 0 1px rgba(183, 155, 255, .32); }
+.dy-play-h { margin: 0 0 .5rem; font-size: .95rem; font-weight: 900; color: var(--ink); }
+.dy-play-h small { margin-left: .6rem; font-size: .78rem; font-weight: 700; color: var(--ink-2); }
+.dy-plays { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: .5rem; }
+.dy-act { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .1rem; min-height: 3.4rem; font-size: 1.02rem; }
+.dy-act small { font-size: .76rem; font-weight: 700; color: var(--ink-2); }
+.dy-act:disabled { opacity: .45; cursor: not-allowed; }
+/* S01 · 이동 상세: 일기에서 들어오면 오른쪽은 시각별 기록 · 일기로 돌아가기, 놀이는 아래 작게 */
+.sheet.record.detail .setup-pane > :not(.rec-detail) { display: none !important; }
+.rec-detail { display: flex; flex-direction: column; gap: .8rem; }
+.rec-detail .dy-lines { font-size: 1rem; }
+.rec-acts { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; }
+.rec-acts .primary:only-child, .rec-acts .primary:has(+ [hidden]) { grid-column: 1 / -1; }
+.rec-replay { display: flex; align-items: center; justify-content: center; text-decoration: none; }
+.rec-back { align-self: flex-start; margin-bottom: .4rem; }
+/* 앨범: 표지 띠의 한국어 글자(고른 장면 · 일기 번호)는 넓은 자간 없이. 읽기 실패 안내 */
+#shelf .cv-code > i { letter-spacing: .06em; }
+#shelf .cv-pick { color: var(--ink); }
+#shelf .al-note { display: flex; flex-direction: column; gap: .5rem; margin-top: .8rem; padding: .8rem .9rem; border-radius: .7rem; box-shadow: inset 0 0 0 1px rgba(255, 170, 120, .55); color: var(--ink); font-size: .9rem; }
+#shelf .al-note[hidden] { display: none; }

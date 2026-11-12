@@ -135,9 +135,9 @@ export function journalOf(log) {
   };
 }
 
-// 같은 길 다른 날: 차가 지난번 일기를 꺼내 한 줄로 비교한다(근거 있는 것만)
+// 같은 길 다른 날: 지난번 일기의 사실을 한 줄로(근거 있는 것만). 일기 본문과 같은 명사형 — 옛 반말 화자를 쓰지 않는다(코덱스 감사 6절)
 export function compareLine(j, o) {
-  return `${BAND_WORD[o.startBand]}에 출발한 날이야.${o.rain ? ' 이날은 와이퍼도 움직였어.' : ''}`;
+  return [`${BAND_WORD[o.startBand]}에 출발`, o.rain ? '와이퍼 사용' : ''].filter(Boolean).join(' · ');
 }
 
 // ───────── 저장: 여정별 아이의 선택 · 놀이 흔적 ─────────

@@ -42,22 +42,24 @@
   <div class="tk-main"><h1>UFO 놀이 · 우리 차를 지켜라</h1><p id="startSub">불러오는 중…</p>
     <ol class="rules">
       <li><i>01</i><b>끌기</b><span>끌어서 날아요 · PC 는 WASD</span></li>
-      <li><i>02</i><b>줄 맞추기</b><span>별빛 방울은 저절로 앞으로 나가요</span></li>
+      <li><i>02</i><b>앞에 두기</b><span>UFO를 비행기 앞에 두면 별빛 방울이 저절로 맞혀요</span></li>
       <li><i>03</i><b>비켜요</b><span>빨간 줄 · 원은 비키고 끈적이 방울은 막아요</span></li>
-      <li><i>04</i><b>꾹 · 기술</b><span>꾹 눌렀다 떼면 큰 방울 · 카드 조합 1~4</span></li>
+      <li><i>04</i><b>꾹 · 기술</b><span>꾹 눌렀다 떼면 큰 방울 · 카드로 기술 쓰기 <small>(PC 1–4)</small></span></li>
     </ol></div>
   
   <div class="tk-stub">
     <div class="opt"><small>판 길이</small><div id="lenPick"><button data-len="long">보통 2분</button><button data-len="full">길게 3분</button></div></div>
-    <div class="opt"><small>우리 차</small><div id="carPick"><button data-car="mint">민트</button><button data-car="sunset">노을</button></div></div>
-    <p class="reward"><small>보상</small>끝까지 지키면 도착 도시 상위 카드</p>
+    <div class="opt"><small>차 색</small><div id="carPick"><button data-car="mint">민트</button><button data-car="sunset">노을</button></div></div>
+    <!-- 보상 약속은 game.js 가 실제 상태(상위 카드 대상 · 이미 받음)로 바꿔 쓴다(11/12 감사 S03) -->
+    <p class="reward"><small>보상</small><span id="rewardTxt">UFO 카드를 모아 이 여행에 남겨요</span></p>
     <button id="go" class="btn">시작하기</button>
-    <a id="startBack" class="back-link" href="../home.html">← 일기로</a>
+    <a id="startBack" class="back-link" href="../home.html">← 지도로</a>
   </div></div></div>
-<div id="result" class="ov" hidden><div class="sheet"><h1 id="resTitle"></h1><p id="resLine"></p><div id="resCity"></div><div id="resCards"></div><p id="resStat"></p><button id="retrySave" class="btn" type="button" hidden>다시 보관하기</button> <button id="again" class="btn">다시 하기</button></div></div>
-<div id="fail" class="ov" hidden><div class="sheet"><h1 id="failTitle">여행 기록을 열지 못했어요</h1><p id="failMsg"></p><a id="failBack" class="btn" href="../home.html">돌아가기</a></div></div>
-<!-- 화면 전체 잠금(주행 중 · 확인 중): 시작 · 놀이 · 결과 · 카드 링크를 모두 덮는다 -->
-<div id="gateLock" class="ov lock" role="alertdialog" aria-modal="true" aria-labelledby="gateMsg" hidden><div class="sheet"><h1>잠깐 멈춰요</h1><p id="gateMsg">차 상태를 확인하고 있어요.</p><button id="gateDemo" type="button" hidden>PC 시연: 주차(P)로 바꾸기</button></div></div>
+<!-- 결과 판(11/12 감사 S02): 주 단추 = 이 여행으로 돌아가기(항상) · 다시 저장(실패가 있을 때) · 한 번 더 놀기(보조) -->
+<div id="result" class="ov" hidden><div class="sheet"><h1 id="resTitle"></h1><p id="resLine"></p><div id="resCity"></div><div id="resCards"></div><p id="resStat"></p><div class="actions"><a id="resBack" class="btn" href="../home.html">이 여행으로 돌아가기</a><button id="retrySave" class="btn" type="button" hidden>다시 저장</button><button id="again" class="btn" type="button">한 번 더 놀기</button></div></div></div>
+<div id="fail" class="ov" hidden><div class="sheet"><h1 id="failTitle">여행 기록을 열지 못했어요</h1><p id="failMsg"></p><div class="actions"><a id="failBack" class="btn" href="../home.html">이 여행으로 돌아가기</a><button id="failRetry" class="back-link" type="button" onclick="location.reload()">다시 불러오기</button></div></div></div>
+<!-- 화면 전체 잠금(주행 중 · 확인 중): 시작 · 놀이 · 결과 · 카드 링크를 모두 덮는다. 제목 · 글자 · 딱지는 gate.js 가 상태대로 바꾼다 -->
+<div id="gateLock" class="ov lock" role="alertdialog" aria-modal="true" aria-labelledby="gateMsg" hidden><div class="sheet"><h1 id="gateTitle">잠깐 기다려요</h1><p id="gateMsg">차 상태를 확인하고 있어요.</p><button id="gateDemo" type="button" hidden>PC 시연: 주차(P)로 바꾸기</button></div></div>
 <script type="module" src="./src/play.js"></script>
 </body>
 </html>

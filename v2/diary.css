@@ -38,7 +38,8 @@
 /* ───────── 여기부터 v2 시트 전용(루트에는 없다): 시트 안에서 카드 크기와 차의 한마디 글씨만 ───────── */
 .sheet .mem { text-align: left; }
 .sheet .mem.big { zoom: 1.25; margin: .3rem auto .2rem; }
-.sheet .car-say { font-size: 1.25rem; font-weight: 800; color: #4b5a7a; margin: .3rem 0 0; word-break: keep-all; }
+/* 색은 여기서 정하지 않는다(11/12 감사 V04: 어두운 결과 판 위 #4b5a7a · #b83c28 이 안 읽혔다) → card-hud.css 의 .say · .say.sub · .say.fail 을 따른다 */
+.sheet .car-say { font-size: 1.25rem; font-weight: 800; margin: .3rem 0 0; word-break: keep-all; }
 /* 결과 화면: 카드를 본문 사이에 끼우면 시트가 화면보다 길어져 버튼이 화면 밖으로 밀린다(1280×720 실측: 시트 893px).
    그래서 diary.js 가 #diaryEnd 를 넣었을 때만 시트를 넓히고 왼쪽에 자리를 내어 카드를 세운다. 본문(제목·도감·버튼)의 흐름과 높이는 그대로다. */
 #result .sheet:has(#diaryEnd) { position: relative; width: min(96vw, 72rem); padding-left: 21rem; }
@@ -47,7 +48,5 @@
   #result .sheet:has(#diaryEnd) { width: min(94vw, 54rem); padding-left: 2rem; }
   #result #diaryEnd { position: static; transform: none; width: auto; }
 }
-.sheet .car-say::before { content: '우리 차 · '; color: #8a94aa; font-size: .8em; }
-.sheet .car-say.fail { color: #b83c28; }
-.sheet .car-say.fail::before { content: none; }
-.sheet .diary-back { margin-right: 1rem; }
+/* 저장 결과 줄 앞의 '우리 차 · ' 접두어는 뺐다(11/12 감사: 차가 앱 저장 상태까지 말하는 옛 화자). 게임 안 역할명 '우리 차'는 그대로 */
+#diaryRetry { margin-top: .6rem; font-size: 1.5rem; min-width: 0; }

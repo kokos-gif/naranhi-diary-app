@@ -53,6 +53,35 @@ body{background:var(--nr-glit),var(--nr-tri) 0 0/128px 128px,radial-gradient(55%
 @media(min-width:1900px){html{zoom:1.2}}
 @media(min-width:2200px){html{zoom:1.38}}
 @media(min-width:2500px){html{zoom:1.6}}
-/* 차량 가로 화면(14.6 · 12.9 · 17인치)에서는 한 화면에 들어오게: 위 머리 · 제목을 줄이고 판 폭을 맞춘다. 나눈 창 · 세로는 그대로(내려 보기) */
-@media(min-width:1600px) and (min-aspect-ratio:3/2){.shell{max-width:940px}.masthead{height:58px}.intro{padding:10px 0 10px;align-items:center}.intro-copy,.intro-right{display:none}.eyebrow{margin:0 0 4px}h1{font-size:28px;letter-spacing:-1px}.under-player{padding:10px 0 4px}.record-caption p{display:none}.source-note,footer,.status{display:none}}
+/* 11/12 감사 V08 · E04: 차량 가로 화면(14.6 · 12.9 · 17인치 — 위 zoom 뒤 실제 판 크기 약 1600×900 · 1638×922)에서는
+   재생판을 왼쪽에 크게(최대 1180px, 높이 약 790px), 제목 · 요약 · 저장 · 상태 안내는 오른쪽 세로 칸에 둔다.
+   상태 · 오류 안내(#status)와 저장 결과(#record-detail)는 어느 크기에서도 숨기지 않는다. 설명 문단(시연 기록 안내)은 접힌 채로 둔다 */
+@media(min-width:1600px) and (min-aspect-ratio:3/2){
+  .shell{max-width:none;padding:0 24px;display:grid;grid-template-columns:minmax(0,1180px) minmax(300px,1fr);grid-template-rows:auto auto auto auto 1fr;grid-template-areas:"mast mast" "player intro" "player under" "player status" "player note";column-gap:28px;align-items:start}
+  .masthead{grid-area:mast;height:56px}
+  .player{grid-area:player;margin-top:14px}
+  .intro{grid-area:intro;display:block;padding:20px 0 6px}
+  .intro-right{display:none}
+  .eyebrow{margin:0 0 6px}
+  h1{font-size:30px;letter-spacing:-1px}
+  .intro-copy{margin-top:8px}
+  .under-player{grid-area:under;flex-direction:column;align-items:stretch;gap:14px;padding:14px 0 12px}
+  .record-caption{align-items:stretch}
+  .caption-line{height:auto;flex:none}
+  .record-caption strong{display:block;line-height:1.45}
+  .record-caption p{line-height:1.5}
+  .export{width:100%}
+  .status{grid-area:status;min-height:0;margin:0 0 12px;line-height:1.5}
+  .source-note{grid-area:note}
+  footer{display:none}
+  .chapters{min-height:50px}
+  .transport{padding:14px 22px;gap:20px}
+  .cardstrip{display:none}
+}
+/* 17인치 나눈 창(1270×1210)처럼 넓고 세로가 긴 창: 머리 · 제목 여백을 줄여 재생판 · 조작 · 상태 안내가 첫 화면에 들어오게 */
+@media(min-width:1100px) and (max-width:1599px) and (max-aspect-ratio:5/4){.masthead{height:64px}.intro{padding:20px 0 18px}.under-player{padding:16px 0 10px}}
+/* 경로를 못 불러왔을 때: 안내 한 줄 + 다시 불러오기 · 돌아가기 */
+#loading p{margin:0 0 16px;text-align:center;color:var(--ink);font-size:16px;font-weight:700}
+.load-actions{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+.load-actions .button{text-decoration:none}
 

@@ -10,6 +10,8 @@ import { loadLog } from '../src/source.js';
 import { chips, seatsSvg, seatCount } from '../src/proof.js';   // 오늘의 자리표(11/12 "차가 기록한다")
 import { DINOS, GRADES } from '../src/dinobook.js';
 import { tripIds } from '../src/trips.js';   // 공개 기록 목록(코덱스 C1) — 지도 · 앨범과 같은 목록
+import { journalOf } from '../src/journal.js';   // 여행 소개 한 줄(출발 · 도착 사실) — 일기와 같은 문장
+import { activity, playHref } from '../src/activities.js';   // 잠깐 놀이 목록(이름 · 시간 · 진입 주소)
 import { makeTripWorld } from './trip-world.js';
 import { stickerLayers, stickerBack } from './sticker-card.js';
 
@@ -143,17 +145,18 @@ const makeTripCard = (ref, t) => makeDeepCard(ref, { trip: t, back: world.drawBa
 // ── 공룡 · UFO 카드: 그 여행에서 잠깐 놀이로 받은 카드(없으면 실루엣)
 const RANK = { A: 3, B: 2, C: 1 }, GRADE_KO = Object.fromEntries(GRADES), DINO_OF = new Map(DINOS.map(d => [d.kind, d]));
 const UFO_NAME = { scout: '정찰선', dasher: '돌진선', bomber: '끈적이선', shield: '방패선', tractor: '집게선', mother: '큰 우주선', whale: '구름 고래선' };
-const readJSON = key => { try { const v = JSON.parse(localStorage.getItem(key) || '{}'); return v && typeof v === 'object' ? v : {}; } catch { return {}; } };
+// 저장값 읽기: 없음 → {} · 못 읽음(손상 · 막힘) → null. 못 읽은 것을 "아직 없음"으로 보이지 않게 한다(코덱스 감사 E02). 원문은 건드리지 않는다
+const readJSON = key => { try { const s = localStorage.getItem(key); if (s == null) return {}; const v = JSON.parse(s); return v && typeof v === 'object' ? v : null; } catch { return null; } };
 // 그 여행에서 공룡 놀이로 받은 카드의 **누적 최고 등급**(코덱스 D2). v2/src/diary.js 가 escort-plays[여행].cards 에 'v2:<종류><등급>' 을 중복 없이 쌓는다.
 // 같은 등급이면 먼저 받은 것. 일기 스티커(최대 3장, 아이가 고른 장식)는 대표를 고르는 데 쓰지 않고 건드리지도 않는다
 function dinoOf(id) {
-  const list = readJSON('escort-plays')[id]?.cards; if (!Array.isArray(list)) return null;
+  const list = readJSON('escort-plays')?.[id]?.cards; if (!Array.isArray(list)) return null;
   let best = null;
   for (const s of list) { const m = /^v2:([a-z]+)([ABC])$/.exec(String(s)); if (m && DINO_OF.has(m[1]) && (!best || RANK[m[2]] > RANK[best.grade])) best = { kind: m[1], grade: m[2] }; }
   return best && { ...best, d: DINO_OF.get(best.kind) };
 }
 function ufoOf(id) {                                                   // UFO 놀이가 그 여정에 남긴 대표 카드(ufo/src/reward.js 의 stampPlay → escort-plays[id].ufo)
-  const u = readJSON('escort-plays')[id]?.ufo;
+  const u = readJSON('escort-plays')?.[id]?.ufo;
   return u && UFO_NAME[u.kind] && RANK[u.grade] ? { kind: u.kind, grade: u.grade } : null;
 }
 const imgs = new Map();
@@ -162,17 +165,17 @@ const asset = p => new URL(`../assets/cards/${p}`, import.meta.url).href;
 const seedOf = s => [...s].reduce((a, ch) => (Math.imul(a, 31) + ch.charCodeAt(0)) | 0, 7);
 function makeStickerCard(ref, kind, t, img, got) {
   const name = !got ? '' : kind === 'dino' ? got.d.short : UFO_NAME[got.kind];
-  const gradeText = got ? (kind === 'dino' ? `${GRADE_KO[got.grade]} 카드` : `${got.grade}급`) : null;
+  const gradeText = got ? `${GRADE_KO[got.grade]} 카드` : null;   // 사용자에게 보이는 등급은 금 · 은 · 동 하나로(저장값 A/B/C 는 그대로)
   const o = { img, locked: !got, name, grade: got?.grade, gradeText, sub: `${t.lg.to} 가는 길 · ${t.lg.date.replaceAll('-', '.')}`, seed: seedOf(t.id + kind) };
   return makeDeepCard(ref, { trip: t, frame: kind === 'ufo' ? 0xb8c4ff : 0xf2d6e6, back: stickerBack(kind, `${t.lg.from} → ${t.lg.to}`),
     build: c => { c.P = { night: kind === 'ufo' }; for (const s of stickerLayers(kind, o)) addLayer(c, s.d, s.ext, s.ppu, s.draw, s); } });
 }
 async function buildSet(t) {
   const kit = t.lg.demo ? await kitOf(t.lg.demo.city) : null;
-  const dino = dinoOf(t.id), ufo = ufoOf(t.id);
+  const dino = dinoOf(t.id), ufo = ufoOf(t.id), lost = readJSON('escort-plays') === null;   // lost = 놀이 기록을 못 읽음(없음과 다르다)
   const [dImg, uImg] = await Promise.all([loadImg(asset(`v2/${dino ? dino.d.art : 'trex'}-sticker.webp`)), loadImg(asset(`ufo/${ufo ? ufo.kind : 'scout'}-sticker.webp`))]);
   const place = kit ? makeCityCard(1, t, kit, upperOf(t).got) : makeTripCard(1, t);
-  return { t, dino, ufo, cards: [place, makeStickerCard(2, 'dino', t, dImg, dino), makeStickerCard(3, 'ufo', t, uImg, ufo)] };
+  return { t, dino, ufo, lost, cards: [place, makeStickerCard(2, 'dino', t, dImg, dino), makeStickerCard(3, 'ufo', t, uImg, ufo)] };
 }
 
 // ───────────────────────── 자료 ─────────────────────────
@@ -207,22 +210,25 @@ function enterGame() {
 // 상위 카드(11/12 대표): 잠깐 놀이(공룡 · UFO)를 끝까지 하면 도착 도시의 상위 카드를 받는다. 보관함은 UFO 놀이의 도시 카드 보관함(escort-ufo-cards) 하나를 같이 쓴다.
 // 일기 한 장(기록)에는 등급을 붙이지 않는다 — 등급은 놀이로 모으는 카드에만 있다.
 function upperOf(t) {
-  const c = cityOf(t.lg);
-  let got = false;
-  if (c) try { const v = JSON.parse(localStorage.getItem('escort-ufo-cards') || '{}'); got = Array.isArray(v?.[c.key]?.visits) && v[c.key].visits.includes(t.lg.id ?? t.id); } catch { /* 못 읽으면 안 받은 것으로 보인다 */ }
-  return { c, got };
+  const c = cityOf(t.lg), v = c ? readJSON('escort-ufo-cards') : {};
+  const got = Array.isArray(v?.[c?.key]?.visits) && v[c.key].visits.includes(t.lg.id ?? t.id);
+  return { c, got, lost: v === null };   // lost = 상위 카드 보관함을 못 읽음 → "아직 안 받음"으로 말하지 않는다
 }
+// 관광지 카드의 상태: 여행 사실 한 줄이 먼저, 상위 카드는 그 아래 작게(코덱스 감사 S04). 가족의 감정 · 대화는 지어 넣지 않는다
 function upperLine(t) {
-  const { c, got } = upperOf(t);
-  return { got, text: !c ? '차가 기록한 하루가 일기 한 장이 됐어요' : got ? `★ ${c.name} 상위 카드를 받았어요`
-    : !arrivedAtEnd(t.lg) ? `중간 정차에서 끝난 기록이라 ${c.name} 상위 카드는 도착한 뒤에 받아요` : `잠깐 놀이를 끝까지 하면 ${c.name} 상위 카드` };
+  const { c, got, lost } = upperOf(t), j = (t.j ??= journalOf(t.lg));
+  const fact = `${j.lines[0].s}  →  ${j.lines.at(-1).s.split(' · ')[0]}`;   // 도착 줄의 충전 · 주차 같은 덧붙임은 일기에서 본다(정보 판은 한두 줄)
+  const reward = !c ? '' : lost ? '상위 카드 보관함을 불러오지 못했어요' : got ? `★ ${c.name} 상위 카드를 받았어요`
+    : !arrivedAtEnd(t.lg) ? '중간 정차에서 끝난 기록이라 상위 카드 대상이 아니에요' : `놀이를 끝까지 하면 ${c.name} 상위 카드를 받아요`;
+  return { got, fact, reward };
 }
 const btn = (id, label, small, main) => `<button id="${id}" class="btn${main ? ' main' : ''}" type="button">${label}${small ? `<small>${small}</small>` : ''}</button>`;
+const twoLines = (b, s) => `<b>${b}</b>${s ? `<small>${s}</small>` : ''}`;
 function fill() {
   if (!trips.length) {
-    $('pNo').textContent = '일기 한 장'; $('pRoute').textContent = ''; $('pTitle').textContent = '읽기 실패';
+    $('pNo').textContent = '나란히 다이어리'; $('pRoute').textContent = '여행 기록을 불러오지 못했어요'; $('pTitle').textContent = '';
     $('pFacts').replaceChildren(); $('pSeats').replaceChildren(); $('kinds').replaceChildren();
-    $('kState').textContent = '여행 기록을 다시 불러와 주세요.'; $('count').textContent = '0 / 0';
+    $('kState').textContent = '다시 불러오면 이어서 볼 수 있어요.'; $('count').textContent = '0 / 0';
     $('acts').innerHTML = btn('btnReload', '다시 불러오기', '', true);
     $('prev').disabled = $('next').disabled = true;
     return;
@@ -236,23 +242,27 @@ function fill() {
   $('pFacts').innerHTML = facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('');
   $('pSeats').innerHTML = lg.seats ? `${seatsSvg(lg.seats, 'home')}<p><b>함께 탄 자리 ${seatCount(lg.seats)} / ${lg.seats.length}</b>${chips('car')}</p>`
     : lg.synthetic ? '' : '<p><b>함께 탄 자리</b><small>차에서 받지 못했어요</small></p>';   // 실제 기록의 좌석 누락은 지어 채우지 않는다(코덱스 C4)
-  $('pSerial').textContent = `이동 기록 · ${t.id}`;
+  $('pSerial').textContent = `이동 기록 · ${lg.date.replaceAll('-', '.')}`;   // 내부 기록 번호(G1 등)는 화면에 내지 않는다
   $('count').innerHTML = `<b>${String(st.trip + 1).padStart(2, '0')}</b> / ${String(trips.length).padStart(2, '0')}`;
   $('prev').disabled = $('next').disabled = trips.length < 2;
   // 수집 3종 칩: 누르면 그 카드가 앞으로 온다. 공룡 · UFO 는 받았는지 함께 보인다
   const has = { place: true, dino: !!set?.dino, ufo: !!set?.ufo };
-  $('kinds').innerHTML = KINDS.map(([k, ko], i) => `<button type="button" class="kind${i === st.focus ? ' on' : ''}${has[k] ? ' has' : ''}" data-i="${i}" aria-pressed="${i === st.focus}">${ko}<small>${k === 'place' ? '이 여행' : has[k] ? '받음' : '놀이로 받기'}</small></button>`).join('');
+  const chipSmall = k => (k === 'place' ? '이 여행' : has[k] ? '받음' : set?.lost ? '불러오지 못함' : '아직 없음');
+  $('kinds').innerHTML = KINDS.map(([k, ko], i) => `<button type="button" class="kind${i === st.focus ? ' on' : ''}${has[k] ? ' has' : ''}" data-i="${i}" aria-pressed="${i === st.focus}">${ko}<small>${chipSmall(k)}</small></button>`).join('');
   const kind = KINDS[st.focus][0], up = upperLine(t);
   $('kState').classList.toggle('got', kind === 'place' ? up.got : has[kind]);
+  // 저장값을 못 읽었을 때는 "아직 없음"이 아니라 못 읽었다고 말한다. 원문은 그대로 둔다(코덱스 감사 E02)
+  const lostLine = '저장된 놀이 기록을 불러오지 못했어요 · 지우지 않고 그대로 두었어요';
   if (kind === 'place') {
-    $('kState').textContent = up.text;
-    $('acts').innerHTML = btn('btnDiary', '일기 펼치기', '차가 기록한 하루', true) + btn('btnFlip', st.flip ? '표지 보기' : '이동 기록 보기') + (t.id === 'G1' ? btn('btnReplay', '경로 다시 보기') : '');   // 경로 다시 보기(lab/route-recap)는 서울 → 강릉 기록만 있다
-  } else if (kind === 'dino') {
-    $('kState').textContent = set?.dino ? `${set.dino.d.short} · ${GRADE_KO[set.dino.grade]} 카드 — 이 여행의 공룡 놀이에서 받았어요` : '정차 중에 공룡 놀이를 하면 이 자리에 공룡 카드가 생겨요';
-    $('acts').innerHTML = btn('btnDive', set?.dino ? '공룡 놀이 한 번 더' : '공룡 놀이', set?.dino ? '주차 중 · 약 2분' : '잠깐 놀이 · 주차 중 · 약 2분', true) + btn('btnCollect', '수집함에서 보기');
+    $('kState').innerHTML = twoLines(up.fact, up.reward);
+    $('acts').innerHTML = btn('btnDiary', '일기 펼치기', '차가 남긴 이동 기록', true) + btn('btnFlip', st.flip ? '표지 보기' : '이동 기록 보기') + (t.id === 'G1' ? btn('btnReplay', '경로 다시 보기') : '');   // 경로 다시 보기(lab/route-recap)는 서울 → 강릉 기록만 있다
   } else {
-    $('kState').textContent = set?.ufo ? `${UFO_NAME[set.ufo.kind]} · ${set.ufo.grade}급 — 이 여행의 UFO 놀이에서 받았어요` : '정차 중에 UFO 놀이로 우리 차를 지키면 이 자리에 UFO 카드가 생겨요';
-    $('acts').innerHTML = btn('btnUfo', set?.ufo ? 'UFO 놀이 한 번 더' : 'UFO 놀이', '잠깐 놀이 · 주차 중', true) + btn('btnCollect', '수집함에서 보기');
+    const a = activity(kind), got = set?.[kind];
+    const name = got && (kind === 'dino' ? got.d.short : UFO_NAME[got.kind]);
+    $('kState').innerHTML = got ? twoLines(`${name} · ${GRADE_KO[got.grade]} 카드`, `이 여행의 ${a.name}에서 받은 가장 높은 카드예요`)
+      : set?.lost ? twoLines('카드를 불러오지 못했어요', lostLine)
+      : twoLines(`아직 ${kind === 'dino' ? '공룡' : 'UFO'} 카드가 없어요`, `이 여행에서 ${a.name}를 하면 이 자리에 생겨요`);
+    $('acts').innerHTML = btn(kind === 'dino' ? 'btnDive' : 'btnUfo', got ? `${a.name} 한 번 더` : a.name, `주차 중 · ${a.time}`, true) + btn('btnCollect', '수집함에서 보기');
   }
   document.body.dataset.mood = cards[st.focus]?.P?.night ? 'dusk' : 'day';
 }
@@ -273,7 +283,7 @@ async function setTrip(i, focus = 0) {
   if (my !== ticket) { next.cards.forEach(dropCard); return; }   // 그 사이 다른 여행을 골랐다
   cards.forEach(dropCard);
   set = next; cards = next.cards; st.trip = k; st.focus = focus; st.flip = false;
-  cards.forEach((c, n) => { const sl = SLOT[(n - st.focus + 3) % 3]; Object.assign(c, { x: sl.x, y: sl.y - 0.25, z: sl.z, s: sl.s * 0.86, ry: sl.ry, rx: 0 }); });   // 아래에서 살짝 떠오르며 들어온다
+  cards.forEach((c, n) => { const sl = SLOT[(n - st.focus + 3) % 3]; Object.assign(c, { x: sl.x + shiftX, y: sl.y - 0.25, z: sl.z, s: sl.s * 0.86, ry: sl.ry, rx: 0 }); });   // 아래에서 살짝 떠오르며 들어온다
   fill(); rememberFocus(); M()?.focus(trips[k].id);
 }
 function dive(url) {
@@ -291,10 +301,10 @@ $('acts').addEventListener('click', e => {
   if (b.id === 'btnFlip') { st.flip = !st.flip; fill(); return; }
   rememberFocus();
   if (b.id === 'btnDiary') location.href = `./index.html?diary=${t.id}`;
-  else if (b.id === 'btnReplay') location.href = './lab/route-recap/index.html';
-  else if (b.id === 'btnCollect') location.href = './collect.html';
-  else if (b.id === 'btnDive') dive(`./v2/play.html?log=${t.id}&from=home`);
-  else if (b.id === 'btnUfo') dive(`./ufo/play.html?log=${t.id}&from=home`);
+  else if (b.id === 'btnReplay') location.href = `./lab/route-recap/index.html?from=home&trip=${t.id}`;   // 재생을 닫으면 이 카드로 돌아온다
+  else if (b.id === 'btnCollect') location.href = `./collect.html?kind=${KINDS[st.focus][0]}&trip=${t.id}`;   // 방금 본 카드 종류를 수집함에서 바로 짚는다(코덱스 감사 S06)
+  else if (b.id === 'btnDive') dive(playHref('dino', t.id, 'home', './'));
+  else if (b.id === 'btnUfo') dive(playHref('ufo', t.id, 'home', './'));
 });
 
 // ── 누르기: 카드 위면 그 카드를 앞으로, 아니면 바탕 지도에 넘긴다(머문 도시를 고르면 그 여행의 카드로 바뀐다)
@@ -326,16 +336,32 @@ canvas.addEventListener('click', e => {
   if (i >= 0) { if (i !== st.focus) setFocus(i); return; }
   const got = M()?.click(e.clientX, e.clientY), k = trips.findIndex(t => t.id === got?.trip);
   if (k >= 0) { if (k !== st.trip) setTrip(k); }
-  else if (got?.place) $('kState').textContent = `${got.place} — 이 도시의 기록은 아직 앱 일기와 연결 준비 중이에요`;   // 예: 상위 카드만 있는 구미(코덱스 C1)
+  else if (got?.place) $('kState').innerHTML = twoLines(got.place, '이 카드에서 열 수 있는 여행 기록은 아직 없어요');   // 예: 상위 카드만 있는 구미(코덱스 C1 · 감사 6절)
 });
 
 // ───────────────────────── 움직임 ─────────────────────────
 // 화면이 16:9 보다 세로로 길면(17인치 나눈 창 1270×1210 등) 세로 시야를 넓혀 카드가 가로 폭 기준 같은 크기 · 자리에 있게 한다(코덱스 E2 — 정보 판을 덮지 않게)
-let baseFov = FOV;
+let baseFov = FOV, shiftX = 0;
+// 정보 판을 덮지 않게(코덱스 감사 V01): 앞 카드가 손가락 · 마우스로 끝까지 기울어도 오른쪽 끝이 정보 판 왼쪽 앞에서 멈추도록
+// 카드 무리 전체를 왼쪽으로 민다. 카드를 작게 만들거나 글자를 카드 위에 얹지 않는다. 기울기 폭 = frame() 의 앞 카드 회전(좌우 ±0.52 · 위아래 ±0.26)
+const probe = new THREE.Object3D(), pv = new THREE.Vector3();
+function fitShift() {
+  const panel = document.querySelector('.panel')?.getBoundingClientRect(); if (!panel?.width) return 0;
+  const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+  const limit = (panel.left - 1.4 * rem) / innerWidth * 2 - 1, sl = SLOT[0];
+  let maxX = -9;
+  for (const ry of [sl.ry - 0.55, sl.ry + 0.55]) for (const rx of [-0.27, 0.27]) {
+    probe.position.set(sl.x, sl.y, sl.z); probe.scale.setScalar(sl.s); probe.rotation.set(rx, ry, 0); probe.updateMatrixWorld();
+    for (const [px, py] of [[-0.5, -0.7], [0.5, -0.7], [0.5, 0.7], [-0.5, 0.7]]) { pv.set(px, py, 0).applyMatrix4(probe.matrixWorld).project(camera); maxX = Math.max(maxX, pv.x); }
+  }
+  const halfW = Math.tan(camera.fov * Math.PI / 360) * CAMZ * camera.aspect;   // z = 0 에서 화면 반폭(세계 단위)
+  return maxX <= limit ? 0 : Math.max(-0.8, (limit - maxX) * halfW);
+}
 function resize() {
   const w = innerWidth, h = innerHeight, a = w / h;
   baseFov = a >= 16 / 9 ? FOV : 2 * Math.atan(Math.tan(FOV * Math.PI / 360) * (16 / 9) / a) * 180 / Math.PI;
   renderer.setSize(w, h, false); camera.aspect = a; camera.fov = baseFov; camera.updateProjectionMatrix();
+  if (!st.dive) { camera.position.set(0, 0, CAMZ); camera.updateMatrixWorld(); shiftX = fitShift(); }
 }
 addEventListener('resize', resize); resize();
 const cam = { x: 0, y: 0, z: CAMZ, dive: 0 };
@@ -355,7 +381,7 @@ function frame(now) {
   const dv = cam.dive, calm = 1 - smooth(0, 0.3, dv);
   cards.forEach((c, i) => {
     const sl = SLOT[(i - st.focus + 3) % 3], front = i === st.focus;
-    c.x += (sl.x - c.x) * k; c.y += (sl.y - c.y) * k; c.z += (sl.z - c.z) * k; c.s += (sl.s - c.s) * k;
+    c.x += (sl.x + shiftX - c.x) * k; c.y += (sl.y - c.y) * k; c.z += (sl.z - c.z) * k; c.s += (sl.s - c.s) * k;
     const ty = (front ? (st.pose ? st.pose.yaw : sl.ry + st.px * 0.42 + Math.sin(t * 0.6) * 0.1) * calm + (st.flip ? Math.PI : 0) : sl.ry + Math.sin(t * 0.5 + i) * 0.06);
     const tx = front ? (st.pose ? st.pose.pitch : -st.py * 0.22 + Math.sin(t * 0.45) * 0.04) * calm : 0.02;
     c.ry += (ty - c.ry) * k; c.rx += (tx - c.rx) * k;

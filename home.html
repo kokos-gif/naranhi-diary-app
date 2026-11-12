@@ -87,6 +87,18 @@
   .kind.on { background: var(--ink); color: #0d0e13; border-color: transparent; } .kind.on small { color: #3a3d4a; }
   .kstate { margin: .7rem 0 0; min-height: 2.6rem; font-size: .95rem; font-weight: 700; line-height: 1.4; color: var(--ink2); }
   .kstate.got { color: var(--ink); }
+  /* 17인치 나눈 창처럼 세로가 긴 화면(코덱스 감사 V09): 정보 판을 위에 몰지 않고 지도 · 카드와 같은 높이 가운데로 */
+  @media (max-aspect-ratio: 5/4) { .panel { top: 50%; transform: translateY(-50%); } }
+  .kstate b { display: block; color: var(--ink); font-weight: 800; }   /* 위 = 여행 · 카드의 사실, 아래 = 상위 카드 · 다음 행동(코덱스 감사 S04) */
+  .kstate small { display: block; margin-top: .2rem; font-size: .85rem; font-weight: 700; color: var(--ink2); }
+  .kstate.got small { color: #d5bc83; }
+  /* 지도 보는 법(코덱스 감사 S07): 바탕 지도의 칠 · 점선 · ★ 만 짧게. 통과를 방문으로 말하지 않는다 */
+  .maplegend { position: absolute; left: 3.2rem; top: 6.4rem; display: flex; flex-direction: column; gap: .4rem; margin: 0; font-size: .8rem; font-weight: 700; color: var(--ink2); pointer-events: none; }
+  .maplegend span { display: flex; align-items: center; gap: .55rem; }
+  .maplegend i { width: 1.7rem; height: .72rem; border-radius: .14rem; flex: none; }
+  .maplegend .l-got { background: var(--holo); }
+  .maplegend .l-pass { border: .07rem dashed rgba(143, 233, 255, .75); background: rgba(143, 233, 255, .12); }
+  .maplegend b { width: 1.7rem; text-align: center; color: #d5bc83; font-size: 1rem; }
   /* 오늘의 자리표(11/12) — 그림 · 칩 모양은 naranhi.css. 옆판이 한 화면(세로 45rem)에 들어오게 한 줄로 */
   .p-seats { margin: .6rem 0 0; color: var(--ink); }
   .p-seats .seat-map { width: 4.4rem; }
@@ -139,6 +151,7 @@
     <nav aria-label="메뉴"><a class="tab on" href="./home.html" aria-current="page">지도</a><a id="navDiary" class="tab" href="./index.html?shelf">앨범</a><a class="tab" href="./collect.html">수집함</a></nav>
     <span class="note">시연용 가상 기록</span>
   </header>
+  <p class="maplegend" aria-label="지도 보는 법"><span><i class="l-got"></i>머문 곳</span><span><i class="l-pass"></i>지나온 지역</span><span><b>★</b>놀이로 받은 상위 카드</span></p>
   <section class="panel">
     <span class="pill" id="pNo"></span>
     <p class="route" id="pRoute"></p>

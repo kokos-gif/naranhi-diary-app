@@ -21,11 +21,14 @@ export function hostMode() {
 export function makeGate() {
   const native = hostMode() === 'native', subs = new Set();
   let state = native ? 'unknown' : 'allowed', reason = native ? 'unknown' : '';
-  const el = document.getElementById('gateLock'), msg = document.getElementById('gateMsg'), demo = document.getElementById('gateDemo');
+  const el = document.getElementById('gateLock'), msg = document.getElementById('gateMsg'), title = document.getElementById('gateTitle'), demo = document.getElementById('gateDemo');
   function paint() {
     if (!el) return;
     el.hidden = state === 'allowed';
-    msg.textContent = state === 'restricted' ? '주행 중에는 놀 수 없어요. 차를 세우면 이어서 할 수 있어요.' : '차 상태를 확인하고 있어요. 확인되면 열려요.';
+    // 11/12 감사: 확인 전(unknown)을 "주행 중"이라 단정하지 않는다. 잠금은 그대로(확인 전도 잠김) — 글자만 상태대로. 딱지는 card-hud.css 가 data-state 로 고른다
+    el.dataset.state = state;
+    if (title) title.textContent = state === 'restricted' ? '주행 중에는 잠깐 쉬어요' : '잠깐 기다려요';
+    msg.textContent = state === 'restricted' ? '차를 세우면 이어서 할 수 있어요.' : '차 상태를 확인하고 있어요. 확인되면 열려요.';
     if (demo) demo.hidden = native;   // 시연 기어 단추는 PC 시연에서만
   }
   function set(s, r = '') {

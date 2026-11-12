@@ -20,7 +20,7 @@
 <!-- 가족 앨범(11/12 개편): 일기마다 세로 표지 카드 한 장. 표지를 누르면 그 여정의 그림일기.
      모양은 src/gfx/album-grid.css, 그리는 코드는 src/main.js openShelf(). 공룡 도감은 수집함(collect.html)에서 들어간다 -->
 <section id="shelf" class="screen">
-  <div class="al-frame" aria-hidden="true"><i class="c tl"></i><i class="c tr"></i><i class="c bl"></i><i class="c br"></i><i class="ruler"></i><span class="side">FAMILY ALBUM · DIARY COVERS · NARANHI</span></div>
+  <div class="al-frame" aria-hidden="true"><i class="c tl"></i><i class="c tr"></i><i class="c bl"></i><i class="c br"></i><i class="ruler"></i><span class="side">나란히 다이어리 · 가족 앨범</span></div><!-- 영어 장식 표제는 한 번도 남기지 않는다(코덱스 감사 6절 · V10) -->
   <div class="al-wrap">
     <header class="al-top">
       <p class="nr-brand nr-paper"><i class="nr-logo" aria-hidden="true"></i><span class="nr-mark">나란히 다이어리</span></p>
@@ -28,11 +28,11 @@
     </header>
     <div class="al-body">
       <div class="al-side">
-        <p class="al-eng">FAMILY ALBUM<br>DIARY COVERS / 2026</p>
         <h1 id="shelfTitle">가족 앨범</h1>
         <p class="al-lead">표지를 누르면 그날의 그림일기가 펼쳐져요</p>
         <dl id="shelfFacts" class="al-facts"></dl>
-        <div class="al-strip" aria-hidden="true"><i class="al-bars"></i><span class="al-code">SHELF 01 — ARCHIVE<br>N°0001 · DIARY</span></div>
+        <div class="al-strip" aria-hidden="true"><i class="al-bars"></i></div>
+        <div id="shelfNote" class="al-note" role="status" hidden></div>
       </div>
       <div id="shelfList" class="al-grid"></div>
     </div>
@@ -53,14 +53,15 @@
       <div class="dy-side">
         <div class="dy-note"><b class="dy-note-h">이동 기록</b><div id="dyText" class="dy-lines"></div></div>
         <div class="dy-kid"><p class="dy-ask" id="dyAsk">남기고 싶은 장면</p><div id="dyScenes" class="dy-scenes"></div></div>
+        <!-- 잠깐 놀이: 놀이 목록(src/activities.js)에서 단추를 만든다. 기록보다 크게 외치지 않는다(코덱스 감사 · 구조 지침 6절) -->
         <div class="dy-play">
-          <img src="./assets/cards/v2/raptor-sticker.webp" alt="">
-          <div><button id="dyPlay" class="primary" type="button">공룡 놀이 <small>주차 중 · 약 2분</small></button></div>
+          <p class="dy-play-h">잠깐 놀이<small>이번 여행으로 놀고 흔적을 남겨요</small></p>
+          <div id="dyPlays" class="dy-plays"></div>
         </div>
       </div>
     </div>
     <div id="dyOther" class="dy-other" hidden></div>
-    <p class="dy-more"><button id="dyRecord" class="linkish" type="button">이동 기록 자세히</button></p>
+    <p class="dy-more"><button id="dyRecord" class="linkish" type="button">이동 상세</button></p>
   </div>
 </section>
 
@@ -69,6 +70,7 @@
   <div class="sheet record">
     <div class="pane map-pane">
       <header class="head">
+        <button id="recBack" class="ghost rec-back" type="button" hidden>← 일기로</button>
         <p class="eyebrow">이동 기록</p>
         <h1 id="recTitle">불러오는 중…</h1>
       </header>
@@ -76,6 +78,12 @@
       <ul id="recSummary" class="facts"></ul>
     </div>
     <div class="pane setup-pane">
+      <!-- 이동 상세(일기에서 들어올 때, 코덱스 감사 S01): 기록이 주인공. 놀이 준비 판 대신 시각별 기록 · 같은 일기로 돌아가기 · 놀이는 아래 작게 -->
+      <div id="recDetail" class="rec-detail" hidden>
+        <div class="dy-note"><b class="dy-note-h">시각별 기록</b><div id="recLines" class="dy-lines"></div></div>
+        <div class="rec-acts"><button id="recToDiary" class="primary" type="button">일기로 돌아가기</button><a id="recReplay" class="secondary rec-replay" hidden>경로 다시 보기</a></div>
+        <div class="dy-play rec-play"><p class="dy-play-h">잠깐 놀이<small>이번 여행으로</small></p><div id="recPlays" class="dy-plays"></div></div>
+      </div>
       <div class="play-hero">
         <p class="eyebrow" id="recEyebrow">놀이</p>
         <div><b id="modeName">공룡 잡기</b><span id="modeGoal"></span></div>
@@ -194,14 +202,14 @@
 
 <section id="album" class="screen" hidden>
   <div class="sheet album">
-    <header class="head row-head"><div><p class="eyebrow">공룡 도감</p><h1 id="albumCount">0 / 18종</h1><div class="album-bar"><i id="albumBar"></i></div></div><button id="albumBack" class="secondary">돌아가기</button></header>
+    <header class="head row-head"><div><p class="eyebrow">공룡 도감</p><h1 id="albumCount">모은 카드 0 / 18</h1><div class="album-bar"><i id="albumBar"></i></div></div><button id="albumBack" class="secondary">돌아가기</button></header>
     <div id="dinobook" class="dinobook"></div>
     <details class="old-cards"><summary>이전 놀이 기록</summary><div id="albumGrid" class="cardgrid"></div></details>
   </div>
 </section>
 
 <div id="lock" class="lock" hidden>
-  <div><b id="lockMsg">주행 중에는 놀이를 할 수 없어요</b><button id="lockPark" class="secondary" type="button">주차로 바꾸기 · 시연</button><button id="resume" class="primary" hidden>이어서 하기</button></div>
+  <div><b id="lockMsg">놀이는 주차한 뒤에 이용할 수 있어요</b><button id="lockPark" class="secondary" type="button">주차로 바꾸기 · 시연</button><button id="resume" class="primary" hidden>이어서 하기</button></div>
 </div>
 <div id="qa" class="qa" hidden></div>
 

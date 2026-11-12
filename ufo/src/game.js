@@ -27,14 +27,17 @@ import { buildHighway } from './stage.js';
 import { KIND, makeUfo, makeFoes, starGeo } from './foes.js';
 import { makeHud } from './hud.js';
 import { makeBot, BOTS } from './bot.js';
-import { cardHTML, saveRun, cityOf, cityCardHTML, WHY, UFO_SLOTS } from './reward.js';
+import { cardHTML, saveRun, cityOf, cityCardHTML, WHY, UFO_SLOTS, gotCity, readDex, GRADE_KO } from './reward.js';
+import { backHref } from '../../src/activities.js';   // 놀이 → 같은 여행으로 돌아가는 주소(11/12 감사 S02)
 import { makeJuice } from '../../src/gfx/juice.js';
 import { enableToonLighting, ToonPost } from '../../src/gfx/toon.js';
 import { pickShield, pickTriple, GORD } from '../../src/cardcombo.js';
 
 export const RULES = 'ufo-r2';
-export function startGame({ log, gate, qs, back }) {
+export function startGame({ log, gate, qs }) {
   const $ = id => document.getElementById(id);
+  // 돌아갈 곳(11/12 감사 S02): from=diary 면 그 일기, 그 밖에는 지도 위 이 여행의 UFO 카드. 시작 · 멈춤 · 결과가 같은 주소를 쓴다
+  const FROM_DIARY = qs.get('from') === 'diary', BACK = backHref('ufo', log.id, qs.get('from'), '../');
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), lerp = (a, b, k) => a + (b - a) * k, wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
   // 시험 판: ?bot 이 붙으면 조작 전략(idle 포함)과 상관없이 시험이다. 저장은 ?save 일 때 시험 보관함에만
   const TEST = qs.has('bot'), BOT = TEST && qs.get('bot') !== 'idle' ? (BOTS[qs.get('bot')] ?? BOTS.mid) : null, SAVE = !TEST || qs.has('save'), STORE = TEST ? 'test' : 'user';
@@ -279,7 +282,7 @@ export function startGame({ log, gate, qs, back }) {
     G.grades[c.kind + c.grade] = (G.grades[c.kind + c.grade] ?? 0) + 1; G.caught[c.kind] = (G.caught[c.kind] ?? 0) + 1;
     G.score += Math.round(K.pts * (c.grade === 'A' ? 2 : c.grade === 'B' ? 1.5 : 1));
     const why = c.grade === 'A' ? K.A : c.grade === 'B' ? K.B : '집으로 돌려보냈어요', el = $('newCard');
-    el.innerHTML = `<div class="hc k-${c.kind} g-${c.grade}" style="background:${K.col}">${cardHTML(KIND, c.kind, c.grade)}</div><p><b>${K.name} · ${c.grade}</b>${why}</p>`;
+    el.innerHTML = `<div class="hc k-${c.kind} g-${c.grade}" style="background:${K.col}">${cardHTML(KIND, c.kind, c.grade)}</div><p><b>${K.name} · ${GRADE_KO[c.grade] ?? c.grade}</b>${why}</p>`;
     el.classList.remove('on'); void el.offsetWidth; el.classList.add('on'); clearTimeout(cardTimer); cardTimer = setTimeout(() => el.classList.remove('on'), 2400);
     // 카드가 잡은 자리에서 오른쪽 위 카드 수로 날아간다. 등급마다 소리 · 고리 · 반짝임이 다르다(A = 금색 번쩍 + 색종이)
     const n = G.cardN, col = c.grade === 'A' ? '#ffe14d' : c.grade === 'B' ? '#a6ecff' : '#ffffff';
@@ -550,23 +553,25 @@ export function startGame({ log, gate, qs, back }) {
   function doSave() {
     return saveRun(saved, { log, grades: G.grades, resultId: RESULT_ID, store: STORE, stamp: !TEST && qs.get('from') ? { ufo: bestUfo() } : null, city: cityOK });
   }
+  let firstDex = null;   // 저장 전 도감(처음 모은 칸을 세는 데만 쓴다. 저장 · 지급에는 쓰지 않는다)
   function finish() {
     G.finished = true; G.on = false; $('pauseGame').hidden = true; cancelHold(); keys.clear(); ptr = null;
+    firstDex = SAVE ? readDex(STORE) : null;
     saved = SAVE ? doSave() : null;
     paintResult();
     setTimeout(() => { $('result').hidden = false; }, 1400);
   }
   function paintResult() {
-    const grade = G.respawns === 0 && G.hp >= 60 ? '완벽하게 지켰어요' : G.respawns <= 1 ? '잘 지켰어요' : '끝까지 함께 왔어요';
-    $('resTitle').textContent = `우리 차를 ${grade}`; $('resLine').textContent = `${FROM} → ${DEST} · 점수 ${G.score.toLocaleString()}`;
+    $('resTitle').textContent = G.respawns === 0 && G.hp >= 60 ? '우리 차를 완벽하게 지켰어요' : G.respawns <= 1 ? '우리 차를 잘 지켰어요' : '우리 차와 끝까지 함께 왔어요';
+    $('resLine').textContent = `${FROM} → ${DEST} · 점수 ${G.score.toLocaleString()}`;
+    // 상위 카드: 대상(도시 카드가 있는 도착지에 도착한 기록)일 때만 판을 보인다. 대상이 아니라는 안내는 준비판에서 먼저 한다(11/12 감사 S03)
     const base = cityOf(log);
-    let city;
-    if (!base) city = `<p class="cc-note">${DEST} 상위 카드는 아직 없어요 · 구미 · 강릉 길을 끝까지 지키면 그 도시 상위 카드를 받아요</p>`;
-    else if (!arrivedAtEnd(log)) city = '<p class="cc-note">이 기록은 중간 정차(충전 · 주유)에서 끝나요. 상위 카드는 여행이 도착한 뒤에 정해요</p>';
-    else {
+    let city = '';
+    if (base && arrivedAtEnd(log)) {
       const r = saved?.city, c = r?.card ?? { ...base, grade: 'S', n: 0 };
-      const note = !SAVE ? '시험 판이라 보관함에 넣지 않았어요' : r.ok ? (r.dup ? '이 여행의 카드는 이미 보관함에 있어요' : TEST ? '시험 보관함에 넣었어요' : '보관함에 넣었어요') : `보관하지 못했어요 — ${WHY[r.why] ?? '알 수 없는 문제'}`;
-      city = cityCardHTML(c, log, note);
+      const state = !SAVE ? 'test' : !r.ok ? 'fail' : r.dup ? 'have' : 'new';
+      const note = state === 'test' ? '시험 판이라 보관함에 넣지 않았어요' : state === 'fail' ? `보관하지 못했어요 — ${WHY[r.why] ?? '알 수 없는 문제'} · 아래 「다시 저장」` : state === 'have' ? '이 여행의 카드는 이미 보관함에 있어요' : TEST ? '시험 보관함에 넣었어요' : '보관함에 넣었어요';
+      city = cityCardHTML(c, log, note, state);
     }
     $('resCity').innerHTML = city;
     // 도감: 이번 판에 나온 UFO 의 받을 수 있는 칸(A 홀로 · B 포일 · C 일반). 모은 칸은 그림과 장수, 못 모은 칸은 흐리게
@@ -574,10 +579,18 @@ export function startGame({ log, gate, qs, back }) {
     const slots = UFO_SLOTS.filter(([kind]) => KINDS_IN.includes(kind) && KIND[kind]);
     let filled = 0;
     $('resCards').innerHTML = [...new Set(slots.map(([kind]) => kind))].map(kind => `<div class="col"><small>${KIND[kind].short}</small>${slots.filter(([k]) => k === kind).map(([, g]) => { const n = G.grades[kind + g] ?? 0; if (n) filled++; return `<div class="hc k-${kind} g-${g}${n ? '' : ' none'}" style="background:${KIND[kind].col}">${cardHTML(KIND, kind, g)}${n ? `<span>×${n}</span>` : ''}</div>`; }).join('')}</div>`).join('');
-    const d = saved?.dex, dexNote = !SAVE ? '시험 판이라 도감에 넣지 않았어요' : d.ok ? (d.dup ? '이미 도감에 넣은 결과예요' : `UFO 카드 ${G.cardN}장을 ${TEST ? '시험 ' : ''}도감에 넣었어요`) : `도감에 넣지 못했어요 — ${WHY[d.why] ?? '알 수 없는 문제'}`;
-    const st = saved?.stamp, stampNote = st && !st.ok ? ` · 일기 도장을 찍지 못했어요 — ${WHY[st.why] ?? '알 수 없는 문제'}` : '';   // 11/12 A2: 도장 실패도 알리고 다시 저장에 넣는다
-    const lit = stage.bloomStat();
-    $('resStat').textContent = `${dexNote}${stampNote} · 이번 판 ${filled}/${slots.length}칸 · 색이 돌아온 집과 나무 ${lit.lit}/${lit.all}${window.__ufoNewJourney ? ' · 새 여행 기록이 도착했어요(다음에 놀 수 있어요)' : ''}`;
+    // 11/12 감사: 한 문장에 이어 붙이지 않고 줄을 나눈다 — ① 놀이 결과 ② 이 여행에 남은 것 ③ 저장 상태(실패는 따로 표시) ④ 알림. 집 · 나무 채색 개수(검증 통계)는 결과판에서 뺐다(__ufo.stage.bloomStat 로 본다)
+    const d = saved?.dex, st = saved?.stamp, lines = [];
+    const fresh = firstDex && d?.ok && !d.dup ? slots.filter(([k, g]) => (G.grades[k + g] ?? 0) > 0 && !(Number(firstDex[k + g]) > 0)).length : 0;
+    lines.push(['', `UFO 카드 ${G.cardN}장 · 이번 판 도감 ${filled}/${slots.length}칸${fresh ? ` · 처음 모은 칸 ${fresh}` : ''}`]);
+    if (st?.ok) lines.push(['', st.ufo && KIND[st.ufo.kind] ? `이 여행에 놀이 도장을 남겼어요 · 대표 카드 ${KIND[st.ufo.kind].short} ${GRADE_KO[st.ufo.grade] ?? ''}` : '이 여행에 놀이 도장을 남겼어요']);
+    if (!SAVE) lines.push(['sub', '시험 판이라 도장 · 도감 · 상위 카드를 저장하지 않았어요']);
+    else {
+      lines.push(d.ok ? ['sub', d.dup ? '이 결과는 이미 도감에 들어 있어요' : `${TEST ? '시험 ' : ''}도감에 저장했어요`] : ['fail', `도감에 넣지 못했어요 — ${WHY[d.why] ?? '알 수 없는 문제'}`]);
+      if (st && !st.ok) lines.push(['fail', `놀이 도장을 찍지 못했어요 — ${WHY[st.why] ?? '알 수 없는 문제'}`]);   // 11/12 A2: 도장 실패도 알리고 다시 저장에 넣는다
+    }
+    if (window.__ufoNewJourney) lines.push(['sub', '새 여행 기록이 도착했어요 · 다음에 놀 수 있어요']);
+    $('resStat').innerHTML = lines.map(([k, s]) => `<span class="say${k ? ' ' + k : ''}">${s}</span>`).join('');
     $('retrySave').hidden = !(SAVE && saved && [saved.city, saved.dex, saved.stamp].some(r => r && !r.ok));
   }
   $('retrySave').addEventListener('click', () => { saved = doSave(); paintResult(); });
@@ -597,8 +610,8 @@ export function startGame({ log, gate, qs, back }) {
     const open = gate.open;
     $('go').disabled = !open; $('resumeGame').disabled = !open;
     $('resumeGame').textContent = started ? '이어서 하기' : '시작 화면으로';
-    $('pauseTitle').textContent = open ? '일시정지' : '주행 중';
-    $('pauseHint').textContent = open ? '놀이를 끝내기 전에 나가면 이번 카드는 저장되지 않아요.' : '차를 세운 뒤에 이어서 할 수 있어요.';
+    $('pauseTitle').textContent = open ? '일시정지' : gate.state === 'restricted' ? '주행 중' : '차 상태 확인 중';   // 확인 전을 주행 중이라 단정하지 않는다(잠금은 그대로)
+    $('pauseHint').textContent = open ? '놀이를 끝내기 전에 나가면 이번 카드는 저장되지 않아요.' : gate.state === 'restricted' ? '차를 세운 뒤에 이어서 할 수 있어요.' : '차 상태가 확인되면 이어서 할 수 있어요.';
     $('pauseHint').hidden = open && !started;
     $('demoBox').hidden = gate.native;
     if (!gate.native) $('demoGear').textContent = `${gate.demoGear === 'D' ? '주행 중 (D)' : '주차 중 (P)'} · 바꾸기`;
@@ -621,7 +634,14 @@ export function startGame({ log, gate, qs, back }) {
   $('fromTo').textContent = `${FROM} → ${DEST}`;
   $('startSub').textContent = `${log.date} · ${FROM} → ${DEST} · ${Math.round(log.totalKm)}km${log.synthetic ? ' · 시연용 기록' : ''}`;
   $('tag').hidden = !log.synthetic;
-  $('startBack').href = back; $('startBack').textContent = '← 일기로'; $('leaveGame').href = back;
+  // 11/12 감사 S02: 결과판의 주 단추는 보상 · 저장과 관계없이 항상 「이 여행으로 돌아가기」. 시작판 글자는 실제 목적지대로(일기 / 지도)
+  $('startBack').href = BACK; $('startBack').textContent = FROM_DIARY ? '← 일기로' : '← 지도로'; $('leaveGame').href = BACK;
+  if ($('resBack')) $('resBack').href = BACK;
+  // 11/12 감사 S03: 준비판의 보상 약속을 실제 상태로(지급 규칙은 그대로 — grantCity 와 같은 판정을 읽기만 한다)
+  if ($('rewardTxt')) {
+    const c = cityOf(log), got = cityOK && SAVE ? gotCity(log, STORE) : false;
+    $('rewardTxt').textContent = !SAVE ? '시험 판 · 카드를 저장하지 않아요' : !cityOK ? 'UFO 카드를 모아 이 여행에 남겨요' : got === true ? `${c.name} 상위 카드는 이미 받았어요 · UFO 카드를 모아요` : `완주하면 ${c.name} 상위 카드를 받아요`;
+  }
   function pickCar(name) { PAINT = CAR_PAINTS[name] ? name : 'mint'; car.setPaint(PAINT); try { localStorage.setItem('ufo-car', PAINT); } catch { /* 저장 못 해도 진행 */ } document.querySelectorAll('#carPick button').forEach(b => b.classList.toggle('on', b.dataset.car === PAINT)); }
   document.querySelectorAll('#carPick button').forEach(b => b.addEventListener('click', () => pickCar(b.dataset.car)));
   document.querySelectorAll('#carPick button').forEach(b => b.classList.toggle('on', b.dataset.car === PAINT));
