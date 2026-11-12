@@ -62,6 +62,7 @@ http://127.0.0.1:8430/ufo/play.html?len=long&bot=mid    # 긴 판을 자동 조�
 | `host=android` | Native 모드(이 탭에 기억). 잠금이 unknown 으로 시작하고 `window.pleosGate` 로만 풀린다. 여정은 `/assets/journeys/<id>.json` |
 | `k=이름:값,…` | 조정 값(T: bump · latch · drain · slime · dash · beam · zap · rise · drop · mercy) |
 | `from=diary` | 돌아가기를 그림일기로. 없으면 `../home.html?trip=<id>` |
+| `from=home\|diary` 와 저장 | `from` 은 돌아갈 곳일 뿐 저장 허용 조건이 아니다. 사람 판이면 그 여행 `escort-plays` 에 도장 · 대표 카드를 남기고, 시험 판(`bot`)은 `from` 이 있어도 남기지 않는다 |
 
 `window.__ufo`: `G · plan · tunnels · rests · bridge · LEN · RULES · RESULT_ID · gate · step(n) · run(n)(그리면서) · until(fn) · snap() · stat() · sim() · spawn(e) · press() · release() · pause() · resume()`.
 
@@ -129,12 +130,20 @@ C = 그냥 돌려보내기. 등급 조건은 처음 만날 때 알림으로 보�
 
 | 열쇠 | 내용 |
 |---|---|
-| `escort-ufo-cards` | `{ gumi: { grade: 'S', n: 다녀온 여행 수, visits: [여정 id…], last, at: 기록의 도착 시각 } }` — 같은 여행을 다시 놀아도 n 이 늘지 않는다. r1 자료(n = 받은 횟수)는 읽을 때 `last` 하나를 방문으로 옮긴다. **도착으로 끝난 기록만**(중간 충전 · 주유에서 끝난 구간은 도시 카드 없음) |
+| `escort-ufo-cards` | `{ gumi: { grade: 'S', n: 다녀온 여행 수, visits: [여정 id…], last, at: 기록의 도착 시각 } }` — 같은 여행을 다시 놀아도 n 이 늘지 않는다. r1 자료(n = 받은 횟수)는 읽을 때 `last` 하나를 방문으로 옮긴다. **도착으로 끝난 기록만**(중간 충전 · 주유에서 끝난 구간은 도시 카드 없음). 도시 = 구미 · 강릉(`CITIES`). 공룡 놀이(일기에서 들어온 사람 판)도 도착 도시 상위 카드를 여기에 넣는다 |
 | `escort-ufo-grades` | `{ scoutA: 장수, …, _applied: [놀이 결과 id…] }` — 같은 결과 id 는 두 번 더하지 않는다 |
+| `escort-plays` | `{ [여정 id]: { n: 놀이 횟수(공룡 놀이와 같이 셈), cards: [공룡 'v2:종류등급'…], ufo: { kind, grade } } }` — 일기에서 들어온 사람 판만 n +1 과 대표 `ufo` 를 쓴다(`stampPlay`). 시험 판은 쓰지 않는다. 이 여정의 다른 항목 · 다른 여정은 그대로 둔다 |
 | `escort-ufo-test-cards` · `escort-ufo-test-grades` | 시험 보관함(`?bot&save`) |
 | `ufo-car` · `ufo-len` | 우리 차 색 · 판 길이 |
 
-`escort-plays` · `escort-v2-grades` · `escort-diary-v1` 은 쓰지 않는다. 놀이 결과 id = `기록 id-ufo-r2-벽시계` (벽시계는 이 id 에만 쓰고 판 규칙에는 쓰지 않는다).
+`escort-v2-grades` · `escort-diary-v1` 은 쓰지 않는다. `escort-plays` 는 일기에서 들어온(`from` 이 있는) 사람 판만 쓴다. 놀이 결과 id = `기록 id-ufo-r2-벽시계` (벽시계는 이 id 에만 쓰고 판 규칙에는 쓰지 않는다).
+
+### 11/12 저장 계약(통합 수정 A · D2 · D3)
+
+- **읽기 4상태**(`reward.js` 의 `readStore`): 없음 = 빈 보관함 · 정상 · 손상(원문을 `raw` 에 그대로 두고 덮어쓰지 않음, 실패로 알림) · 접근 불가. 공룡 놀이(`v2/src/diary.js`)도 같은 함수를 쓴다.
+- **한 판의 보관**(`saveRun`): 구성(일기 도장 · 도시 카드 · 도감)마다 결과를 남기고, **다시 보관하기**는 실패한 구성만 다시 한다 — 성공한 도장 +1 · 도시 방문 · 도감 장수를 다시 더하지 않는다. 도장만 실패해도 결과 화면에 적고 단추를 띄운다. 여러 열쇠를 한 번에 쓴다고 가정하지 않는다.
+- **여행 대표 카드**(`escort-plays[여정 id].ufo = { kind, grade }`): 그 여행의 **누적 최고 등급**. 더 높은 등급일 때만 바꾸고(A > B > C), 같은 등급이면 먼저 받은 것을 둔다. 낮은 등급 판 · 카드 0장 판 · 다시 보관하기에도 내려가지 않는다. 옛 저장값에 `ufo` 가 없으면 지어내지 않는다(다음 완주부터 생긴다). 공룡 놀이는 같은 칸의 `cards` 에 `'v2:종류등급'` 누적 목록(중복 없음)을 남긴다.
+- **도감 19칸**(`UFO_SLOTS`): 실제로 받을 수 있는 칸 = 일반 6종(정찰 · 돌진 · 끈적이 · 방패 · 집게 · 큰 우주선) × A · B · C + 구름 고래선 B(고래선은 B 로만 준다). 결과 화면의 칸 수 · 셈과 수집함의 분모가 이 목록을 쓴다(짧은 판 결과 화면은 그 판에 나오는 3종 9칸). 지급 규칙은 그대로이고, 저장된 옛 값(예: 고래선 A/C)은 지우지 않고 셈에서만 뺀다.
 
 ## SDK 준비(코덱스 02-8절 · 기존 전달 계약)
 
@@ -168,6 +177,6 @@ Native 모드는 실제 호스트가 없어 PC 에서 `?host=android` 로 잠금
 ## 합칠 때 고칠 곳(목록만 — 이번에도 고치지 않았다)
 
 - `src/main.js` 놀이 분기 · `validTrip` · `SHELF`, `home.js` 의 `IDS`, `src/source.js` 의 `LOGS` 에 C1 · UFO 판 연결. 공통 여정 공급자(`listJourneys/getJourney`)를 만들면 `ufo/src/journey.js` 를 그것으로 바꾼다.
-- 그림일기 스티커 · 도감(`src/journal.js` · `src/dinobook.js` · `v2/src/diary.js`)이 `escort-ufo-grades` 를 읽게(`_applied` 는 건너뛴다 — `readDex()` 참고).
+- 그림일기 스티커 · 도감(`src/journal.js` · `src/dinobook.js` · `v2/src/diary.js`)이 `escort-ufo-grades` 를 읽게(`_applied` 는 건너뛴다 — `readDex()` 참고). 수집함(`src/collect.js`)은 11/12 부터 `readDex()` 와 `UFO_SLOTS` 로 읽는다.
 - 잠금(`gate.js`)을 앱 공통으로 옮겨 홈 · 일기 · 카드 화면에도.
 - `lab/city-card2/deep.html?city=gumi` 가 `escort-ufo-cards.gumi` 를 읽게.

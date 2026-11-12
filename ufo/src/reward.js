@@ -1,5 +1,6 @@
 // UFO 놀이 보상 (2026-11-11 · r2): 끝까지 지키면(점수와 상관없이 도착하면) 도착 도시의 S급 3D 카드 · UFO 도감(C/B/A).
-// 저장 열쇠는 이 놀이 전용만 쓴다. 공룡 놀이 · 그림일기 열쇠는 건드리지 않는다.
+// 저장 열쇠는 이 놀이 전용만 쓴다. 공룡 도감 · 그림일기 스티커 열쇠는 건드리지 않는다.
+//   예외(11/12): 일기에서 들어온 사람 판은 'escort-plays'[여정 id] 에 도장(n +1)과 대표 카드(ufo = 그 여행의 누적 최고 등급)를 남긴다(stampPlay).
 //   사람 보관함: 'escort-ufo-cards'(도시 카드) · 'escort-ufo-grades'(UFO 도감)
 //   시험 보관함: 'escort-ufo-test-cards' · 'escort-ufo-test-grades' (?bot&save 일 때만 쓴다. 사람 보관함은 시험이 건드리지 않는다)
 //   escort-ufo-cards  = { gumi: { grade: 'S', n: 다녀온 여행 수, visits: [여정 id…], last: 여정 id, at: 기록의 도착 시각(ISO) } }
@@ -20,14 +21,17 @@ export function arrivalISO(log) {
   const d = new Date(`${log.date}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + days);
   return `${d.toISOString().slice(0, 10)}T${clockOf(log, last.t)}:00+09:00`;
 }
-// 읽기: 없음 = 빈 보관함(성공) · 막힘 / 깨짐 = 실패(덮어쓰지 않는다)
-function read(key) {
+// 읽기(11/12 A1): 없음 · 정상 · 손상 · 접근 불가를 나눈다(state). 없음만 빈 보관함(성공)이고, 손상 · 막힘은 실패다 — 원문은 덮어쓰지 않는다(손상이면 raw 에 원문 그대로)
+// 공룡 놀이(v2/src/diary.js)도 이 두 함수로 escort-plays · escort-v2-grades · escort-diary-v1 을 읽고 쓴다
+export function readStore(key) {
   let s;
-  try { s = localStorage.getItem(key); } catch { return { ok: false, why: 'blocked' }; }
-  if (s == null) return { ok: true, v: {} };
-  try { const v = JSON.parse(s); return v && typeof v === 'object' && !Array.isArray(v) ? { ok: true, v } : { ok: false, why: 'corrupt' }; } catch { return { ok: false, why: 'corrupt' }; }
+  try { s = localStorage.getItem(key); } catch { return { ok: false, state: 'blocked', why: 'blocked' }; }
+  if (s == null) return { ok: true, state: 'none', v: {} };
+  try { const v = JSON.parse(s); if (v && typeof v === 'object' && !Array.isArray(v)) return { ok: true, state: 'ok', v }; } catch { /* 아래에서 손상으로 돌려준다 */ }
+  return { ok: false, state: 'corrupt', why: 'corrupt', raw: s };
 }
-function write(key, v) { try { localStorage.setItem(key, JSON.stringify(v)); return { ok: true }; } catch { return { ok: false, why: 'write' }; } }
+export function writeStore(key, v) { try { localStorage.setItem(key, JSON.stringify(v)); return { ok: true }; } catch { return { ok: false, why: 'write' }; } }
+const read = readStore, write = writeStore;
 
 // 도시 카드(구미 아닌 기록이면 card: null). 돌려주는 값: { ok, card, dup, why }
 export function grantCity(log, store = 'user') {
@@ -51,13 +55,26 @@ export function saveDex(grades, resultId, store = 'user') {
   const w = write(KEYS[store].dex, next);
   return w.ok ? { ok: true } : { ok: false, why: w.why };
 }
+// 한 판의 보관(11/12 A2): 구성(도장 · 도시 카드 · 도감)마다 결과를 남긴다. prev = 같은 판의 앞 결과 — 성공한 구성은 다시 부르지 않고 실패한 구성만 다시 한다.
+// 여러 열쇠를 한 번에 쓰는 것으로 가정하지 않는다. 도감은 결과 id(_applied), 도시는 (여정 id, 장소)로도 한 번만 센다.
+// stamp = 일기 도장에 넘길 값({ ufo }) · 도장을 찍지 않는 판(시험 · 일기 밖)은 null. city = 도시 카드를 줄 기록인가
+export function saveRun(prev, { log, grades, resultId, store = 'user', stamp = null, city = false }) {
+  const keep = r => (r?.ok ? r : null), p = prev ?? {};
+  const st = keep(p.stamp) ?? (stamp ? stampPlay(log.id, stamp) : null);
+  return { id: resultId, stamp: st, city: city ? (keep(p.city) ?? grantCity(log, store)) : null, dex: keep(p.dex) ?? saveDex(grades, resultId, store) };
+}
 export function readDex(store = 'user') { const r = read(KEYS[store].dex); if (!r.ok) return null; const { _applied, ...v } = r.v; return v; }
 export const WHY = { blocked: '이 화면에서 보관함을 쓸 수 없어요', corrupt: '보관함 자료가 깨져 있어 덮어쓰지 않았어요', write: '보관함에 쓰지 못했어요(공간이 모자라거나 막혀 있어요)' };
 
+// UFO 도감에서 실제로 받을 수 있는 칸(11/12 D3) = 19개 [종류, 등급]: 일반 6종 × A · B · C(foes.js 의 gradeOf · 정찰선 무리 규칙) + 구름 고래선 B(game.js 의 고래선 지급은 B 하나뿐).
+// 결과 화면과 수집함(src/collect.js)이 칸 수 · 셈에 이 목록을 쓴다. 지급 규칙은 바꾸지 않았다. 저장된 옛 값(예: 고래선 A/C)은 지우지 않고 셈에서만 뺀다
+export const UFO_SLOTS = Object.freeze([...['scout', 'dasher', 'bomber', 'shield', 'tractor', 'mother'].flatMap(k => ['A', 'B', 'C'].map(g => Object.freeze([k, g]))), Object.freeze(['whale', 'B'])]);
+
 // ── 카드 그림 ──
 // 그림 파일(GPT_CLI 로 만든 UFO 카드 그림)이 있는 종류만 여기에 적는다. 없는 종류는 아래 SVG 그림으로 대신한다(없는 파일을 불러 오류를 내지 않는다).
-// 대표가 그림을 확인하기 전에는 비워 둔다. 예: scout: '../assets/cards/ufo/scout.webp'
-export const ART = {};
+// 11/12 대표 승인: Codex 로 만든 7종(lab/ufo-card-art → tools/ufo-cards.py → assets/cards/ufo). 주소는 이 파일 기준이라 어느 화면에서 불러도 맞다
+const ART_DIR = new URL('../../assets/cards/ufo/', import.meta.url);
+export const ART = Object.fromEntries(['scout', 'dasher', 'bomber', 'shield', 'tractor', 'mother', 'whale'].map(k => [k, new URL(`${k}.webp`, ART_DIR).href]));
 const SKY = '<rect width="60" height="84" rx="4" fill="#1b2350"/><circle cx="9" cy="12" r="1" fill="#fff"/><circle cx="49" cy="9" r="1.3" fill="#fff"/><circle cx="52" cy="30" r=".9" fill="#fff"/><circle cx="7" cy="40" r="1.1" fill="#fff"/><circle cx="30" cy="7" r=".8" fill="#fff"/>';
 // 종류마다 게임 모형과 같은 큰 형태(쐐기 · 긴 기수 · 저장통 + 집게 · 굽은 앞판 · 벌어진 두 팔 · 부속 셋 · 고래)
 export function ufoSVG(kind, col) {
@@ -83,8 +100,19 @@ export function cityCardHTML(c, log, note) {
 
 // 놀이 도장(11/12): 일기에서 들어온 UFO 판도 공룡 놀이와 같은 놀이 횟수(escort-plays)에 1을 더한다 → 일기 한 장에 도장이 찍힌다.
 // 옛 값(숫자)도 읽고, 이 여정의 다른 항목(cards 등)은 그대로 둔다. 깨진 보관함은 덮어쓰지 않는다.
-export function stampPlay(id) {
+// extra(11/12): 첫 화면 UFO 카드용 대표 카드 { ufo: { kind, grade } }. 값이 없으면(잡은 카드 없음) 전에 남긴 것을 지우지 않는다
+// 대표 카드(11/12 D2): 그 여행의 누적 최고 등급만 남긴다. 새 카드가 더 높은 등급일 때만 바꾸고(A > B > C), 같거나 낮으면 먼저 받은 것을 그대로 둔다
+const RANK = { A: 3, B: 2, C: 1 };
+export function betterUfo(prev, next) {
+  const rp = RANK[prev?.grade] ?? 0, rn = RANK[next?.grade] ?? 0;
+  return rn > rp ? { kind: next.kind, grade: next.grade } : prev;
+}
+export function stampPlay(id, extra = {}) {
   const r = read('escort-plays'); if (!r.ok) return { ok: false, why: r.why };
   const old = r.v[id], cur = typeof old === 'number' ? { n: old } : (old && typeof old === 'object' ? old : {});
-  return write('escort-plays', { ...r.v, [id]: { ...cur, n: (Number(cur.n) || 0) + 1 } });
+  const add = Object.fromEntries(Object.entries(extra ?? {}).filter(([, v]) => v != null));
+  if (add.ufo) add.ufo = betterUfo(cur.ufo, add.ufo);
+  const next = { ...cur, ...add, n: (Number(cur.n) || 0) + 1 };
+  const w = write('escort-plays', { ...r.v, [id]: next });
+  return w.ok ? { ok: true, n: next.n, ufo: next.ufo ?? null } : w;
 }

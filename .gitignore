@@ -2,3 +2,6 @@ node_modules/
 .claude/
 BAK/
 assets/raw/
+
+# 파이썬 실행 부산물
+__pycache__/

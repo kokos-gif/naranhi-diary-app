@@ -1,12 +1,17 @@
-// 새 첫 화면의 3D 무대. 카드가 주인공이다: 여행마다 "안쪽 깊이 카드" 한 장, 기울이면 홀로그램 빛이 흐르고,
-// "카드 안으로 들어가 놀기"를 누르면 카메라가 카드의 창을 지나 들어간 뒤 놀이 화면으로 넘어간다.
-// 원리: 창 모양을 스텐실에 찍고, 안쪽 판들은 그 자리에만 그린다(lab/city-card-3d 와 같음).
+// 첫 화면(11/12 재구성 · 대표 결정): 지도 위에 카드 3장이 뜬다.
+// 바탕 = 지도(home/map.html?embed — 가장 완성도 높은 화면), 그 위 = 3D 무대. 메뉴는 지도 · 앨범 · 수집함.
+// 앞 3장 = 수집 3종: 관광지(여행) 카드 · 공룡 카드 · UFO 카드. 공룡 · UFO 카드는 그 여행에서 잠깐 놀이를 하면 생기고, 그 전에는 실루엣이다.
+// 카드는 모두 "안쪽 깊이 카드": 창 모양을 스텐실에 찍고, 안쪽 판들은 그 자리에만 그린다(lab/city-card-3d 와 같음).
+// 놀이 단추를 누르면 카메라가 그 카드의 창을 지나 들어간 뒤 놀이 화면으로 넘어간다.
 import * as THREE from '../vendor/three.module.js';
 import { cityOf } from '../ufo/src/reward.js';   // 상위 카드의 도시(11/12)
 import { arrivedAtEnd } from '../ufo/src/journey.js';   // 상위 카드는 도착(주차)까지 간 기록만 — 두 놀이와 같은 판정(11/12 코드리뷰)
 import { loadLog } from '../src/source.js';
 import { chips, seatsSvg, seatCount } from '../src/proof.js';   // 오늘의 자리표(11/12 "차가 기록한다")
+import { DINOS, GRADES } from '../src/dinobook.js';
+import { tripIds } from '../src/trips.js';   // 공개 기록 목록(코덱스 C1) — 지도 · 앨범과 같은 목록
 import { makeTripWorld } from './trip-world.js';
+import { stickerLayers, stickerBack } from './sticker-card.js';
 
 const TAU = Math.PI * 2, FOV = 30, DCAM = 2.6, HOR = 0.05, WIN_W = 0.93, WIN_H = 1.33, CAMZ = 5.4;
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), mix = (a, b, t) => a + (b - a) * t;
@@ -50,7 +55,7 @@ const world = makeTripWorld({ THREE, addLayer, tex, inner, DCAM, HOR, WIN_W, WIN
 
 // ── 홀로그램: 유리 면 위를 흐르는 무지개 띠 · 가는 빗금 · 반짝이(기울기에 따라 움직인다)
 const RAINBOW = 'vec3 rb(float t) { return 0.5 + 0.5 * cos(6.2831 * (t + vec3(0.0, 0.33, 0.67))); }';
-const holoMat = ref => (ref ? m => inner(m, ref) : m => Object.assign(m, { depthWrite: false }))(new THREE.ShaderMaterial({
+const holoMat = ref => inner(new THREE.ShaderMaterial({
   transparent: true, blending: THREE.AdditiveBlending, uniforms: { uTime: { value: 0 }, uTilt: { value: new THREE.Vector2() } },
   vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
   fragmentShader: `varying vec2 vUv; uniform float uTime; uniform vec2 uTilt; ${RAINBOW}
@@ -65,7 +70,7 @@ const holoMat = ref => (ref ? m => inner(m, ref) : m => Object.assign(m, { depth
       float tw = step(0.986, h) * (0.5 + 0.5 * sin(uTime * 3.0 + h * 40.0)) * smoothstep(0.5, 0.0, w);
       gl_FragColor = vec4(col * a + vec3(tw) * 0.6, 1.0);
     }`,
-}));
+}), ref);
 // ── 테두리: 보는 각도에 따라 색이 도는 금속(홀로그램 박)
 const frameMat = base => new THREE.ShaderMaterial({
   uniforms: { uTime: { value: 0 }, uBase: { value: new THREE.Color(base) } },
@@ -79,194 +84,268 @@ const frameMat = base => new THREE.ShaderMaterial({
     }`,
 });
 
-function makeCard(trip, i) {
-  const card = { ref: i + 1, trip, group: new THREE.Group(), inner: [], x: 0, y: 0, z: 0, s: 1, ry: 0, rx: 0 };
+// 깊이 카드 한 장: 두께 있는 틀 · 창(스텐실) · 뒷면 · 안쪽 판(build 가 채운다) · 유리 홀로그램 · 뒤 빛무리
+function makeDeepCard(ref, { build, back, frame = 0xd9d6e6, trip = null }) {
+  const card = { ref, trip, group: new THREE.Group(), inner: [], x: 0, y: 0, z: 0, s: 1, ry: 0, rx: 0, P: { night: false } };
   const outer = rrPath(new THREE.Shape(), 1.0, 1.4, 0.075); outer.holes.push(rrPath(new THREE.Path(), WIN_W, WIN_H, 0.05));
   const fg = new THREE.ExtrudeGeometry(outer, { depth: 0.04, bevelEnabled: true, bevelThickness: 0.008, bevelSize: 0.008, bevelSegments: 3, curveSegments: 12 });
   fg.translate(0, 0, -0.026);
-  card.frame = new THREE.Mesh(fg, frameMat(0xd9d6e6)); card.group.add(card.frame);
+  card.frame = new THREE.Mesh(fg, frameMat(frame)); card.group.add(card.frame);
   const hole = new THREE.ShapeGeometry(rrPath(new THREE.Shape(), WIN_W, WIN_H, 0.05), 12);
   const mask = new THREE.Mesh(hole, new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: true, stencilWrite: true, stencilRef: card.ref, stencilFunc: THREE.AlwaysStencilFunc, stencilZPass: THREE.ReplaceStencilOp }));
   mask.renderOrder = 1; card.group.add(mask);                          // 창이 깊이를 남겨야 뒤에 줄 선 카드의 그림이 앞 카드 창을 덮지 않는다
-  const bt = new THREE.CanvasTexture(world.drawBack(trip)); bt.colorSpace = THREE.SRGBColorSpace; bt.anisotropy = 8;
+  const bt = new THREE.CanvasTexture(back); bt.colorSpace = THREE.SRGBColorSpace; bt.anisotropy = 8;
   const bgeo = hole.clone(), uv = bgeo.attributes.uv, pp = bgeo.attributes.position;
   for (let n = 0; n < uv.count; n++) uv.setXY(n, 0.5 - pp.getX(n) / WIN_W, pp.getY(n) / WIN_H + 0.5);
-  const back = new THREE.Mesh(bgeo, new THREE.MeshBasicMaterial({ map: bt, side: THREE.BackSide })); back.position.z = -0.012; card.group.add(back);
-  world.build(card, trip);
+  const backMesh = new THREE.Mesh(bgeo, new THREE.MeshBasicMaterial({ map: bt, side: THREE.BackSide })); backMesh.position.z = -0.012; card.group.add(backMesh);
+  build(card);
   card.holo = new THREE.Mesh(new THREE.PlaneGeometry(WIN_W, WIN_H), holoMat(card.ref)); card.holo.position.z = 0.002; card.holo.renderOrder = 60;
   card.group.add(card.holo); card.inner.push(card.holo.material);
-  // 카드 뒤의 빛무리
+  const night = !!card.P?.night;
   const glow = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 3.6), new THREE.MeshBasicMaterial({ transparent: true, blending: THREE.AdditiveBlending, depthWrite: false,
-    map: tex(128, 128, ctx => { const g = ctx.createRadialGradient(64, 64, 8, 64, 64, 64); g.addColorStop(0, card.P.night ? 'rgba(200,90,200,0.55)' : 'rgba(90,200,255,0.5)'); g.addColorStop(0.5, card.P.night ? 'rgba(255,120,120,0.16)' : 'rgba(120,255,210,0.14)'); g.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = g; ctx.fillRect(0, 0, 128, 128); }) }));
+    map: tex(128, 128, ctx => { const g = ctx.createRadialGradient(64, 64, 8, 64, 64, 64); g.addColorStop(0, night ? 'rgba(200,90,200,0.5)' : 'rgba(90,200,255,0.45)'); g.addColorStop(0.5, night ? 'rgba(255,120,120,0.14)' : 'rgba(120,255,210,0.12)'); g.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = g; ctx.fillRect(0, 0, 128, 128); }) }));
   glow.position.z = -0.35; glow.renderOrder = -1; card.glow = glow; card.group.add(glow);
   scene.add(card.group);
   return card;
 }
+function dropCard(card) {
+  scene.remove(card.group);
+  card.group.traverse(o => {
+    o.geometry?.dispose();
+    const m = o.material; if (!m) return;
+    m.map?.dispose();
+    if (m.uniforms) for (const u of Object.values(m.uniforms)) if (u.value?.isTexture) u.value.dispose();
+    m.dispose();
+  });
+}
 
-// ── 완성 카드(lab/city-card2)를 그대로 쓰는 일반 카드: 앞면 = 완성 그림(밤바다 포일 / 동해 티켓), 뒷면 = 그 여정의 기록 지도
-const STYLE = { foil: { draw: 'drawNightCity', back: { paper: '#0d0e13', ink: '#c9cddd', dark: true }, edge: 0x0d0e13, night: true, name: '밤바다 포일' },
-  ticket: { draw: 'drawTicketCity', back: { paper: '#f6f3ea', ink: '#0a0a0f' }, edge: 0xf6f3ea, night: false, name: '동해 티켓' } };
-const STYLE_KEY = 'escort-card-style';                              // 보는 취향일 뿐이다. 카드나 기록은 바뀌지 않는다
-const savedStyle = () => { try { return localStorage.getItem(STYLE_KEY) === 'ticket' ? 'ticket' : 'foil'; } catch { return 'foil'; } };
+// ── 관광지(여행) 카드 ①: 완성된 도시 깊이 카드(lab/city-card2 — 강릉 등)의 풍경. 유리 면 인쇄는 앱용 사본(home/deep-world-app.js)
+//    뒷면은 앱이 정규화한 기록(일기와 같은 줄기)으로 그린다 — lab 시안의 demo.legs 뒷면(날씨 · 근거가 일기와 달랐다)은 쓰지 않는다(코덱스 C2)
 async function cityKit(id) {
   const dir = new URL('../lab/city-card2/', import.meta.url), get = f => import(new URL(f, dir));
-  const [{ CITIES }, dc, dr, { makeRouteBack }, { journeyOf }, { ROUTE }, { BASE }] = await Promise.all([get('cities.js'), get('draw-city.js'), get('draw.js'), get('back.js'), get('trip.js'), get(`route-seoul-${id}.js`), get(`basemap-seoul-${id}.js`)]);
-  return { city: CITIES.find(c => c.id === id), dc, dr, makeRouteBack, journeyOf, ROUTE, BASE };
+  const [{ CITIES }, dr, { makeWorld }, { DEEP }] = await Promise.all([get('cities.js'), get('draw.js'), import('./deep-world-app.js'), get('deep-cities.js')]);
+  const city = CITIES.find(c => c.id === id), sceneSpec = DEEP[id];
+  if (!city || !sceneSpec) return null;
+  return { city, dr, sceneSpec, buildWorld: makeWorld({ THREE, addLayer, inner, DCAM, WIN_W, WIN_H }) };
 }
-function makeFlatCard(trip, i, kit) {
-  const card = { ref: 0, flat: true, trip, group: new THREE.Group(), inner: [], x: 0, y: 0, z: 0, s: 1, ry: 0, rx: 0, P: { night: true }, style: null };
-  const shape = rrPath(new THREE.Shape(), 1.0, 1.4, 0.06), face = new THREE.ShapeGeometry(shape, 12), rear = face.clone();
-  for (const [g, flip] of [[face, false], [rear, true]]) { const uv = g.attributes.uv, pp = g.attributes.position; for (let n = 0; n < uv.count; n++) uv.setXY(n, flip ? 0.5 - pp.getX(n) : pp.getX(n) + 0.5, pp.getY(n) / 1.4 + 0.5); }
-  const edge = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: 0.014, bevelEnabled: false, curveSegments: 12 }), new THREE.MeshBasicMaterial({ color: 0x0d0e13 })); edge.position.z = -0.007;
-  const front = new THREE.Mesh(face, new THREE.MeshBasicMaterial()); front.position.z = 0.0076;
-  const back = new THREE.Mesh(rear, new THREE.MeshBasicMaterial({ side: THREE.BackSide })); back.position.z = -0.0076;
-  card.holo = new THREE.Mesh(face, holoMat(null)); card.holo.position.z = 0.0082; card.holo.renderOrder = 60;
-  const glowTex = night => tex(128, 128, ctx => { const g = ctx.createRadialGradient(64, 64, 8, 64, 64, 64); g.addColorStop(0, night ? 'rgba(213,188,131,0.42)' : 'rgba(255,110,170,0.45)'); g.addColorStop(0.5, night ? 'rgba(90,140,255,0.14)' : 'rgba(60,210,200,0.16)'); g.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = g; ctx.fillRect(0, 0, 128, 128); });
-  card.glow = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 3.6), new THREE.MeshBasicMaterial({ transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })); card.glow.position.z = -0.35; card.glow.renderOrder = -1;
-  card.group.add(card.glow, edge, front, back, card.holo);
-  const record = kit.journeyOf(trip.lg.demo.legs);
-  const canvasTex = cv => { const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
-  card.paint = style => {                                           // 모양만 갈아 끼운다(같은 카드 · 같은 기록)
-    const S = STYLE[style]; kit.dr.setMode('color'); kit.dr.setGradeLetter('C');
-    for (const [mesh, cv] of [[front, kit.dc[S.draw](kit.city)], [back, kit.makeRouteBack(kit.city, kit.ROUTE, kit.BASE, record)(S.back)()]]) { mesh.material.map?.dispose(); mesh.material.map = canvasTex(cv); mesh.material.needsUpdate = true; }
-    card.glow.material.map?.dispose(); card.glow.material.map = glowTex(S.night); card.glow.material.needsUpdate = true;
-    edge.material.color.set(S.edge); card.style = style; card.P = { night: S.night };
-  };
-  card.paint(savedStyle());
-  scene.add(card.group);
-  return card;
+const kits = new Map();
+const kitOf = id => { if (!kits.has(id)) kits.set(id, cityKit(id).catch(() => null)); return kits.get(id); };
+function arrivalHour(lg) { const [h, m] = String(lg.start ?? '12:00').split(':').map(Number); return (((h * 60 + m + (Number(lg.durationMin) || 0)) / 60) % 24 + 24) % 24; }
+function makeCityCard(ref, t, kit, owned) {
+  const pals = kit.sceneSpec.pals, hr = arrivalHour(t.lg), base = (hr >= 6 && hr < 18) || !pals[1] ? pals[0] : pals[1];   // 도착 시각이 낮이면 낮 그림, 밤이면 밤 그림
+  const P = { ...base, owned: !!owned };   // 상위 카드를 실제로 받았을 때만 유리 면에 S 등급 · 일련번호(코덱스 D1)
+  kit.dr.setMode('color');
+  return makeDeepCard(ref, { trip: t, frame: P.frame, back: world.drawBack(t), build: c => { c.P = P; kit.buildWorld(c, P, kit.city, kit.sceneSpec); } });
+}
+// ── 관광지(여행) 카드 ②: 완성 카드가 없는 길은 기록으로 그린 여행 카드(home/trip-world.js)
+const makeTripCard = (ref, t) => makeDeepCard(ref, { trip: t, back: world.drawBack(t), build: c => world.build(c, t) });
+
+// ── 공룡 · UFO 카드: 그 여행에서 잠깐 놀이로 받은 카드(없으면 실루엣)
+const RANK = { A: 3, B: 2, C: 1 }, GRADE_KO = Object.fromEntries(GRADES), DINO_OF = new Map(DINOS.map(d => [d.kind, d]));
+const UFO_NAME = { scout: '정찰선', dasher: '돌진선', bomber: '끈적이선', shield: '방패선', tractor: '집게선', mother: '큰 우주선', whale: '구름 고래선' };
+const readJSON = key => { try { const v = JSON.parse(localStorage.getItem(key) || '{}'); return v && typeof v === 'object' ? v : {}; } catch { return {}; } };
+// 그 여행에서 공룡 놀이로 받은 카드의 **누적 최고 등급**(코덱스 D2). v2/src/diary.js 가 escort-plays[여행].cards 에 'v2:<종류><등급>' 을 중복 없이 쌓는다.
+// 같은 등급이면 먼저 받은 것. 일기 스티커(최대 3장, 아이가 고른 장식)는 대표를 고르는 데 쓰지 않고 건드리지도 않는다
+function dinoOf(id) {
+  const list = readJSON('escort-plays')[id]?.cards; if (!Array.isArray(list)) return null;
+  let best = null;
+  for (const s of list) { const m = /^v2:([a-z]+)([ABC])$/.exec(String(s)); if (m && DINO_OF.has(m[1]) && (!best || RANK[m[2]] > RANK[best.grade])) best = { kind: m[1], grade: m[2] }; }
+  return best && { ...best, d: DINO_OF.get(best.kind) };
+}
+function ufoOf(id) {                                                   // UFO 놀이가 그 여정에 남긴 대표 카드(ufo/src/reward.js 의 stampPlay → escort-plays[id].ufo)
+  const u = readJSON('escort-plays')[id]?.ufo;
+  return u && UFO_NAME[u.kind] && RANK[u.grade] ? { kind: u.kind, grade: u.grade } : null;
+}
+const imgs = new Map();
+const loadImg = url => { if (!imgs.has(url)) imgs.set(url, new Promise(res => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = url; })); return imgs.get(url); };
+const asset = p => new URL(`../assets/cards/${p}`, import.meta.url).href;
+const seedOf = s => [...s].reduce((a, ch) => (Math.imul(a, 31) + ch.charCodeAt(0)) | 0, 7);
+function makeStickerCard(ref, kind, t, img, got) {
+  const name = !got ? '' : kind === 'dino' ? got.d.short : UFO_NAME[got.kind];
+  const gradeText = got ? (kind === 'dino' ? `${GRADE_KO[got.grade]} 카드` : `${got.grade}급`) : null;
+  const o = { img, locked: !got, name, grade: got?.grade, gradeText, sub: `${t.lg.to} 가는 길 · ${t.lg.date.replaceAll('-', '.')}`, seed: seedOf(t.id + kind) };
+  return makeDeepCard(ref, { trip: t, frame: kind === 'ufo' ? 0xb8c4ff : 0xf2d6e6, back: stickerBack(kind, `${t.lg.from} → ${t.lg.to}`),
+    build: c => { c.P = { night: kind === 'ufo' }; for (const s of stickerLayers(kind, o)) addLayer(c, s.d, s.ext, s.ppu, s.draw, s); } });
+}
+async function buildSet(t) {
+  const kit = t.lg.demo ? await kitOf(t.lg.demo.city) : null;
+  const dino = dinoOf(t.id), ufo = ufoOf(t.id);
+  const [dImg, uImg] = await Promise.all([loadImg(asset(`v2/${dino ? dino.d.art : 'trex'}-sticker.webp`)), loadImg(asset(`ufo/${ufo ? ufo.kind : 'scout'}-sticker.webp`))]);
+  const place = kit ? makeCityCard(1, t, kit, upperOf(t).got) : makeTripCard(1, t);
+  return { t, dino, ufo, cards: [place, makeStickerCard(2, 'dino', t, dImg, dino), makeStickerCard(3, 'ufo', t, uImg, ufo)] };
 }
 
 // ───────────────────────── 자료 ─────────────────────────
-const IDS = ['G1', 'A1', 'B1'];   // G1 = 서울 → 강릉 시연 여정(완성 카드). 평택 두 건은 완성 카드가 없어 대체 그림으로 둔다
+const IDS = tripIds();   // G1 = 서울 → 강릉 시연 여정(완성 카드). 평택 두 건은 기록으로 그린 여행 카드
 // Canvas에 찍은 글자는 글꼴이 나중에 도착해도 바뀌지 않으므로 먼저 준비한다.
 const [logs] = await Promise.all([
   Promise.all(IDS.map(id => loadLog(id).catch(() => null))),
   document.fonts ? Promise.all([400, 700, 900].map(weight => document.fonts.load(`${weight} 16px "Pretendard"`))).catch(() => {}) : Promise.resolve(),
 ]);
 const trips = logs.map((lg, i) => lg && { id: IDS[i], lg, no: i + 1 }).filter(Boolean);
-const kits = new Map();
-for (const t of trips) if (t.lg.demo && !kits.has(t.lg.demo.city)) kits.set(t.lg.demo.city, await cityKit(t.lg.demo.city).catch(() => null));
-const cards = trips.map((t, i) => (t.lg.demo && kits.get(t.lg.demo.city) ? makeFlatCard(t, i, kits.get(t.lg.demo.city)) : makeCard(t, i)));
-// 자리: 0 = 앞(크게), 1 = 뒤에서 비스듬히 기다리는 다음 카드
-const SLOT = [{ x: -1.36, y: -0.03, z: 0, s: 1.3, ry: 0.2 }, { x: -0.16, y: -0.2, z: -1.1, s: 0.86, ry: -0.5 }, { x: -0.5, y: -0.36, z: -2.1, s: 0.7, ry: -0.6 }];
+const KINDS = [['place', '관광지'], ['dino', '공룡'], ['ufo', 'UFO']];
+// 자리: 0 = 앞(크게, 지도 오른쪽 동해 위), 1 = 뒤 왼쪽 아래, 2 = 뒤 오른쪽 위
+const SLOT = [{ x: 0.39, y: -0.08, z: 0, s: 1.04, ry: -0.22 }, { x: -0.02, y: -0.3, z: -0.9, s: 0.82, ry: 0.42 }, { x: 0.78, y: 0.46, z: -1.7, s: 0.76, ry: -0.5 }];
 
-// ───────────────────────── 화면 글자(오른쪽 정보 판) ─────────────────────────
-const requestedTrip = new URLSearchParams(location.search).get('trip');
-const st = { focus: Math.max(0, trips.findIndex(trip => trip.id === requestedTrip)), dive: 0, flip: false, px: 0, py: 0, pose: null, go: null };
-let diveTimer = 0;
+// ───────────────────────── 상태 · 바탕 지도 ─────────────────────────
+const q = new URLSearchParams(location.search);
+const memo = (() => { try { return JSON.parse(sessionStorage.getItem('home-focus') || 'null'); } catch { return null; } })();   // 놀이에서 돌아오면 보던 카드부터
+const tripIdx = Math.max(0, trips.findIndex(t => t.id === (q.get('trip') ?? memo?.trip)));
+const cardIdx = Math.max(0, KINDS.findIndex(([k]) => k === (q.get('card') ?? (memo?.trip === trips[tripIdx]?.id ? memo?.card : null))));
+const st = { trip: tripIdx, focus: cardIdx, dive: 0, flip: false, px: 0, py: 0, pose: null, go: null };
+let set = null, cards = [], ticket = 0, diveTimer = 0;
+const mapEl = $('mapBg');
+const M = () => { try { return mapEl?.contentWindow?.__embed ?? null; } catch { return null; } };   // 같은 출처라 지도 창의 손잡이를 바로 부른다
+addEventListener('message', e => { if (e.source === mapEl?.contentWindow && e.data?.type === 'map-ready' && trips[st.trip]) M()?.focus(trips[st.trip].id); });
+
 function enterGame() {
   if (!st.go) return;
   const url = st.go; st.go = null;
   clearTimeout(diveTimer); diveTimer = 0;
   location.href = url;
 }
-function barsOf(s) {
-  const seg = []; let h = 2166136261, x = 0;
-  for (let i = 0; x < 100; i++) {
-    h = Math.imul(h ^ s.charCodeAt(i % s.length), 16777619) >>> 0;
-    const w = 0.8 + (h >>> 29) * 0.45, g = 0.9 + ((h >>> 25) & 7) * 0.3;
-    seg.push(`var(--ink) ${x.toFixed(1)}% ${(x + w).toFixed(1)}%`, `transparent ${(x + w).toFixed(1)}% ${(x + w + g).toFixed(1)}%`); x += w + g;
-  }
-  return `linear-gradient(90deg, ${seg.join(', ')})`;
-}
 // 상위 카드(11/12 대표): 잠깐 놀이(공룡 · UFO)를 끝까지 하면 도착 도시의 상위 카드를 받는다. 보관함은 UFO 놀이의 도시 카드 보관함(escort-ufo-cards) 하나를 같이 쓴다.
 // 일기 한 장(기록)에는 등급을 붙이지 않는다 — 등급은 놀이로 모으는 카드에만 있다.
-function paintUpper(t) {
-  const el = $('pUpper'), c = cityOf(t.lg);
+function upperOf(t) {
+  const c = cityOf(t.lg);
   let got = false;
   if (c) try { const v = JSON.parse(localStorage.getItem('escort-ufo-cards') || '{}'); got = Array.isArray(v?.[c.key]?.visits) && v[c.key].visits.includes(t.lg.id ?? t.id); } catch { /* 못 읽으면 안 받은 것으로 보인다 */ }
-  el.classList.toggle('got', got);
-  el.textContent = !c ? '이 길의 상위 카드는 아직 준비 중이에요' : got ? `${c.name} 상위 카드를 받았어요`
-    : !arrivedAtEnd(t.lg) ? `중간 정차에서 끝난 기록이라 ${c.name} 상위 카드는 도착한 뒤에 받아요` : `잠깐 놀이를 끝까지 하면 ${c.name} 상위 카드`;
+  return { c, got };
 }
+function upperLine(t) {
+  const { c, got } = upperOf(t);
+  return { got, text: !c ? '차가 기록한 하루가 일기 한 장이 됐어요' : got ? `★ ${c.name} 상위 카드를 받았어요`
+    : !arrivedAtEnd(t.lg) ? `중간 정차에서 끝난 기록이라 ${c.name} 상위 카드는 도착한 뒤에 받아요` : `잠깐 놀이를 끝까지 하면 ${c.name} 상위 카드` };
+}
+const btn = (id, label, small, main) => `<button id="${id}" class="btn${main ? ' main' : ''}" type="button">${label}${small ? `<small>${small}</small>` : ''}</button>`;
 function fill() {
   if (!trips.length) {
-    $('pNo').textContent = '일기 한 장';
-    $('pRoute').textContent = '';
-    $('pTitle').textContent = '읽기 실패';
-    $('pLead').textContent = '여행 기록을 다시 불러와 주세요.';
-    $('pFacts').replaceChildren(); $('pSeats').replaceChildren();
-    $('count').textContent = '0 / 0';
-    for (const id of ['prev', 'next', 'btnDiary', 'btnFlip', 'btnUfo']) $(id).disabled = true;
-    $('btnDive').textContent = '다시 불러오기';
+    $('pNo').textContent = '일기 한 장'; $('pRoute').textContent = ''; $('pTitle').textContent = '읽기 실패';
+    $('pFacts').replaceChildren(); $('pSeats').replaceChildren(); $('kinds').replaceChildren();
+    $('kState').textContent = '여행 기록을 다시 불러와 주세요.'; $('count').textContent = '0 / 0';
+    $('acts').innerHTML = btn('btnReload', '다시 불러오기', '', true);
+    $('prev').disabled = $('next').disabled = true;
     return;
   }
-  const { lg, no } = trips[st.focus], minutes = Math.round(lg.durationMin), h = Math.floor(minutes / 60), m = minutes % 60, num = String(no).padStart(3, '0');
+  const t = trips[st.trip], lg = t.lg, minutes = Math.round(lg.durationMin), h = Math.floor(minutes / 60), m = minutes % 60;
   $('pNo').textContent = `${Number(lg.date.slice(5, 7))}월 ${Number(lg.date.slice(8, 10))}일의 일기`;   // 11/12 브랜드: 여행 카드 → 일기 한 장(실제 날짜로 부른다)
-  $('navDiary').href = `./index.html?shelf&trip=${trips[st.focus].id}`;
+  $('navDiary').href = `./index.html?shelf&trip=${t.id}`;
   $('pRoute').textContent = `${lg.from}  →  ${lg.to}`;
   $('pTitle').textContent = lg.to;
-  $('pLead').textContent = lg.date.replaceAll('-', '.');
   const facts = [['출발', lg.start], ['걸린 시간', `${h ? h + '시간 ' : ''}${m}분`], ['거리', `${Math.round(lg.totalKm)} km`]];
   $('pFacts').innerHTML = facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('');
-  $('pSeats').innerHTML = lg.seats ? `${seatsSvg(lg.seats, 'home')}<p><b>함께 탄 자리 ${seatCount(lg.seats)} / ${lg.seats.length}</b>${chips('car')}</p>` : '';
-  // 인쇄 띠: 적는 값은 전부 이 기록의 실제 값이고, 막대 무늬는 기록 ID로 정해진다(같은 여행 = 같은 무늬)
-  $('pCode').textContent = `${num} · ${lg.date.replaceAll('-', '.')} · ${lg.start} · ${Math.round(lg.totalKm)} km`;
-  $('pBars').style.background = barsOf(`${trips[st.focus].id}|${lg.date}|${lg.start}`);
-  $('pSerial').textContent = `이동 기록 · ${trips[st.focus].id}`;
-  $('bgNum').textContent = lg.date.slice(5).replace('-', '·');
-  $('count').innerHTML = `<b>${String(st.focus + 1).padStart(2, '0')}</b> / ${String(trips.length).padStart(2, '0')}`;
-  $('btnFlip').textContent = st.flip ? '표지 보기' : '이동 기록 보기';
-  $('btnReplay').hidden = trips[st.focus].id !== 'G1';   // 경로 다시 보기(lab/route-recap)는 서울 → 강릉 기록만 있다
-  paintUpper(trips[st.focus]);
-  $('btnStyle').hidden = !cards[st.focus].flat; if (cards[st.focus].flat) $('btnStyle').textContent = `표지 꾸미기 · ${STYLE[cards[st.focus].style].name}`;
+  $('pSeats').innerHTML = lg.seats ? `${seatsSvg(lg.seats, 'home')}<p><b>함께 탄 자리 ${seatCount(lg.seats)} / ${lg.seats.length}</b>${chips('car')}</p>`
+    : lg.synthetic ? '' : '<p><b>함께 탄 자리</b><small>차에서 받지 못했어요</small></p>';   // 실제 기록의 좌석 누락은 지어 채우지 않는다(코덱스 C4)
+  $('pSerial').textContent = `이동 기록 · ${t.id}`;
+  $('count').innerHTML = `<b>${String(st.trip + 1).padStart(2, '0')}</b> / ${String(trips.length).padStart(2, '0')}`;
   $('prev').disabled = $('next').disabled = trips.length < 2;
-  document.body.dataset.mood = cards[st.focus].P.night ? 'dusk' : 'day';
+  // 수집 3종 칩: 누르면 그 카드가 앞으로 온다. 공룡 · UFO 는 받았는지 함께 보인다
+  const has = { place: true, dino: !!set?.dino, ufo: !!set?.ufo };
+  $('kinds').innerHTML = KINDS.map(([k, ko], i) => `<button type="button" class="kind${i === st.focus ? ' on' : ''}${has[k] ? ' has' : ''}" data-i="${i}" aria-pressed="${i === st.focus}">${ko}<small>${k === 'place' ? '이 여행' : has[k] ? '받음' : '놀이로 받기'}</small></button>`).join('');
+  const kind = KINDS[st.focus][0], up = upperLine(t);
+  $('kState').classList.toggle('got', kind === 'place' ? up.got : has[kind]);
+  if (kind === 'place') {
+    $('kState').textContent = up.text;
+    $('acts').innerHTML = btn('btnDiary', '일기 펼치기', '차가 기록한 하루', true) + btn('btnFlip', st.flip ? '표지 보기' : '이동 기록 보기') + (t.id === 'G1' ? btn('btnReplay', '경로 다시 보기') : '');   // 경로 다시 보기(lab/route-recap)는 서울 → 강릉 기록만 있다
+  } else if (kind === 'dino') {
+    $('kState').textContent = set?.dino ? `${set.dino.d.short} · ${GRADE_KO[set.dino.grade]} 카드 — 이 여행의 공룡 놀이에서 받았어요` : '정차 중에 공룡 놀이를 하면 이 자리에 공룡 카드가 생겨요';
+    $('acts').innerHTML = btn('btnDive', set?.dino ? '공룡 놀이 한 번 더' : '공룡 놀이', set?.dino ? '주차 중 · 약 2분' : '잠깐 놀이 · 주차 중 · 약 2분', true) + btn('btnCollect', '수집함에서 보기');
+  } else {
+    $('kState').textContent = set?.ufo ? `${UFO_NAME[set.ufo.kind]} · ${set.ufo.grade}급 — 이 여행의 UFO 놀이에서 받았어요` : '정차 중에 UFO 놀이로 우리 차를 지키면 이 자리에 UFO 카드가 생겨요';
+    $('acts').innerHTML = btn('btnUfo', set?.ufo ? 'UFO 놀이 한 번 더' : 'UFO 놀이', '잠깐 놀이 · 주차 중', true) + btn('btnCollect', '수집함에서 보기');
+  }
+  document.body.dataset.mood = cards[st.focus]?.P?.night ? 'dusk' : 'day';
 }
 function rememberFocus() {
   if (!trips.length) return;
-  const url = new URL(location.href); url.searchParams.set('trip', trips[st.focus].id);
+  const url = new URL(location.href); url.searchParams.set('trip', trips[st.trip].id); url.searchParams.delete('card');
   history.replaceState(history.state, '', url);
+  try { sessionStorage.setItem('home-focus', JSON.stringify({ trip: trips[st.trip].id, card: KINDS[st.focus][0] })); } catch { /* 저장 못 해도 진행 */ }
 }
 const setFocus = i => {
-  if (!trips.length || st.dive || !Number.isFinite(i)) return;
-  st.focus = ((Math.trunc(i) % trips.length) + trips.length) % trips.length;
-  st.flip = false; fill(); rememberFocus();
+  if (!cards.length || st.dive || !Number.isFinite(i)) return;
+  st.focus = ((Math.trunc(i) % 3) + 3) % 3; st.flip = false; fill(); rememberFocus();
 };
-$('prev').addEventListener('click', () => setFocus(st.focus - 1));
-$('next').addEventListener('click', () => setFocus(st.focus + 1));
-$('btnFlip').addEventListener('click', () => { if (!trips.length || st.dive) return; st.flip = !st.flip; fill(); });
-$('btnStyle').addEventListener('click', () => {
-  const c = cards[st.focus]; if (!c?.flat || st.dive) return;
-  const next = c.style === 'foil' ? 'ticket' : 'foil'; c.paint(next); try { localStorage.setItem(STYLE_KEY, next); } catch { /* 저장소를 못 써도 진행 */ }
-  fill();
-});
-$('btnDiary').addEventListener('click', () => { if (!trips.length || st.dive) return; rememberFocus(); location.href = `./index.html?diary=${trips[st.focus].id}`; });
-$('btnUfo').addEventListener('click', () => {   // 잠깐 놀이 둘째 판(11/12 대표: 우리 차 지키기 놀이 = 미니게임)
+async function setTrip(i, focus = 0) {
   if (!trips.length || st.dive) return;
-  rememberFocus(); location.href = `./ufo/play.html?log=${trips[st.focus].id}&from=home`;
-});
-$('btnReplay').addEventListener('click', () => { if (!st.dive) location.href = './lab/route-recap/index.html'; });
-$('btnDive').addEventListener('click', () => {
-  if (!trips.length) { location.reload(); return; }
-  if (st.dive) return;
-  rememberFocus(); st.flip = false; st.dive = 1; st.go = `./v2/play.html?log=${trips[st.focus].id}&from=home`;
+  const k = ((Math.trunc(i) % trips.length) + trips.length) % trips.length, my = ++ticket;
+  const next = await buildSet(trips[k]);
+  if (my !== ticket) { next.cards.forEach(dropCard); return; }   // 그 사이 다른 여행을 골랐다
+  cards.forEach(dropCard);
+  set = next; cards = next.cards; st.trip = k; st.focus = focus; st.flip = false;
+  cards.forEach((c, n) => { const sl = SLOT[(n - st.focus + 3) % 3]; Object.assign(c, { x: sl.x, y: sl.y - 0.25, z: sl.z, s: sl.s * 0.86, ry: sl.ry, rx: 0 }); });   // 아래에서 살짝 떠오르며 들어온다
+  fill(); rememberFocus(); M()?.focus(trips[k].id);
+}
+function dive(url) {
+  rememberFocus(); st.flip = false; st.dive = 1; st.go = url;
   $('hud').inert = true; document.body.classList.add('diving');
-  // 창이 가려져 프레임 갱신이 멈춰도 화면 이동까지 막히지 않게 한다.
-  diveTimer = setTimeout(enterGame, 1800);
+  diveTimer = setTimeout(enterGame, 1800);                             // 창이 가려져 프레임 갱신이 멈춰도 화면 이동까지 막히지 않게 한다
+}
+$('prev').addEventListener('click', () => setTrip(st.trip - 1));
+$('next').addEventListener('click', () => setTrip(st.trip + 1));
+$('kinds').addEventListener('click', e => { const b = e.target.closest('[data-i]'); if (b) setFocus(+b.dataset.i); });
+$('acts').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b || st.dive) return;
+  if (b.id === 'btnReload') { location.reload(); return; }
+  const t = trips[st.trip]; if (!t) return;
+  if (b.id === 'btnFlip') { st.flip = !st.flip; fill(); return; }
+  rememberFocus();
+  if (b.id === 'btnDiary') location.href = `./index.html?diary=${t.id}`;
+  else if (b.id === 'btnReplay') location.href = './lab/route-recap/index.html';
+  else if (b.id === 'btnCollect') location.href = './collect.html';
+  else if (b.id === 'btnDive') dive(`./v2/play.html?log=${t.id}&from=home`);
+  else if (b.id === 'btnUfo') dive(`./ufo/play.html?log=${t.id}&from=home`);
 });
+
+// ── 누르기: 카드 위면 그 카드를 앞으로, 아니면 바탕 지도에 넘긴다(머문 도시를 고르면 그 여행의 카드로 바뀐다)
+const v3 = new THREE.Vector3();
+function cardAt(e) {
+  const nx = e.clientX / innerWidth * 2 - 1, ny = -(e.clientY / innerHeight * 2 - 1);
+  const order = cards.map((c, i) => i).sort((a, b) => cards[b].z - cards[a].z);   // 앞 카드부터
+  for (const i of order) {
+    const c = cards[i]; c.group.updateMatrixWorld();
+    let x0 = 9, x1 = -9, y0 = 9, y1 = -9;
+    for (const [px, py] of [[-0.5, -0.7], [0.5, -0.7], [0.5, 0.7], [-0.5, 0.7]]) { v3.set(px, py, 0).applyMatrix4(c.group.matrixWorld).project(camera); x0 = Math.min(x0, v3.x); x1 = Math.max(x1, v3.x); y0 = Math.min(y0, v3.y); y1 = Math.max(y1, v3.y); }
+    if (nx >= x0 && nx <= x1 && ny >= y0 && ny <= y1) return i;
+  }
+  return -1;
+}
 const point = e => { st.px = e.clientX / innerWidth * 2 - 1; st.py = -(e.clientY / innerHeight * 2 - 1); };
 addEventListener('pointermove', e => { if (!st.dive) point(e); });
-canvas.addEventListener('click', e => {                               // 움직임 없이 누른 경우에도 실제 누른 위치를 쓴다.
-  if (!trips.length || st.dive) return;
-  point(e);
-  let best = -1, bd = 0.28;
-  cards.forEach((c, i) => { const p = c.group.position.clone().project(camera), d = Math.hypot(p.x - st.px, (p.y - st.py) * 0.6); if (d < bd) { bd = d; best = i; } });
-  if (best >= 0 && best !== st.focus) setFocus(best);
+canvas.addEventListener('pointermove', e => {
+  if (st.dive) return;
+  const onCard = cardAt(e) >= 0, onMap = !onCard && !!M()?.move(e.clientX, e.clientY);
+  if (onCard) M()?.leave();
+  canvas.style.cursor = onCard || onMap ? 'pointer' : 'default';
 });
-fill(); rememberFocus();
+canvas.addEventListener('pointerleave', () => M()?.leave());
+canvas.addEventListener('click', e => {
+  if (!cards.length || st.dive) return;
+  point(e);
+  const i = cardAt(e);
+  if (i >= 0) { if (i !== st.focus) setFocus(i); return; }
+  const got = M()?.click(e.clientX, e.clientY), k = trips.findIndex(t => t.id === got?.trip);
+  if (k >= 0) { if (k !== st.trip) setTrip(k); }
+  else if (got?.place) $('kState').textContent = `${got.place} — 이 도시의 기록은 아직 앱 일기와 연결 준비 중이에요`;   // 예: 상위 카드만 있는 구미(코덱스 C1)
+});
 
 // ───────────────────────── 움직임 ─────────────────────────
-function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
+// 화면이 16:9 보다 세로로 길면(17인치 나눈 창 1270×1210 등) 세로 시야를 넓혀 카드가 가로 폭 기준 같은 크기 · 자리에 있게 한다(코덱스 E2 — 정보 판을 덮지 않게)
+let baseFov = FOV;
+function resize() {
+  const w = innerWidth, h = innerHeight, a = w / h;
+  baseFov = a >= 16 / 9 ? FOV : 2 * Math.atan(Math.tan(FOV * Math.PI / 360) * (16 / 9) / a) * 180 / Math.PI;
+  renderer.setSize(w, h, false); camera.aspect = a; camera.fov = baseFov; camera.updateProjectionMatrix();
+}
 addEventListener('resize', resize); resize();
 const cam = { x: 0, y: 0, z: CAMZ, dive: 0 };
 let last = performance.now();
-addEventListener('pageshow', () => {                                // 브라우저 뒤로가기로 돌아와도 처음 시점으로 복구한다.
+addEventListener('pageshow', e => {                                    // 브라우저 뒤로가기로 돌아와도 처음 시점으로 복구한다.
   clearTimeout(diveTimer); diveTimer = 0;
   st.dive = 0; st.go = null; cam.dive = 0; cam.x = cam.y = 0; cam.z = CAMZ;
-  camera.position.set(0, 0, CAMZ); camera.fov = FOV; camera.updateProjectionMatrix();
+  camera.position.set(0, 0, CAMZ); camera.fov = baseFov; camera.updateProjectionMatrix();
   $('hud').inert = false; document.body.classList.remove('diving'); last = performance.now();
+  if (e.persisted && trips.length) setTrip(st.trip, st.focus);           // 놀이에서 받은 카드를 다시 읽는다
 });
 function frame(now) {
   if (!cards.length) return;
@@ -275,7 +354,7 @@ function frame(now) {
   cam.dive += (st.dive - cam.dive) * (1 - Math.exp(-dt * 2.6));
   const dv = cam.dive, calm = 1 - smooth(0, 0.3, dv);
   cards.forEach((c, i) => {
-    const sl = SLOT[(i - st.focus + cards.length) % cards.length], front = i === st.focus;
+    const sl = SLOT[(i - st.focus + 3) % 3], front = i === st.focus;
     c.x += (sl.x - c.x) * k; c.y += (sl.y - c.y) * k; c.z += (sl.z - c.z) * k; c.s += (sl.s - c.s) * k;
     const ty = (front ? (st.pose ? st.pose.yaw : sl.ry + st.px * 0.42 + Math.sin(t * 0.6) * 0.1) * calm + (st.flip ? Math.PI : 0) : sl.ry + Math.sin(t * 0.5 + i) * 0.06);
     const tx = front ? (st.pose ? st.pose.pitch : -st.py * 0.22 + Math.sin(t * 0.45) * 0.04) * calm : 0.02;
@@ -283,7 +362,7 @@ function frame(now) {
     c.group.position.set(c.x, c.y + (front ? Math.sin(t * 0.8) * 0.012 * calm : 0), c.z); c.group.scale.setScalar(c.s); c.group.rotation.set(c.rx, c.ry, 0);
     c.holo.material.uniforms.uTime.value = t; c.holo.material.uniforms.uTilt.value.set(Math.sin(c.ry), c.rx);
     if (c.frame) c.frame.material.uniforms.uTime.value = t;
-    c.glow.material.opacity = front ? 1 : 0.35;
+    c.glow.material.opacity = front ? 0.9 : 0.25;
     c.tick?.(t);
     const inside = front && dv > 0.5 && camera.position.z < c.z + 0.3 * c.s;
     const fn = inside ? THREE.AlwaysStencilFunc : THREE.EqualStencilFunc;
@@ -292,15 +371,18 @@ function frame(now) {
   });
   // 카메라: 평소에는 가운데, 들어갈 때는 앞 카드의 창을 지나 안쪽으로
   const e = smooth(0, 1, dv);
-  cam.x = mix(0, fc.x, smooth(0, 0.6, dv)); cam.y = mix(0, fc.y, smooth(0, 0.6, dv)); cam.z = mix(CAMZ, fc.flat ? fc.z + 1.25 * fc.s : fc.z - 0.22 * fc.s, e);   // 일반 카드는 안으로 들어가지 않고 가까이 다가가기만 한다
-  const fov = fc.flat ? FOV : mix(FOV, 58, smooth(0.55, 1, dv));
+  cam.x = mix(0, fc.x, smooth(0, 0.6, dv)); cam.y = mix(0, fc.y, smooth(0, 0.6, dv)); cam.z = mix(CAMZ, fc.z - 0.22 * fc.s, e);
+  const fov = mix(baseFov, Math.max(58, baseFov), smooth(0.55, 1, dv));
   if (Math.abs(fov - camera.fov) > 0.01) { camera.fov = fov; camera.updateProjectionMatrix(); }
   camera.position.set(cam.x, cam.y, cam.z);
   renderer.render(scene, camera);
   if (st.go && dv > 0.97) enterGame();
 }
 const loop = now => { frame(now); requestAnimationFrame(loop); };
+fill();
+if (trips.length) await setTrip(st.trip, st.focus);
 requestAnimationFrame(loop);
 // 확인용: 창이 가려져 화면 갱신이 멈췄을 때 손으로 돌린다
-window.__home = { focus: setFocus, flip: b => { st.flip = !!b; fill(); }, dive: v => { st.dive = clamp(v); }, pose: (yaw, pitch = 0) => { st.pose = { yaw, pitch }; }, free: () => { st.pose = null; },
-  step: (n = 60) => { for (let i = 0; i < n; i++) { last = performance.now() - 33; frame(performance.now()); } }, info: () => ({ cam: { ...cam }, calls: renderer.info.render.calls, tris: renderer.info.render.triangles, tex: renderer.info.memory.textures }) };
+window.__home = { focus: setFocus, trip: setTrip, flip: b => { st.flip = !!b; fill(); }, dive: v => { st.dive = clamp(v); }, pose: (yaw, pitch = 0) => { st.pose = { yaw, pitch }; }, free: () => { st.pose = null; },
+  step: (n = 60) => { for (let i = 0; i < n; i++) { last = performance.now() - 33; frame(performance.now()); } }, slot: (i, o) => Object.assign(SLOT[i], o),
+  info: () => ({ cam: { ...cam }, trip: trips[st.trip]?.id, focus: KINDS[st.focus][0], calls: renderer.info.render.calls, tris: renderer.info.render.triangles, tex: renderer.info.memory.textures }) };

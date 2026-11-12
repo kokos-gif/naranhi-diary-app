@@ -641,7 +641,8 @@ function render(dt, raw) {
   // 하늘·빛: 기록 시각에 따라 흐른다(v1 과 같은 규칙). 터널 안은 어둡다
   const sLv = sm / WS, rain = lv.rains.some(r => sLv >= r.s1 && sLv <= r.s2), tg = moodTarget(lv, t / TF, sLv, rain, moodT);
   mood = mood ? mixMood(mood, tg, 1 - Math.exp(-raw * 1.6)) : mixMood(newMood(), tg, 1);
-  const hz = sky.apply(mood); scene.fog.color.copy(hz); scene.background = hz; post.gradeWith(mood); post.final.uniforms.uExposure.value = Math.max(mood.exposure, 0.98);   // 11/11 밤 대표 "화면이 어둡다, 야간에 달리는 것 같다": 밤 기록이어도 아이 눈에 잘 보이는 밝기 아래로는 내려가지 않는다(밤 색은 그대로) sky.update(camera, t);
+  const hz = sky.apply(mood); scene.fog.color.copy(hz); scene.background = hz; post.gradeWith(mood); post.final.uniforms.uExposure.value = Math.max(mood.exposure, 0.98);   // 11/11 밤 대표 "화면이 어둡다, 야간에 달리는 것 같다": 밤 기록이어도 아이 눈에 잘 보이는 밝기 아래로는 내려가지 않는다(밤 색은 그대로)
+  sky.update(camera, t);   // 11/12 A4: 위 주석 끝에 묻혀 돌지 않던 하늘 갱신(하늘 위치 · 시간)을 실행문으로 되살렸다
   P(sm, 0, 0, v0); sun.target.position.copy(v0); sun.position.copy(v0).addScaledVector(sky.u.uSunDir.value, 190); sun.intensity = mood.sunI; sun.color.setRGB(mood.sun.x, 0.896 * mood.sun.y / 0.93, 0.716 * mood.sun.z / 0.78); hemi.intensity = Math.max(mood.hemiI, 0.85) * (TOON ? 1.3 : 1); hemi.color.copy(mood.hemi); scene.environmentIntensity = Math.max(mood.env, 0.4) * (TOON ? 0.6 : 1);
   stage.update(sm);
   if (warm && ++warmN > 2) { warm.forEach(d => d.dispose()); warm = null; }   // 미리 데우기 끝

@@ -27,7 +27,7 @@ import { buildHighway } from './stage.js';
 import { KIND, makeUfo, makeFoes, starGeo } from './foes.js';
 import { makeHud } from './hud.js';
 import { makeBot, BOTS } from './bot.js';
-import { cardHTML, grantCity, stampPlay, saveDex, cityOf, cityCardHTML, WHY } from './reward.js';
+import { cardHTML, saveRun, cityOf, cityCardHTML, WHY, UFO_SLOTS } from './reward.js';
 import { makeJuice } from '../../src/gfx/juice.js';
 import { enableToonLighting, ToonPost } from '../../src/gfx/toon.js';
 import { pickShield, pickTriple, GORD } from '../../src/cardcombo.js';
@@ -512,7 +512,8 @@ export function startGame({ log, gate, qs, back }) {
     // 하늘 · 빛: 기록 시각에 따라 흐른다. 터널 안은 어둡다. 비 구간은 빗줄기
     const sLv = sm / WS, rain = lv.rains.some(r => sLv >= r.s1 && sLv <= r.s2), tg = moodTarget(lv, t / TF, sLv, rain, moodT);
     mood = mood ? mixMood(mood, tg, 1 - Math.exp(-raw * 1.6)) : mixMood(newMood(), tg, 1);
-    const hz = sky.apply(mood); scene.fog.color.copy(hz); scene.background = hz; post.gradeWith(mood); post.final.uniforms.uExposure.value = Math.max(mood.exposure, 0.98);   // 11/11 밤 대표 "화면이 어둡다, 야간에 달리는 것 같다": 밤 기록이어도 아이 눈에 잘 보이는 밝기 아래로는 내려가지 않는다(밤 색은 그대로) sky.update(camera, t); KIT.night.value = mood.night ?? 0;
+    const hz = sky.apply(mood); scene.fog.color.copy(hz); scene.background = hz; post.gradeWith(mood); post.final.uniforms.uExposure.value = Math.max(mood.exposure, 0.98);   // 11/11 밤 대표 "화면이 어둡다, 야간에 달리는 것 같다": 밤 기록이어도 아이 눈에 잘 보이는 밝기 아래로는 내려가지 않는다(밤 색은 그대로)
+    sky.update(camera, t); KIT.night.value = mood.night ?? 0;   // 11/12 A4: 위 주석 끝에 묻혀 돌지 않던 하늘 갱신(하늘 위치 · 시간)과 도시 창 · 등불의 밤 값을 실행문으로 되살렸다
     P(sm, 0, 0, v0); sun.target.position.copy(v0); sun.position.copy(v0).addScaledVector(sky.u.uSunDir.value, 190); sun.intensity = mood.sunI; sun.color.setRGB(mood.sun.x, (0.896 * mood.sun.y) / 0.93, (0.716 * mood.sun.z) / 0.78); hemi.intensity = Math.max(mood.hemiI, 0.85) * (TOON ? 1.3 : 1); hemi.color.copy(mood.hemi); scene.environmentIntensity = Math.max(mood.env, 0.4) * (TOON ? 0.6 : 1);
     rainLines.visible = rain && tnK < 0.5;
     if (rainLines.visible) { for (let i = 0; i < RAIN_N; i++) { const x = camera.position.x + (((i * 73) % 97) / 97 - 0.5) * 70, z = camera.position.z + (((i * 37) % 89) / 89 - 0.5) * 70, f0 = (((i * 53) % 101) / 101) * 34 - wall * 26, y = camera.position.y - 22 + (((f0 % 34) + 34) % 34); rainPos.set([x, y, z, x + 0.15, y - 1.1, z], i * 6); } rainGeo.attributes.position.needsUpdate = true; }
@@ -534,9 +535,20 @@ export function startGame({ log, gate, qs, back }) {
   const cityOK = !!cityOf(log) && arrivedAtEnd(log);
   let saved = null;
   // 놀이 도장(11/12): 일기에서 들어온 판이면 놀이 횟수에 더한다. "다시 저장"이 도장을 또 찍지 않게, 이미 찍혔으면 앞 결과를 그대로 쓴다(11/12 코드리뷰)
+  // 첫 화면 UFO 카드(11/12): 이 판에서 받은 카드 중 가장 높은 등급(같으면 점수가 큰 종류) 한 장을 그 여정에 남긴다
+  function bestUfo() {
+    let best = null;
+    for (const [key, n] of Object.entries(G.grades)) {
+      const kind = key.slice(0, -1), grade = key.slice(-1), r = { A: 3, B: 2, C: 1 }[grade];
+      if (!n || !r || !KIND[kind]) continue;
+      const s = r * 1e5 + KIND[kind].pts;
+      if (!best || s > best.s) best = { kind, grade, s };
+    }
+    return best && { kind: best.kind, grade: best.grade };
+  }
+  // 11/12 A2: 구성(도장 · 도시 카드 · 도감)마다 결과를 남기고, 다시 저장하면 실패한 구성만 다시 한다(reward.js 의 saveRun). 성공한 구성은 다시 부르지 않는다
   function doSave() {
-    const stamp = saved?.stamp?.ok ? saved.stamp : !TEST && qs.get('from') ? stampPlay(log.id) : null;
-    return { city: cityOK ? grantCity(log, STORE) : null, dex: saveDex(G.grades, RESULT_ID, STORE), stamp };
+    return saveRun(saved, { log, grades: G.grades, resultId: RESULT_ID, store: STORE, stamp: !TEST && qs.get('from') ? { ufo: bestUfo() } : null, city: cityOK });
   }
   function finish() {
     G.finished = true; G.on = false; $('pauseGame').hidden = true; cancelHold(); keys.clear(); ptr = null;
@@ -557,13 +569,16 @@ export function startGame({ log, gate, qs, back }) {
       city = cityCardHTML(c, log, note);
     }
     $('resCity').innerHTML = city;
-    // 도감: 이번 판에 나온 UFO × 등급 3칸(A 홀로 · B 포일 · C 일반). 모은 칸은 그림과 장수, 못 모은 칸은 흐리게
+    // 도감: 이번 판에 나온 UFO 의 받을 수 있는 칸(A 홀로 · B 포일 · C 일반). 모은 칸은 그림과 장수, 못 모은 칸은 흐리게
+    // 11/12 D3: 칸 수 · 셈은 reward.js 의 UFO_SLOTS(실제로 받을 수 있는 19칸)만 쓴다 → 구름 고래선은 B 한 칸
+    const slots = UFO_SLOTS.filter(([kind]) => KINDS_IN.includes(kind) && KIND[kind]);
     let filled = 0;
-    $('resCards').innerHTML = KINDS_IN.map(kind => `<div class="col"><small>${KIND[kind].short}</small>${['A', 'B', 'C'].map(g => { const n = G.grades[kind + g] ?? 0; if (n) filled++; return `<div class="hc k-${kind} g-${g}${n ? '' : ' none'}" style="background:${KIND[kind].col}">${cardHTML(KIND, kind, g)}${n ? `<span>×${n}</span>` : ''}</div>`; }).join('')}</div>`).join('');
+    $('resCards').innerHTML = [...new Set(slots.map(([kind]) => kind))].map(kind => `<div class="col"><small>${KIND[kind].short}</small>${slots.filter(([k]) => k === kind).map(([, g]) => { const n = G.grades[kind + g] ?? 0; if (n) filled++; return `<div class="hc k-${kind} g-${g}${n ? '' : ' none'}" style="background:${KIND[kind].col}">${cardHTML(KIND, kind, g)}${n ? `<span>×${n}</span>` : ''}</div>`; }).join('')}</div>`).join('');
     const d = saved?.dex, dexNote = !SAVE ? '시험 판이라 도감에 넣지 않았어요' : d.ok ? (d.dup ? '이미 도감에 넣은 결과예요' : `UFO 카드 ${G.cardN}장을 ${TEST ? '시험 ' : ''}도감에 넣었어요`) : `도감에 넣지 못했어요 — ${WHY[d.why] ?? '알 수 없는 문제'}`;
+    const st = saved?.stamp, stampNote = st && !st.ok ? ` · 일기 도장을 찍지 못했어요 — ${WHY[st.why] ?? '알 수 없는 문제'}` : '';   // 11/12 A2: 도장 실패도 알리고 다시 저장에 넣는다
     const lit = stage.bloomStat();
-    $('resStat').textContent = `${dexNote} · 이번 판 ${filled}/${KINDS_IN.length * 3}칸 · 색이 돌아온 집과 나무 ${lit.lit}/${lit.all}${window.__ufoNewJourney ? ' · 새 여행 기록이 도착했어요(다음에 놀 수 있어요)' : ''}`;
-    $('retrySave').hidden = !(SAVE && (!d.ok || (saved.city && !saved.city.ok)));
+    $('resStat').textContent = `${dexNote}${stampNote} · 이번 판 ${filled}/${slots.length}칸 · 색이 돌아온 집과 나무 ${lit.lit}/${lit.all}${window.__ufoNewJourney ? ' · 새 여행 기록이 도착했어요(다음에 놀 수 있어요)' : ''}`;
+    $('retrySave').hidden = !(SAVE && saved && [saved.city, saved.dex, saved.stamp].some(r => r && !r.ok));
   }
   $('retrySave').addEventListener('click', () => { saved = doSave(); paintResult(); });
 

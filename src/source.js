@@ -19,17 +19,37 @@ const DEMO = {
 const demoCache = new Map();
 export const hasLog = id => typeof id === 'string' && (Object.hasOwn(LOGS, id) || Object.hasOwn(DEMO, id));
 export async function loadLog(id) {
-  if (Object.hasOwn(DEMO, id)) { if (!demoCache.has(id)) demoCache.set(id, DEMO[id]()); return demoCache.get(id); }
+  if (Object.hasOwn(DEMO, id)) {
+    if (!demoCache.has(id)) demoCache.set(id, DEMO[id]().then(withPassage));
+    const log = await demoCache.get(id);
+    if (log.passage) return log;
+    // 경계 자료를 한 번 못 읽었으면(지나온 길 없음) 그 상태로 굳히지 않고 다음에 다시 붙여 본다(코덱스 7절 9)
+    const again = withPassage(log); demoCache.set(id, again); return again;
+  }
   if (!Object.hasOwn(LOGS, id)) throw new Error(`기록 ${id}를 찾지 못했습니다`);
   const res = await fetch(new URL(LOGS[id].replace('./', '../'), import.meta.url));   // 어느 화면에서 불러도 같은 자리를 읽는다
   if (!res.ok) throw new Error(`기록 ${id}를 읽지 못했습니다 (${res.status})`);
-  return normalize(id, await res.json());
+  return withPassage(normalize(id, await res.json()));
+}
+
+// 지나온 길(src/passage.js · 2차 연구 9절 s1~s3): 지나온 시 · 군, 도 경계, 해 뜨는 쪽 시간을 기록에 붙인다.
+// 경계 자료를 못 읽으면(오프라인 · Node 검사) passage 없이 그대로 돌려준다 — 일기는 passage 가 없으면 그 줄을 빼고 만든다.
+let regionsP = null;
+async function withPassage(log) {
+  try {
+    regionsP ??= Promise.all([import('./passage.js'), fetch(new URL('../lab/korea-map/data/kr-municipalities-2018-topo.json', import.meta.url)).then(r => (r.ok ? r.json() : Promise.reject(new Error(r.status))))])
+      .then(([m, topo]) => ({ m, regions: m.decodeRegions(topo) }));
+    const { m, regions } = await regionsP;
+    log.passage = m.passage(log, regions);
+  } catch { regionsP = null; }
+  return log;
 }
 
 // 함께 탄 자리(11/12 대표 D1 승인 · src/proof.js): 좌석 착석 신호로 몇 자리에 앉았는지만 담는다. 누구인지는 담지 않는다.
 // 실차 수신 전이라 시연용 가상 값이다(기록에 seats 가 있으면 그것을 쓴다). 순서 = 운전석 · 조수석 · 뒷줄 왼쪽 · 가운데 · 오른쪽.
 const DEMO_SEATS = { G1: [1, 1, 1, 0, 1], A1: [1, 1, 1, 0, 0], A2: [1, 1, 1, 0, 0], B1: [1, 1, 1, 0, 1], B2: [1, 1, 1, 0, 1], C1: [1, 1, 0, 0, 1] };
-const seatsOf = (id, raw) => (Array.isArray(raw.seats) ? raw.seats.map(Boolean) : DEMO_SEATS[id]?.map(Boolean) ?? null);
+// 가상 좌석은 시연 기록(synthetic: true)에만 붙인다. 실제 기록에 좌석 값이 없으면 지어 채우지 않고 null(= 받지 못함)로 둔다(코덱스 C4)
+const seatsOf = (id, raw) => (Array.isArray(raw.seats) ? raw.seats.map(Boolean) : raw.synthetic === true ? DEMO_SEATS[id]?.map(Boolean) ?? null : null);
 
 export function normalize(id, raw) {
   let dist = 0;

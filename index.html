@@ -11,16 +11,31 @@
 <script type="importmap">{"imports":{"three":"./vendor/three.module.js","three/addons/":"./vendor/addons/"}}</script>
 <link rel="stylesheet" href="./src/gfx/naranhi.css">
 <link rel="stylesheet" href="./src/gfx/naranhi-holo.css">
+<link rel="stylesheet" href="./src/gfx/album-grid.css"><!-- 가족 앨범 표지 격자(11/12). #shelf 안에만 건다 -->
 <script type="module" src="./src/gfx/naranhi-sheen.js"></script>
 </head>
 <body>
 <div class="synthetic">시연용 가상 기록</div>
 
-<!-- 보관함(첫 화면): 차가 기록한 여정이 한 장씩 쌓인다. 줄을 누르면 그 여정의 기록 화면 -->
+<!-- 가족 앨범(11/12 개편): 일기마다 세로 표지 카드 한 장. 표지를 누르면 그 여정의 그림일기.
+     모양은 src/gfx/album-grid.css, 그리는 코드는 src/main.js openShelf(). 공룡 도감은 수집함(collect.html)에서 들어간다 -->
 <section id="shelf" class="screen">
-  <div class="sheet shelf">
-    <header class="head row-head"><div><a id="shelfHome" class="linkish" href="./home.html">← 오늘</a><p class="nr-brand nr-paper"><i class="nr-logo" aria-hidden="true"></i><span class="nr-mark">나란히 다이어리</span></p><h1 id="shelfTitle">가족 앨범</h1></div><button id="shelfAlbum" class="secondary">공룡 도감</button></header>
-    <div id="shelfList" class="shelf-list"></div>
+  <div class="al-frame" aria-hidden="true"><i class="c tl"></i><i class="c tr"></i><i class="c bl"></i><i class="c br"></i><i class="ruler"></i><span class="side">FAMILY ALBUM · DIARY COVERS · NARANHI</span></div>
+  <div class="al-wrap">
+    <header class="al-top">
+      <p class="nr-brand nr-paper"><i class="nr-logo" aria-hidden="true"></i><span class="nr-mark">나란히 다이어리</span></p>
+      <nav aria-label="화면 바꾸기"><a id="shelfHome" class="tab" href="./home.html">지도</a><a class="tab on" href="./index.html?shelf" aria-current="page">앨범</a><a class="tab" href="./collect.html">수집함</a></nav>
+    </header>
+    <div class="al-body">
+      <div class="al-side">
+        <p class="al-eng">FAMILY ALBUM<br>DIARY COVERS / 2026</p>
+        <h1 id="shelfTitle">가족 앨범</h1>
+        <p class="al-lead">표지를 누르면 그날의 그림일기가 펼쳐져요</p>
+        <dl id="shelfFacts" class="al-facts"></dl>
+        <div class="al-strip" aria-hidden="true"><i class="al-bars"></i><span class="al-code">SHELF 01 — ARCHIVE<br>N°0001 · DIARY</span></div>
+      </div>
+      <div id="shelfList" class="al-grid"></div>
+    </div>
   </div>
 </section>
 

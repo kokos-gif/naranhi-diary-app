@@ -32,7 +32,10 @@
     background: repeating-linear-gradient(90deg, rgba(255, 255, 255, .1) 0 .06rem, transparent .06rem 4rem), repeating-linear-gradient(0deg, rgba(255, 255, 255, .1) 0 .06rem, transparent .06rem 4rem);
     -webkit-mask: linear-gradient(transparent, #000 70%); mask: linear-gradient(transparent, #000 70%); }
   #bgNum { position: absolute; left: 1.2rem; top: 3.2rem; font-size: 25rem; font-weight: 900; line-height: .8; letter-spacing: -.06em; color: transparent; -webkit-text-stroke: .07rem rgba(255, 255, 255, .09); white-space: nowrap; }
-  #stage { position: fixed; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; }
+  #stage { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  /* 11/12 재구성: 바탕 = 지도(home/map.html?embed). 누르기는 위의 3D 무대가 받아 지도에 넘긴다(home.js) */
+  #mapBg { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; display: block; background: var(--bg); transition: opacity .5s; }
+  body.diving #mapBg { opacity: 0; }
 
   /* ── 화면 위 인쇄: 가는 틀 · 모서리 꺾쇠 · 눈금 · 세로 글줄 */
   #hud { position: fixed; inset: 0; pointer-events: none; transition: opacity .45s; }
@@ -63,9 +66,9 @@
   .ring .star { position: absolute; left: 50%; top: 50%; width: 1.9rem; height: 1.9rem; margin: -.95rem 0 0 -.95rem; }
 
   /* ── 오른쪽 정보 판: 상자 없이 글자 · 가는 선 · 인쇄 요소만으로 */
-  .panel { position: absolute; right: 4.4rem; top: 6.3rem; width: 31rem; }
+  .panel { position: absolute; right: 3.2rem; top: 6.4rem; width: 22.6rem; }
   .route { margin: .8rem 0 0; font-weight: 800; font-size: 1.2rem; letter-spacing: .06em; color: var(--ink2); }
-  h1 { margin: .1rem 0 0 -.25rem; font-size: 5.6rem; font-weight: 900; line-height: .98; letter-spacing: -.055em; white-space: nowrap;
+  h1 { margin: .1rem 0 0 -.2rem; font-size: 4.3rem; font-weight: 900; line-height: .98; letter-spacing: -.055em; white-space: nowrap;
     background: var(--holo); background-size: 300% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: holo 10s linear infinite; filter: drop-shadow(0 0 1.4rem rgba(143, 233, 255, .22)); }
   .lead { margin: .5rem 0 0; font-size: 1.25rem; font-weight: 700; }
   .upper { margin: .75rem 0 0; font-size: .95rem; font-weight: 800; color: var(--ink2); }
@@ -75,7 +78,15 @@
   .facts div { padding: .55rem .2rem .45rem .9rem; border-bottom: .06rem solid var(--line); border-left: .06rem solid var(--line); }
   .facts div:nth-child(3n + 1) { border-left: 0; padding-left: 0; }
   .facts dt { font-family: var(--geo); font-size: .66rem; font-weight: 800; letter-spacing: .26em; color: var(--ink2); }
-  .facts dd { margin: .2rem 0 0; font-size: 1.5rem; font-weight: 900; letter-spacing: -.02em; }
+  .facts dd { margin: .2rem 0 0; font-size: 1.3rem; font-weight: 900; letter-spacing: -.02em; white-space: nowrap; }
+  /* 수집 3종 칩(관광지 · 공룡 · UFO): 누르면 그 카드가 앞으로. 받은 것은 무지개 테 */
+  .kinds { display: grid; grid-template-columns: repeat(3, 1fr); gap: .45rem; margin-top: .9rem; }
+  .kind { min-height: 3.2rem; border-radius: .7rem; border: .07rem solid var(--line); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .1rem; font-weight: 900; font-size: 1.05rem; line-height: 1.1; }
+  .kind small { font-size: .72rem; font-weight: 700; color: var(--ink2); }
+  .kind.has { border-color: transparent; background: linear-gradient(#0d0e13, #0d0e13) padding-box, var(--holo) border-box; }
+  .kind.on { background: var(--ink); color: #0d0e13; border-color: transparent; } .kind.on small { color: #3a3d4a; }
+  .kstate { margin: .7rem 0 0; min-height: 2.6rem; font-size: .95rem; font-weight: 700; line-height: 1.4; color: var(--ink2); }
+  .kstate.got { color: var(--ink); }
   /* 오늘의 자리표(11/12) — 그림 · 칩 모양은 naranhi.css. 옆판이 한 화면(세로 45rem)에 들어오게 한 줄로 */
   .p-seats { margin: .6rem 0 0; color: var(--ink); }
   .p-seats .seat-map { width: 4.4rem; }
@@ -94,8 +105,9 @@
   .frame .reg { position: absolute; left: 50%; margin-left: -.55rem; background-color: var(--bg); } .frame .reg.t { top: -.58rem; } .frame .reg.b { bottom: -.58rem; }
   .proof { position: absolute; left: 19rem; bottom: 2.3rem; display: flex; align-items: center; gap: .7rem; font-family: var(--geo); font-weight: 700; font-size: .62rem; letter-spacing: .24em; color: var(--ink2); white-space: nowrap; }
   .proof .sw { display: flex; } .proof .sw i { width: .85rem; height: .85rem; }
-  .acts { display: grid; grid-template-columns: repeat(3, 1fr); gap: .7rem; margin-top: .9rem; }   /* 11/12: 2열 → 3열(옆판이 차량 화면 한 장에 들어오게) */
+  .acts { display: grid; grid-template-columns: repeat(2, 1fr); gap: .6rem; margin-top: .6rem; }   /* 11/12 재구성: 앞 카드 종류에 맞는 단추만(home.js 가 채운다) */
   .acts .btn:not(.main) { padding: 0 .6rem; }
+  .acts .btn:not(.main):last-child:nth-child(2) { grid-column: 1 / -1; }
   .btn { min-height: var(--tap); padding: 0 1.2rem; border-radius: .7rem; border: .09rem solid var(--line); font-weight: 800; font-size: 1.1rem; }
   .btn.main { grid-column: 1 / -1; min-height: 4rem; display: flex; align-items: center; justify-content: center; gap: .9rem; font-size: 1.5rem; font-weight: 900; border: .14rem solid transparent;
     background: linear-gradient(#0d0e13, #11121a) padding-box, var(--holo) border-box; background-size: 100% 100%, 300% 100%; animation: holo 5s linear infinite; box-shadow: 0 0 2.2rem -.4rem rgba(143, 233, 255, .45), inset 0 0 1.4rem rgba(183, 155, 255, .16); }
@@ -105,7 +117,7 @@
   button:disabled { cursor: default; opacity: .5; }
 
   /* ── 아래 줄: 카드 넘기기 · 놀이 수집 */
-  .foot { position: absolute; left: 3rem; bottom: 2.1rem; display: flex; align-items: center; gap: .9rem; }
+  .foot { position: absolute; right: 3.2rem; bottom: 2.1rem; display: flex; align-items: center; gap: .9rem; }   /* 11/12: 왼쪽 아래는 지도(제주도) 자리라 정보 판 아래로 */
   .nav { width: var(--tap); height: var(--tap); border-radius: 50%; border: .09rem solid var(--line); font-size: 1.3rem; font-weight: 900; }
   #count { font-family: var(--geo); font-weight: 700; letter-spacing: .14em; color: var(--ink2); font-size: .9rem; } #count b { font-size: 2rem; font-weight: 900; color: var(--ink); letter-spacing: 0; }
   .hint { font-size: .78rem; color: var(--ink2); letter-spacing: .04em; margin-left: .4rem; }
@@ -118,35 +130,26 @@
 </head>
 <body>
 <div id="bg"><b id="bgNum"></b><i class="floor"></i></div>
+<iframe id="mapBg" src="./home/map.html?embed" title="지도" tabindex="-1" aria-hidden="true"></iframe>
 <canvas id="stage"></canvas>
 <div id="hud">
-  <div class="frame" aria-hidden="true"><i class="c tl"></i><i class="c tr"></i><i class="c bl"></i><i class="c br"></i><i class="ruler"></i><i class="reg t"></i><i class="reg b"></i><span class="side">나란히 다이어리 · 가족 앨범 · 이동 기록</span></div>
-  <div class="ring" aria-hidden="true"><svg viewBox="0 0 120 120"><defs><path id="rc" d="M60,60 m-45,0 a45,45 0 1,1 90,0 a45,45 0 1,1 -90,0"/></defs><circle cx="60" cy="60" r="56"/><circle cx="60" cy="60" r="34"/><text><textPath href="#rc" textLength="280">나란히 다이어리 · 하루를 한 장씩 · 2026 ·</textPath></text></svg><i class="star"></i></div>
+  <div class="frame" aria-hidden="true"><i class="c tl"></i><i class="c tr"></i><i class="c bl"></i><i class="c br"></i><i class="ruler"></i><i class="reg t"></i><i class="reg b"></i><span class="side">나란히 다이어리 · 지도 · 수집 카드 3종</span></div>
   <header class="top">
     <span class="pill"><i class="nr-logo" aria-hidden="true"></i><span class="nr-mark">나란히 다이어리</span></span>
-    <nav aria-label="메뉴"><a class="tab on" href="./home.html" aria-current="page">오늘</a><a id="navDiary" class="tab" href="./index.html?shelf">앨범</a><a class="tab" href="./home/map.html">지도</a></nav>
+    <nav aria-label="메뉴"><a class="tab on" href="./home.html" aria-current="page">지도</a><a id="navDiary" class="tab" href="./index.html?shelf">앨범</a><a class="tab" href="./collect.html">수집함</a></nav>
     <span class="note">시연용 가상 기록</span>
   </header>
   <section class="panel">
     <span class="pill" id="pNo"></span>
     <p class="route" id="pRoute"></p>
     <h1 id="pTitle"></h1>
-    <p class="lead" id="pLead"></p>
     <dl class="facts" id="pFacts"></dl>
     <div class="seats-row p-seats" id="pSeats"></div>
-    <p class="upper" id="pUpper"></p>
-    <div class="strip" aria-hidden="true"><i class="bars" id="pBars"></i><span class="code" id="pCode"></span></div>
-    <div class="perf"></div>
-    <div class="acts">
-      <button id="btnDive" class="btn main" type="button">공룡 놀이<small>잠깐 놀이 · 주차 중 · 약 2분</small></button>
-      <button id="btnUfo" class="btn" type="button">UFO 놀이</button>
-      <button id="btnDiary" class="btn" type="button">일기 펼치기</button>
-      <button id="btnFlip" class="btn" type="button">이동 기록 보기</button>
-      <button id="btnReplay" class="btn" type="button" hidden>경로 다시 보기</button>
-      <button id="btnStyle" class="btn" type="button" style="grid-column: span 2" hidden>표지 꾸미기</button>
-    </div>
+    <div class="kinds" id="kinds" aria-label="이 여행의 카드 3종"></div>
+    <p class="kstate" id="kState"></p>
+    <div class="acts" id="acts"></div>
   </section>
-  <footer class="foot"><button id="prev" class="nav" type="button" aria-label="이전 일기">〈</button><span id="count"></span><button id="next" class="nav" type="button" aria-label="다음 일기">〉</button>
+  <footer class="foot"><button id="prev" class="nav" type="button" aria-label="이전 여행">〈</button><span id="count"></span><button id="next" class="nav" type="button" aria-label="다음 여행">〉</button>
   </footer>
   <div class="proof" aria-hidden="true"><span class="sw"><i style="background:#ff5fa2"></i><i style="background:#ff8a5c"></i><i style="background:#ffd166"></i><i style="background:#35d6c8"></i><i style="background:#8fe9ff"></i><i style="background:#b79bff"></i></span><i class="reg"></i><span id="pSerial"></span></div>
 </div>

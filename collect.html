@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>수집함 · 나란히 다이어리</title>
+<link rel="icon" href="data:,">
+<!-- 수집함(2026-11-12): 관광지 카드 · 공룡 카드 · UFO 카드 세 칸. 지도 화면(home/map.html)과 같은 톤(어두운 바탕 · 가는 선 · 모서리 꺾쇠 · 작은 영문 대문자 · 얇은 홀로그램 테).
+     크기 기준 1280×720(1rem = 16px) 한 장. 계속 도는 애니메이션은 쓰지 않는다(차량 화면) — 빛은 포인터가 움직일 때만 따라간다. 무지개 글자는 제목 한 곳만. -->
+<script type="importmap">{"imports":{"three":"./vendor/three.module.js","three/addons/":"./vendor/addons/"}}</script>
+<link rel="stylesheet" href="./src/gfx/naranhi.css">
+<style>
+  @font-face { font-family: "Pretendard"; font-weight: 400; font-display: swap; src: url("./vendor/fonts/Pretendard-Regular.woff2") format("woff2"); }
+  @font-face { font-family: "Pretendard"; font-weight: 700; font-display: swap; src: url("./vendor/fonts/Pretendard-Bold.woff2") format("woff2"); }
+  @font-face { font-family: "Pretendard"; font-weight: 900; font-display: swap; src: url("./vendor/fonts/Pretendard-Black.woff2") format("woff2"); }
+  html { font-size: min(calc(100vw / 80), calc(100vh / 45)); }
+  :root { --ink: #f2eee3; --ink2: #a9aec2; --line: rgba(242, 238, 227, .22); --gold: #d5bc83; --bg: #07080d; --tap: 3.6rem;
+    --holo: linear-gradient(110deg, #ff8fd0, #ffe08a 22%, #8fe9ff 46%, #b79bff 70%, #ff8fd0);
+    --kr: "Pretendard", "Noto Sans KR", "Malgun Gothic", sans-serif; --geo: "Montserrat", "Pretendard", sans-serif; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); color: var(--ink); font-family: var(--kr); -webkit-user-select: none; user-select: none; }
+  button, a { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-decoration: none; touch-action: manipulation; }
+  button:focus-visible, a:focus-visible { outline: .15rem solid #8fe9ff; outline-offset: .2rem; }
+
+  /* ── 바탕 · 틀(지도 화면과 같은 인쇄 요소) */
+  #bg { position: fixed; inset: 0; background: radial-gradient(55% 65% at 30% 55%, rgba(60, 170, 255, .16), transparent 70%), radial-gradient(45% 55% at 80% 15%, rgba(255, 110, 190, .11), transparent 70%),
+    radial-gradient(rgba(255, 255, 255, .08) .06rem, transparent .07rem) 0 0 / 1.1rem 1.1rem, radial-gradient(120% 90% at 40% 40%, #151724, #07080d 70%); }
+  #bgWord { position: absolute; right: 2.4rem; bottom: .4rem; font-size: 11rem; font-weight: 900; line-height: .8; letter-spacing: -.05em; color: transparent; -webkit-text-stroke: .07rem rgba(255, 255, 255, .06); white-space: nowrap; }
+  .frame { position: fixed; inset: 1rem; border: .06rem solid var(--line); border-radius: 1.1rem; pointer-events: none; }
+  .frame .c { position: absolute; width: 1.5rem; height: 1.5rem; border: .16rem solid var(--gold); }
+  .frame .tl { left: .7rem; top: .7rem; border-right: 0; border-bottom: 0; } .frame .tr { right: .7rem; top: .7rem; border-left: 0; border-bottom: 0; }
+  .frame .bl { left: .7rem; bottom: .7rem; border-right: 0; border-top: 0; } .frame .br { right: .7rem; bottom: .7rem; border-left: 0; border-top: 0; }
+  .frame::after { content: ""; position: absolute; inset: .42rem; border: .06rem solid rgba(183, 155, 255, .28); border-radius: .8rem; }
+  .frame .ruler { position: absolute; left: -.06rem; top: 5rem; bottom: 5rem; width: .9rem;
+    background: repeating-linear-gradient(0deg, var(--line) 0 .06rem, transparent .06rem 1rem) left / .45rem 100% no-repeat, repeating-linear-gradient(0deg, var(--ink2) 0 .06rem, transparent .06rem 5rem) left / .9rem 100% no-repeat; }
+  .frame .side { position: absolute; right: .5rem; top: 50%; writing-mode: vertical-rl; transform: translateY(-50%); font-family: var(--geo); font-weight: 700; font-size: .6rem; letter-spacing: .42em; color: var(--ink2); white-space: nowrap; }
+  .reg { position: absolute; left: 50%; margin-left: -.55rem; width: 1.1rem; height: 1.1rem; border-radius: 50%; border: .06rem solid var(--ink2); background-color: var(--bg);
+    background-image: linear-gradient(var(--ink2), var(--ink2)), linear-gradient(var(--ink2), var(--ink2)); background-size: 100% .06rem, .06rem 100%; background-position: center; background-repeat: no-repeat; }
+  .reg.t { top: -.58rem; } .reg.b { bottom: -.58rem; }
+
+  /* ── 위 줄: 표 · 탭 셋 · 시연 표시(home.html 과 같은 모양) */
+  .top { position: absolute; left: 2.9rem; right: 2.9rem; top: 2rem; display: flex; align-items: center; gap: 1.2rem; }
+  .pill { display: inline-flex; align-items: center; gap: .5rem; padding: .34rem .9rem .3rem .7rem; border-radius: 999px; border: .07rem solid var(--ink); font-weight: 900; font-size: .7rem; letter-spacing: .2em; white-space: nowrap; }
+  .top nav { display: flex; gap: .5rem; margin-left: 1.2rem; }
+  .tab { min-height: var(--tap); padding: 0 1.5rem; display: inline-flex; align-items: center; border-radius: 999px; font-weight: 700; font-size: 1.15rem; color: var(--ink2); border: .09rem solid transparent; }
+  .tab.on { color: var(--ink); font-weight: 900; border-color: transparent; background: linear-gradient(#0d0e13, #0d0e13) padding-box, var(--holo) border-box; cursor: default; }
+  .top .note { margin-left: auto; font-size: .68rem; letter-spacing: .12em; color: var(--ink2); padding: .3rem .8rem; border: .06rem solid var(--line); border-radius: 999px; }
+
+  /* ── 제목 줄: 무지개 글자는 여기 한 곳만 */
+  .head { position: absolute; left: 3.4rem; right: 3.4rem; top: 6.5rem; display: flex; align-items: flex-end; gap: 1.4rem; padding-bottom: .7rem; border-bottom: .06rem solid var(--line); }
+  .head h1 { margin: 0 0 -.1rem -.15rem; font-size: 3.1rem; font-weight: 900; line-height: 1; letter-spacing: -.05em; white-space: nowrap;
+    background: var(--holo); background-size: 300% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 0 1.2rem rgba(143, 233, 255, .2)); }
+  .head .lead { margin: 0 0 .2rem; font-size: 1.2rem; font-weight: 700; }
+  .head .eng { margin: 0 0 .35rem auto; font-family: var(--geo); font-weight: 800; font-size: .66rem; letter-spacing: .3em; color: var(--ink2); white-space: nowrap; }
+  .head .dia { display: inline-flex; gap: .4rem; margin-right: .8rem; } .head .dia i { width: .45rem; height: .45rem; transform: rotate(45deg); background: #cfd6ff; }
+
+  /* ── 세 칸 */
+  .slots { position: absolute; left: 3.4rem; right: 3.4rem; top: 11.3rem; bottom: 2.6rem; display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.4rem; }
+  .slot { position: relative; display: flex; flex-direction: column; min-height: 0; padding: 1.3rem 1.6rem 1.2rem; border-radius: 1.1rem; }
+  .s-head { display: flex; align-items: flex-start; justify-content: space-between; }
+  .s-head small { font-family: var(--geo); font-weight: 800; font-size: .64rem; letter-spacing: .28em; color: var(--ink2); }
+  .s-head h2 { margin: .25rem 0 0; font-size: 1.6rem; font-weight: 900; letter-spacing: -.02em; }
+  .s-head .no { font-style: normal; font-family: var(--geo); font-weight: 900; font-size: 2.6rem; line-height: .9; color: transparent; -webkit-text-stroke: .06rem rgba(207, 214, 255, .4); }
+  .stage { flex: 1; min-height: 0; display: grid; place-items: center; perspective: 42rem; }
+  .s-count { display: flex; align-items: baseline; gap: .45rem; padding-top: .7rem; border-top: .06rem solid var(--line); }
+  .s-count b { font-size: 2.6rem; font-weight: 900; letter-spacing: -.03em; line-height: 1; }
+  .s-count span { font-size: 1.35rem; font-weight: 800; color: var(--ink2); }
+  .s-count small { font-size: 1rem; font-weight: 700; color: var(--ink2); margin-left: .2rem; }
+  .s-count .go { margin-left: auto; font-style: normal; font-size: 1.15rem; font-weight: 800; color: #8fe9ff; white-space: nowrap; }
+  .s-how { margin: .5rem 0 0; min-height: 3.3rem; font-size: 1.15rem; font-weight: 700; line-height: 1.42; }
+  .s-how.empty { color: var(--ink2); }
+  .chips { margin-left: auto; display: flex; gap: .4rem; position: relative; z-index: 2; align-self: center; }
+  .chip { min-height: 2.6rem; padding: 0 .9rem; display: inline-flex; align-items: center; gap: .35rem; border-radius: 999px; font-weight: 800; font-size: 1.1rem; border: .07rem solid transparent; background: linear-gradient(#0d0e13, #0d0e13) padding-box, var(--holo) border-box; }
+  .chip small { font-family: var(--geo); font-size: .8rem; font-weight: 700; color: var(--ink2); }
+  .chips .more { font-style: normal; align-self: center; font-weight: 800; color: var(--ink2); }
+  .hit { position: absolute; inset: 0; z-index: 1; border-radius: inherit; }
+  .hit:focus-visible { outline-offset: -.5rem; }
+  .slot:has(.hit:active) .c3d { scale: .98; }
+
+  /* ── 대표 카드: 기울면 무지개 막(foil)과 빛(glare)이 포인터 자리를 따라간다 */
+  .c3d { --rx: 4deg; --ry: -10deg; --mx: 32%; --my: 28%; --fo: .3;
+    position: relative; width: 11rem; height: 15.4rem; border-radius: .9rem; transform: rotateX(var(--rx)) rotateY(var(--ry)); transition: transform .6s cubic-bezier(.2, .8, .2, 1);
+    box-shadow: 0 1.4rem 2.4rem -1rem rgba(0, 0, 0, .85), 0 0 2.2rem rgba(143, 233, 255, .1); }
+  .slot.live .c3d { transition: transform .08s linear; }
+  .c3d > .face, .c3d > .hc { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; }
+  .c3d .foil, .c3d .glare { position: absolute; inset: 0; border-radius: inherit; pointer-events: none; }
+  .c3d .foil { z-index: 3; opacity: var(--fo); mix-blend-mode: color-dodge; filter: brightness(.75) saturate(1.3);
+    background: repeating-linear-gradient(115deg, #ff8fd0 0%, #ffe08a 5%, #8fe9ff 10%, #b79bff 15%, #ff8fd0 20%) var(--mx) var(--my) / 400% 400%; }
+  .c3d .glare { z-index: 4; mix-blend-mode: overlay; background: radial-gradient(circle at var(--mx) var(--my), rgba(255, 255, 255, .5), rgba(255, 255, 255, .1) 28%, transparent 56%); }
+  .c3d.gS, .c3d.gA { --fo: .4; } .c3d.gB { --fo: .26; } .c3d.gC { --fo: .12; }
+  .c3d.empty { --fo: 0; box-shadow: none; } .c3d.empty .glare { opacity: .3; } .c3d.ufo .foil { display: none; }
+
+  /* 관광지 카드(CSS 로 그린 S급 도시 카드): 도시 이름 · 그 여행 기록의 경로 */
+  .face.city { display: flex; flex-direction: column; padding: .95rem .95rem .85rem;
+    background: var(--nr-glit), var(--nr-noise) 0 0 / 180px 180px, var(--nr-hatch), radial-gradient(90% 60% at 25% 18%, rgba(143, 233, 255, .2), transparent 70%), radial-gradient(80% 60% at 85% 92%, rgba(255, 143, 208, .18), transparent 70%), linear-gradient(165deg, #1b2038, #0b0c14 70%);
+    box-shadow: inset 0 0 0 .1rem rgba(207, 214, 255, .6); }
+  .face.city::after { content: ""; position: absolute; inset: .42rem; border: .06rem solid rgba(213, 188, 131, .6); border-radius: .6rem; pointer-events: none; }
+  .face.city .cg { position: absolute; right: .85rem; top: .8rem; width: 1.9rem; height: 1.9rem; border-radius: 50%; display: grid; place-items: center; font-family: var(--geo); font-weight: 900; font-size: 1.05rem; color: #0d0e13; background: var(--holo); }
+  .face.city .ser { font-family: var(--geo); font-weight: 800; font-size: .48rem; letter-spacing: .24em; color: var(--ink2); margin-top: .3rem; }
+  .face.city strong { margin-top: 1rem; font-size: 2.9rem; font-weight: 900; letter-spacing: -.05em; line-height: 1; }
+  .face.city .en { font-style: normal; font-family: var(--geo); font-weight: 800; font-size: .6rem; letter-spacing: .36em; color: #cfd6ff; margin-top: .4rem; }
+  .face.city .rt { flex: 1; min-height: 0; margin: .45rem 0 .35rem; border-top: .06rem solid rgba(207, 214, 255, .2); border-bottom: .06rem solid rgba(207, 214, 255, .2);
+    background: repeating-linear-gradient(0deg, rgba(207, 214, 255, .06) 0 .06rem, transparent .06rem 1rem), repeating-linear-gradient(90deg, rgba(207, 214, 255, .06) 0 .06rem, transparent .06rem 1rem); }
+  .route { display: block; width: 100%; height: 100%; }
+  .route polyline { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+  .route .glow { stroke: rgba(143, 233, 255, .25); stroke-width: 4.2; } .route .ln { stroke: url(#rg); stroke-width: 1.6; }
+  .route .a { fill: #0d0e13; stroke: #8fe9ff; stroke-width: 1; } .route .b { fill: #ff8fd0; stroke: #fff; stroke-width: .8; }
+  .face.city .meta { margin: 0; font-size: .74rem; font-weight: 700; line-height: 1.45; white-space: nowrap; position: relative; z-index: 1; }
+  .face.city .meta span { display: block; font-weight: 900; }
+
+  /* 공룡 카드: 가진 것 중 가장 높은 등급의 그림 · 없으면 흐린 실루엣 */
+  .face.dino { --gc: #e2a978; background: #11131d; border: .32rem solid var(--gc); }
+  .face.dino.gA { --gc: #f2c94c; } .face.dino.gB { --gc: #e4ebf4; } .face.dino.gC { --gc: #e2a978; }
+  .face.dino img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .face.dino em { position: absolute; left: .45rem; top: .45rem; z-index: 2; padding: .12rem .6rem; border-radius: 999px; font-style: normal; font-weight: 900; font-size: 1rem; color: #1c2540; background: var(--gc); }
+  .face.dino b { position: absolute; left: 0; right: 0; bottom: 0; z-index: 2; padding: 1.2rem 0 .45rem; text-align: center; font-size: 1.25rem; font-weight: 900; background: linear-gradient(transparent, rgba(7, 8, 13, .92) 55%); }
+  .face.dino.none { --gc: rgba(207, 214, 255, .3); border-style: dashed; border-width: .12rem; }
+  .face.dino.none img { object-fit: contain; padding: 1.4rem 1rem 2.6rem; filter: brightness(0) invert(1); opacity: .13; }
+  .face.dino.none b { background: none; color: rgba(242, 238, 227, .35); font-size: 1.6rem; }
+
+  /* 빈 칸 카드 */
+  .face.blank { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .5rem; border: .12rem dashed rgba(207, 214, 255, .32);
+    background: var(--nr-noise) 0 0 / 180px 180px, linear-gradient(165deg, #141726, #0b0c12); }
+  .face.blank b { font-size: 4.2rem; font-weight: 900; line-height: 1; color: rgba(242, 238, 227, .16); }
+  .face.blank small { font-size: .95rem; font-weight: 700; color: var(--ink2); }
+
+  /* UFO 카드 모양: ufo/ufo.css 의 .hc 를 옮겼다(계속 도는 애니메이션만 빼고, 빛 위치는 기울기를 따른다) */
+  .hc { width: 6rem; height: 8.4rem; border-radius: .8rem; border: .32rem solid #fff; background: #3b6fd6; position: relative; overflow: hidden; }
+  .hc svg, .hc img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .hc.na { background: transparent; border: .1rem dashed rgba(242, 238, 227, .22); display: grid; place-items: center; }   /* 받을 수 없는 칸(고래선 A · C, 코덱스 D3) */
+  .hc.na small { font-size: .8rem; font-weight: 700; color: #a9aec2; }
+  .hc b { position: absolute; left: 0; right: 0; bottom: 0; padding: .1rem 0 .2rem; text-align: center; font-size: 1.1rem; font-weight: 900; color: #fff; background: rgba(34, 18, 104, .88); z-index: 2; }
+  .hc em { position: absolute; left: .2rem; top: .2rem; z-index: 2; width: 1.7rem; height: 1.7rem; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-weight: 900; font-size: 1.1rem; color: #1c2540; background: #e2a978; box-shadow: 0 .12rem 0 rgba(0, 0, 0, .3); }
+  .hc s { position: absolute; inset: 0; pointer-events: none; text-decoration: none; z-index: 1; }
+  .hc.g-C { border-color: #e2a978; } .hc.g-B { border-color: #e4ebf4; } .hc.g-A { border-color: #f2c94c; box-shadow: 0 0 1rem rgba(242, 201, 76, .55); }
+  .hc.g-B em { background: #e4ebf4; } .hc.g-A em { background: #f2c94c; }
+  .hc.g-C .sh, .hc.g-C .sw { display: none; }
+  .hc.g-B .sh { opacity: .5; background: repeating-linear-gradient(100deg, #000 0%, #5f86ff 3.5%, #d6ecff 5.5%, #7aa0ff 7%, #000 10%, #000 14%) var(--mx, 30%) var(--my, 30%) / 300% 300%; mix-blend-mode: color-dodge; filter: brightness(.62) contrast(1.4); }
+  .hc.g-A .sh { opacity: .45; background: repeating-linear-gradient(120deg, #ff4d6d 0%, #ffd84d 4%, #5dff9b 8%, #4dd8ff 12%, #9b6bff 16%, #ff4d6d 20%) var(--mx, 30%) var(--my, 30%) / 400% 400%; mix-blend-mode: color-dodge; filter: brightness(.55) saturate(1.4); }
+  .hc.g-B .sw, .hc.g-A .sw { background: linear-gradient(105deg, transparent 38%, rgba(255, 255, 255, .45) 48%, transparent 58%) var(--mx, 60%) 0 / 300% 100% no-repeat; mix-blend-mode: overlay; }
+  .c3d > .hc { width: auto; height: auto; border-width: .4rem; } .c3d > .hc b { font-size: 1.35rem; padding: .25rem 0 .35rem; } .c3d > .hc em { width: 2.2rem; height: 2.2rem; font-size: 1.3rem; left: .35rem; top: .35rem; }
+
+  /* ── UFO 도감 판(7종 × 금 · 은 · 동) */
+  .dex { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; background: rgba(4, 5, 9, .8); }
+  .dex[hidden] { display: none; }
+  .dex-sheet { position: relative; width: 66rem; padding: 1.5rem 2.1rem 1.3rem; border-radius: 1.2rem; }
+  .dex-sheet header { display: flex; align-items: center; gap: 1.2rem; }
+  .dex-sheet header small { display: block; font-family: var(--geo); font-weight: 800; font-size: .64rem; letter-spacing: .3em; color: var(--ink2); }
+  .dex-sheet h2 { margin: .2rem 0 0; font-size: 2rem; font-weight: 900; letter-spacing: -.02em; }
+  .dex-sheet h2 b { margin-left: .7rem; font-size: 1.6rem; color: #8fe9ff; }
+  .close { margin-left: auto; min-height: var(--tap); padding: 0 1.8rem; border-radius: 999px; border: .09rem solid var(--line); font-weight: 800; font-size: 1.2rem; }
+  .dex-grid { display: grid; grid-template-columns: 3.4rem repeat(7, 1fr); gap: .55rem .8rem; margin-top: 1rem; align-items: center; justify-items: center; }
+  .dex-grid .nm { font-size: 1.15rem; font-weight: 900; }
+  .dex-grid .gl { display: flex; flex-direction: column; align-items: center; font-size: 1.2rem; font-weight: 900; color: var(--ink); }
+  .dex-grid .gl small { font-family: var(--geo); font-size: .7rem; font-weight: 800; letter-spacing: .2em; color: var(--ink2); }
+  .dex-grid .hc { width: 5.7rem; height: 8rem; }
+  .dex-grid .hc.none { filter: grayscale(1) brightness(.75); opacity: .26; box-shadow: none; }
+  .dex-grid .hc .n { position: absolute; right: .25rem; bottom: 1.75rem; z-index: 3; font-weight: 900; font-size: 1.15rem; color: #fff; text-shadow: 0 .12rem 0 #1c2540; }
+  .dex-how { margin: .9rem 0 0; text-align: center; font-size: 1.15rem; font-weight: 700; color: var(--ink2); }
+</style>
+</head>
+<body>
+<div id="bg"><b id="bgWord">COLLECT</b></div>
+<div class="frame" aria-hidden="true"><i class="c tl"></i><i class="c tr"></i><i class="c bl"></i><i class="c br"></i><i class="ruler"></i><i class="reg t"></i><i class="reg b"></i><span class="side">나란히 다이어리 · 수집함 · 카드 세 종류</span></div>
+<header class="top">
+  <span class="pill"><i class="nr-logo" aria-hidden="true"></i>나란히 다이어리</span>
+  <nav aria-label="메뉴"><a class="tab" href="./home.html">지도</a><a class="tab" href="./index.html?shelf">앨범</a><a class="tab on" aria-current="page">수집함</a></nav>
+  <span class="note">시연용 가상 기록</span>
+</header>
+<section class="head">
+  <h1>수집함</h1>
+  <p class="lead">정차 중 잠깐 놀이로 모은 카드 세 가지</p>
+  <p class="eng"><span class="dia" aria-hidden="true"><i></i><i></i><i></i></span>COLLECTION · 03 SETS · CITY / DINO / UFO</p>
+</section>
+<main class="slots" id="slots"></main>
+<div class="dex" id="dex" hidden>
+  <div class="dex-sheet nr-card" role="dialog" aria-modal="true" aria-labelledby="dexTitle">
+    <header><div><small>UFO DEX · 7 KINDS × 3 GRADES</small><h2 id="dexTitle">UFO 도감<b id="dexCount"></b></h2></div><button class="close" id="dexClose" type="button">닫기</button></header>
+    <div class="dex-grid" id="dexGrid"></div>
+    <p class="dex-how">동 = 돌려보내기 · 은 = 그 UFO 에 맞게 막기 · 금 = 그 대응을 끝까지 · 흐린 칸은 아직 없는 카드</p>
+  </div>
+</div>
+<script type="module" src="./src/collect.js"></script>
+</body>
+</html>

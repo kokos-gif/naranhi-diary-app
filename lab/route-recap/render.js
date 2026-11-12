@@ -8,6 +8,21 @@ const kmPoint = ([lon,lat]) => {
   const x = (lon - 127.9) * Math.cos(37.5 * Math.PI / 180), y = -(lat - 37.55);
   return [x * Math.cos(TH) - y * Math.sin(TH), x * Math.sin(TH) + y * Math.cos(TH)];
 };
+// 지나온 길 자막(11/12 밤 · src/passage.js): 시 · 도 경계를 넘은 뒤 · 해 뜨는 쪽으로 달리는 구간. app.js 가 경계 자료를 읽어 넣는다(못 읽으면 자막 없이 그대로)
+// 11/12 외부 검토 B1 · B4: 해 방향 현재형 자막은 계산한 [t1, t2] 구간 안에서만 켠다(첫 시각 + 합계 분으로 만든 가짜 연속 구간을 쓰지 않는다).
+// 큰 시계는 "지금 재생 중인 기록 시각"이고, 경계 시각은 "약 06:22 경계 통과"처럼 따로 적어 같은 뜻으로 읽히지 않게 한다.
+let PASS = null;
+export function setPassage(p) { PASS = p; }
+const CROSS_SEC = 1200;   // 경계를 넘은 뒤 기록 시각 20분 동안(그 시 · 도에 이어 머문 동안만) 자막을 둔다(재생으로는 약 2초)
+const inSpans = (spans, t) => Array.isArray(spans) && spans.some(([a, b]) => t >= a && t < b);   // src/passage.js 의 inSpans 와 같은 규칙
+export function passCaption(time) {
+  if (!PASS) return null;
+  const c = PASS.crossings?.findLast(x => !x.gap && time >= x.t && time < Math.min(x.t + CROSS_SEC, x.until ?? Infinity));
+  if (c) return { desc: `${c.to} 구간을 달리는 중`, event: `경계 통과 약 ${c.clock}  ·  ${c.from} → ${c.to}  ·  지도 대조` };
+  const s = PASS.sun;
+  if (s && inSpans(s.spans, time)) { const w = s.kind === 'rise' ? '해 뜨는' : '해 지는'; return { desc: `${w} 쪽으로 달리는 중`, event: `${w} 쪽으로 달린 시간 합계 약 ${s.min}분  ·  진행 방향과 계산한 해 위치(관측 아님)` }; }
+  return null;
+}
 const xy = DATA.line.map(kmPoint);
 const bounds = {minX:Math.min(...xy.map(p=>p[0])),maxX:Math.max(...xy.map(p=>p[0])),minY:Math.min(...xy.map(p=>p[1])),maxY:Math.max(...xy.map(p=>p[1]))};
 const geoScale = Math.min(820 / (bounds.maxX - bounds.minX), 350 / (bounds.maxY - bounds.minY));
@@ -216,11 +231,12 @@ export function render(ctx,W,H,time){
     text(ctx,t<2.4?'출발':t>=22.4?'도착':'경로 다시 보기',left,portrait?65:64,portrait?18:14,C.lime,700);
     const recap=t>=22.4;
     text(ctx,recap?'3시간 12분':clockAt(state.time),left,portrait?160:151,recap?(portrait?68:70):(portrait?89:82),recap?C.gold:holoGrad(ctx,left,70,left+330,160),700);
-    const desc=recap?'전체 소요 · 정차 14분 포함':state.resting?'중간 정차':state.time===0?'서울 출발':'강릉으로 이동 중';
+    const cap=recap||state.resting||state.arrived||state.time===0?null:passCaption(state.time);
+    const desc=recap?'전체 소요 · 정차 14분 포함':state.resting?'중간 정차':state.time===0?'서울 출발':cap?cap.desc:'강릉으로 이동 중';
     text(ctx,desc,left,portrait?210:193,portrait?28:25,state.resting?C.gold:C.white,700);
     text(ctx,'2026.11.15',portrait?W-60:1045,portrait?80:66,portrait?20:16,C.muted,400,'right');
     if(!portrait){
-      const event=state.resting?'06:32 — 06:46  ·  중간 정차 14분':state.arrived?'05:10 출발  /  08:22 도착':'서울  →  중간 정차  →  강릉';
+      const event=state.resting?'06:32 — 06:46  ·  중간 정차 14분':state.arrived?'05:10 출발  /  08:22 도착':cap?cap.event:'서울  →  중간 정차  →  강릉';
       dot(ctx,76,812,4,state.resting?C.gold:C.lime);text(ctx,event,94,819,21,C.muted);
     }
     metricPanel(ctx,W,H,state,t,portrait);

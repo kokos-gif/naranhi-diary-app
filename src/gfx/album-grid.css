@@ -1,0 +1,81 @@
+/* 가족 앨범(index.html #shelf) — 일기 표지 카드 격자 (2026-11-12).
+   톤은 지도 화면(home/map.html): 어두운 무대 · 가는 선 · 작은 영문 대문자 · 얇은 홀로그램 테. 무지개 글자는 화면 제목 한 곳만.
+   그림 위에는 글자를 얹지 않는다(날짜 · 경로 · 사실은 카드 아래 검은 띠에만).
+   모든 규칙은 #shelf 안으로만 건다. index.html 에서 이 파일 한 줄을 빼면 표지 격자 모양만 빠진다. */
+@keyframes holo { to { background-position: 300% 0; } }
+
+#shelf {
+  --ink: #f2eee3; --ink2: #a9aec2; --line: rgba(242, 238, 227, .22); --gold: #d5bc83; --tap: 3.6rem; --card: #0d0e13;
+  --holo: linear-gradient(110deg, #ff8fd0, #ffe08a 22%, #8fe9ff 46%, #b79bff 70%, #ff8fd0);
+  --geo: "Montserrat", "Pretendard", sans-serif;
+  /* display 는 건드리지 않는다(.screen[hidden] 이 그대로 숨기게) */
+  padding: 0; align-items: stretch; justify-content: stretch; overflow: hidden; color: var(--ink);
+}
+
+/* ── 화면 인쇄: 가는 틀 · 금색 꺾쇠 · 왼쪽 눈금 · 오른쪽 세로 글줄(지도 화면과 같은 것) */
+#shelf .al-frame { position: absolute; inset: 1rem; border: .06rem solid var(--line); border-radius: 1.1rem; pointer-events: none; }
+#shelf .al-frame .c { position: absolute; width: 1.5rem; height: 1.5rem; border: .16rem solid var(--gold); }
+#shelf .al-frame .tl { left: .7rem; top: .7rem; border-right: 0; border-bottom: 0; } #shelf .al-frame .tr { right: .7rem; top: .7rem; border-left: 0; border-bottom: 0; }
+#shelf .al-frame .bl { left: .7rem; bottom: .7rem; border-right: 0; border-top: 0; } #shelf .al-frame .br { right: .7rem; bottom: .7rem; border-left: 0; border-top: 0; }
+#shelf .al-frame .ruler { position: absolute; left: -.06rem; top: 5rem; bottom: 5rem; width: .9rem;
+  background: repeating-linear-gradient(0deg, var(--line) 0 .06rem, transparent .06rem 1rem) left / .45rem 100% no-repeat, repeating-linear-gradient(0deg, var(--ink2) 0 .06rem, transparent .06rem 5rem) left / .9rem 100% no-repeat; }
+#shelf .al-frame .side { position: absolute; right: .55rem; top: 50%; writing-mode: vertical-rl; transform: translateY(-50%); font-family: var(--geo); font-weight: 700; font-size: .62rem; letter-spacing: .42em; color: var(--ink2); white-space: nowrap; }
+
+/* ── 위 줄: 이름 + 탭 셋(첫 화면 home.html 의 .top nav · .tab · .tab.on 그대로) */
+#shelf .al-wrap { position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column; padding: 2rem 2.9rem 2.2rem; }
+#shelf .al-top { display: flex; align-items: center; gap: 1.2rem; }
+#shelf .al-top .nr-brand { margin: 0; }
+#shelf .al-top nav { display: flex; gap: .5rem; margin-left: 1.2rem; }
+#shelf .tab { min-height: var(--tap); padding: 0 1.5rem; display: inline-flex; align-items: center; border-radius: 999px; font-weight: 700; font-size: 1.15rem; color: var(--ink2); border: .09rem solid transparent; background: none; text-decoration: none; }
+#shelf .tab.on { color: var(--ink); font-weight: 900; border-color: transparent; background: linear-gradient(#0d0e13, #0d0e13) padding-box, var(--holo) border-box; background-size: 100% 100%, 300% 100%; animation: holo 8s linear infinite; }
+
+/* ── 본문: 왼쪽 제목 판(상자 없이 글자 · 가는 선만) + 오른쪽 표지 격자 */
+#shelf .al-body { flex: 1; min-height: 0; display: grid; grid-template-columns: 12.5rem minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); gap: 2rem; align-items: center; margin-top: 1.4rem; }
+#shelf .al-side { display: flex; flex-direction: column; min-width: 0; }
+#shelf .al-eng { margin: 0; font-family: var(--geo); font-weight: 800; font-size: .66rem; letter-spacing: .3em; line-height: 1.8; color: var(--ink2); }
+#shelf h1 { margin: .35rem 0 0 -.12rem; font-size: 2.85rem; font-weight: 900; line-height: 1.08; letter-spacing: -.05em; white-space: nowrap;
+  background: var(--holo); background-size: 300% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: holo 10s linear infinite; filter: drop-shadow(0 0 1.2rem rgba(143, 233, 255, .2)); }
+#shelf .al-lead { margin: .8rem 0 0; font-size: 1.15rem; font-weight: 700; line-height: 1.45; color: var(--ink); }
+#shelf .al-facts { margin: 1.3rem 0 0; border-top: .06rem solid var(--line); }
+#shelf .al-facts div { padding: .55rem 0 .5rem; border-bottom: .06rem solid var(--line); }
+#shelf .al-facts dt { font-size: 1rem; font-weight: 700; color: var(--ink2); }
+#shelf .al-facts dd { margin: .15rem 0 0; font-size: 1.6rem; font-weight: 900; letter-spacing: -.02em; line-height: 1.15; white-space: nowrap; }
+#shelf .al-facts dd small { margin-left: .2rem; font-size: 1rem; font-weight: 800; color: var(--ink2); }
+#shelf .al-strip { display: flex; align-items: center; gap: .7rem; margin-top: 1.4rem; padding-top: .7rem; border-top: .12rem dashed var(--line); }
+#shelf .al-bars { width: 4.6rem; height: 1.6rem; flex: none; opacity: .8;
+  background: repeating-linear-gradient(90deg, var(--ink) 0 .12rem, transparent .12rem .3rem, var(--ink) .3rem .36rem, transparent .36rem .55rem, var(--ink) .55rem .75rem, transparent .75rem .92rem); }
+#shelf .al-code { font-family: var(--geo); font-weight: 700; font-size: .56rem; letter-spacing: .18em; line-height: 1.7; color: var(--ink2); white-space: nowrap; }
+
+/* ── 표지 격자: 1280×720 에서 한 줄 3장(넓으면 4장). 많으면 이 칸만 위아래로 넘긴다 */
+#shelfList { display: grid; grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); gap: 1.2rem; align-self: center; max-height: 100%; overflow-y: auto; padding: .3rem; margin: -.3rem; scrollbar-width: thin; }
+
+/* 표지 카드 한 장(5:7): 위 = 일기 그림, 아래 = 검은 띠. 테두리는 얇은 홀로그램(멈춰 있음) */
+#shelf .cv { position: relative; display: flex; flex-direction: column; aspect-ratio: 5 / 7; width: 100%; height: auto; min-height: 0; margin: 0; padding: 0; overflow: hidden;
+  border-radius: 1rem; border: .09rem solid transparent; background: linear-gradient(var(--card), var(--card)) padding-box, var(--holo) border-box;
+  box-shadow: 0 0 2rem rgba(143, 233, 255, .06), 0 1.6rem 3rem -1.4rem rgba(0, 0, 0, .8);
+  font: inherit; font-size: 1rem; line-height: 1.2; letter-spacing: normal; text-align: left; color: var(--ink); cursor: pointer; transition: transform .15s, filter .15s; }
+#shelf .cv:hover { filter: brightness(1.08); }
+#shelf .cv:active { transform: translateY(.12rem); }
+#shelf .cv:focus-visible { outline: .14rem solid #8fe9ff; outline-offset: .25rem; }
+
+#shelf .cv-pic { position: relative; flex: 1; min-height: 0; overflow: hidden; border-radius: .92rem .92rem 0 0; background: #1b1f31; }
+#shelf .cv-svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+#shelf .cv-pic::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(180deg, transparent 64%, rgba(13, 14, 19, .5)); box-shadow: inset 0 0 0 .06rem rgba(255, 255, 255, .08); }
+/* 일기 그림 속 글자(이름표 · 작은 설명 · 장면 딱지 · 도장)는 표지에서 숨긴다. 그림(길 · 하늘 · 표지 동그라미 · 스티커)만 남는다 */
+#shelf .cv-svg :is(text.lab, text.sub), #shelf .cv-svg g:has(> text.tag), #shelf .cv-svg g:has(> text.stamp) { display: none; }
+
+#shelf .cv-band { position: relative; flex: none; display: flex; flex-direction: column; gap: .3rem; padding: .7rem .95rem .95rem; background: var(--card); }
+#shelf .cv-band::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: .1rem; background: var(--holo); opacity: .75; }
+#shelf .cv-code { display: flex; align-items: center; justify-content: space-between; gap: .5rem; min-height: 1.75rem; font-family: var(--geo); font-weight: 800; font-size: .64rem; letter-spacing: .26em; color: var(--ink2); white-space: nowrap; }
+#shelf .cv-code i { font-style: normal; }
+#shelf .cv-stamp { display: inline-flex; align-items: center; gap: .4rem; padding: .16rem .7rem .14rem .5rem; border-radius: 999px; border: .07rem solid transparent;
+  background: linear-gradient(var(--card), var(--card)) padding-box, var(--holo) border-box; font-family: inherit; font-style: normal; font-size: 1rem; font-weight: 800; letter-spacing: 0; color: var(--ink); }
+#shelf .cv-star { width: .85rem; height: .85rem; flex: none; background: var(--holo); clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%); }
+#shelf .cv-date { display: flex; align-items: baseline; gap: .5rem; font-size: 1.9rem; font-weight: 900; letter-spacing: -.04em; line-height: 1.1; color: var(--ink); white-space: nowrap; }
+#shelf .cv-date small { font-size: 1.05rem; font-weight: 700; letter-spacing: 0; color: var(--ink2); }
+#shelf .cv-route { font-size: 1.3rem; font-weight: 800; letter-spacing: -.01em; line-height: 1.25; }
+#shelf .cv-facts { display: flex; flex-wrap: wrap; row-gap: .2rem; margin-top: .2rem; padding-top: .45rem; border-top: .06rem solid var(--line); }
+#shelf .cv-facts i { font-style: normal; font-size: 1.125rem; font-weight: 700; line-height: 1.25; letter-spacing: -.015em; color: #cfd3e1; white-space: nowrap; padding: 0 .42rem; border-left: .06rem solid var(--line); }
+#shelf .cv-facts i:first-child { padding-left: 0; border-left: 0; }
+
+@media (prefers-reduced-motion: reduce) { #shelf .tab.on, #shelf h1 { animation: none; } }

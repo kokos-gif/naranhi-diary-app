@@ -33,6 +33,10 @@ function clock(h) {
   return `${part} ${H % 12 || 12}시${M ? ` ${M}분` : ''}`;
 }
 
+// ───────── 품질(q) — 근거 칩(src = 출처: car · navi · map · calc · family)과 다른 축 (11/12 외부 검토 C3) ─────────
+// 화면의 칩 모양은 그대로 두고 자료에만 붙인다(lines[].q · clues[].q). 출처가 무엇이든 시연 기록이면 합성이다.
+export const QUALITY = { obs: '관측', est: '추정', syn: '합성', none: '미수신' };
+
 // ───────── 기록 → 일기 한 장 ─────────
 export function journalOf(log) {
   const ev = log.events ?? [];
@@ -55,6 +59,7 @@ export function journalOf(log) {
   const rests = ev.filter(e => e.event === 'stop' && e.place === 'rest_area' && e.t < tEnd);
   const windows = ev.filter(e => e.event === 'window_open' && e.t < tEnd);
   const stop = log.stop ?? { kind: 'park' };
+  const syn = log.synthetic === true;   // 시연용 가상 기록 → 모든 줄의 품질 = 합성(source.js normalize 의 표시를 그대로 따른다)
   const sky = Array.from({ length: 25 }, (_, i) => ({ x: i / 24, ...skyAt(hourAt((tEnd * i) / 24)) }));
   const startSky = skyAt(h0), endSky = skyAt(hourAt(tEnd));
   const [y, mo, d] = String(log.date).split('-').map(Number), dow = DOW[new Date(y, mo - 1, d).getDay()];
@@ -87,26 +92,38 @@ export function journalOf(log) {
 
   // 날씨 단서(근거 표시와 함께). 근거가 없는 날씨는 쓰지 않는다
   const sw = BAND_WORD[startSky.band], ew = BAND_WORD[endSky.band];
-  // src = 근거 칩 종류(src/proof.js): 하늘 띠는 기록 시각으로 앱이 계산, 와이퍼는 차 신호
-  const clues = [{ text: sw === ew ? `${sw}의 길` : `${sw}부터 ${ew}까지`, src: 'calc' }];
-  if (rains.length) clues.push({ text: '와이퍼 사용', src: 'car' });
+  // src = 근거 칩 종류(출처, src/proof.js): 하늘 띠는 기록 시각으로 앱이 계산, 와이퍼는 차 신호
+  // q = 품질(출처와 다른 축, 11/12 외부 검토 C3): 시연 기록이면 모두 합성. 실제 기록이면 차 신호 · 기록 시각 = 관측, 지도 대조 · 앱 계산 = 추정
+  const Q = q => (syn ? 'syn' : q);
+  const clues = [{ text: sw === ew ? `${sw}의 길` : `${sw}부터 ${ew}까지`, src: 'calc', q: Q('est') }];
+  if (rains.length) clues.push({ text: '와이퍼 사용', src: 'car', q: Q('obs') });
+  // 지나온 길(src/passage.js): 해 뜨는 · 지는 쪽으로 달린 시간의 합계 = 진행 방향과 계산한 해 위치(관측한 일출 · 날씨가 아니다. 해를 "봤다"고 쓰지 않는다)
+  const ps = log.passage;
+  if (ps?.sun) clues.push({ text: `${ps.sun.kind === 'rise' ? '해 뜨는' : '해 지는'} 쪽으로 달린 약 ${ps.sun.min}분`, src: 'calc', q: Q('est') });
 
   // 이동 기록(3~5줄, 시간순 · 11/12 브랜드: 차의 반말 독백 대신 기록의 사실을 명사형으로). 가운데 사건은 많아도 세 개까지(비 > 터널 > 휴게소 > 창문)
   const m = t => `출발 ${Math.max(1, Math.round(t / 60))}분 뒤`;
   const mid = [];
   // 줄마다 근거(src): 창문 · 와이퍼 · 충전 · 주유 = 차 신호, 터널 · 휴게소 = 지도 대조(SDK 에 통과 · 방문 신호가 없다), 출발 · 도착 = 내비(+ 주차는 차의 P)
-  if (windows.length) mid.push({ t: windows[0].t, p: 1, s: `${m(windows[0].t)} · 창문 열림`, src: 'car' });
-  if (tunnels.length) mid.push({ t: tunnels[0].t1, p: 3, s: tunnels.length === 1 ? `${m(tunnels[0].t1)} · 터널 통과` : `${m(tunnels[0].t1)}부터 · 터널 ${tunnels.length}곳 통과`, src: 'map' });
-  if (rains.length) mid.push({ t: rains[0].t1, p: 4, s: `${m(rains[0].t1)} · 와이퍼 작동`, src: 'car' });
-  if (rests.length) mid.push({ t: rests[0].t, p: 2, s: `휴게소 정차 ${rests.length}번`, src: 'map' });
+  // 줄마다 품질(q): 출처와 따로 둔다. 내비라서 늘 지도 대조보다 확실하다고 정하지 않는다(도착 사건이 없으면 기록 끝으로 정한 도착 = 추정)
+  if (windows.length) mid.push({ t: windows[0].t, p: 1, s: `${m(windows[0].t)} · 창문 열림`, src: 'car', q: Q('obs') });
+  if (tunnels.length) mid.push({ t: tunnels[0].t1, p: 3, s: tunnels.length === 1 ? `${m(tunnels[0].t1)} · 터널 통과` : `${m(tunnels[0].t1)}부터 · 터널 ${tunnels.length}곳 통과`, src: 'map', q: Q('est') });
+  if (rains.length) mid.push({ t: rains[0].t1, p: 4, s: `${m(rains[0].t1)} · 와이퍼 작동`, src: 'car', q: Q('obs') });
+  if (rests.length) mid.push({ t: rests[0].t, p: 2, s: `휴게소 정차 ${rests.length}번`, src: 'map', q: Q('est') });
+  // 도착지가 있는 시 · 도에 들어선 때(위치선 × 단순화한 행정 경계 = 지도 대조, "약"). 같은 시 · 도 안 여행이면 없다.
+  // 시간순 체류 구간에서 만든 마지막 경계라 왕복도 맞는다. 위치 공백을 사이에 둔 경계(gap)는 시각을 몰라 줄로 쓰지 않는다
+  const cross = ps?.crossings?.at(-1);
+  if (cross && !cross.gap && cross.t > 60 && cross.t < tEnd) mid.push({ t: cross.t, p: 2.5, s: `출발 약 ${Math.max(1, Math.round(cross.t / 60))}분 뒤 · ${cross.to}에 들어섬`, src: 'map', q: Q('est') });
   const pick = [...mid].sort((a, b) => b.p - a.p).slice(0, 3).sort((a, b) => a.t - b.t);   // 줄마다 "출발 n분 뒤"를 그대로 둔다(사실 표시)
   const at = BAND_AT[endSky.band];
   const tEndClock = clock(hourAt(tEnd));
   const soc = Number.isFinite(stop.from) && Number.isFinite(stop.to) ? ` · 배터리 ${stop.from} → ${stop.to}%` : '';   // 충전 정차의 배터리 변화(EvBattery 충전율)
-  const last = stop.kind === 'charge' ? { s: `${tEndClock} ${log.to} 근처 도착 · 충전 ${stop.min}분${soc}`, src: 'car' }
-    : stop.kind === 'fuel' ? { s: `${tEndClock} ${log.to} 근처 도착 · 주유 ${stop.min}분`, src: 'car' }
-    : { s: `${tEndClock} ${log.to} 도착 · 주차`, src: ['navi', 'car'] };
-  const lines = [{ s: `${clock(h0)} ${log.from} 출발`, src: 'navi' }, ...pick.map(o => ({ s: o.s, src: o.src })), last];
+  const arrived = ev.some(e => e.event === 'arrive');
+  const last = stop.kind === 'charge' ? { s: `${tEndClock} ${log.to} 근처 도착 · 충전 ${stop.min}분${soc}`, src: 'car', q: Q('obs') }
+    : stop.kind === 'fuel' ? { s: `${tEndClock} ${log.to} 근처 도착 · 주유 ${stop.min}분`, src: 'car', q: Q('obs') }
+    : arrived ? { s: `${tEndClock} ${log.to} 도착 · 주차`, src: ['navi', 'car'], q: Q('obs') }
+    : { s: `${tEndClock} 기록 종료`, src: 'car', q: Q('obs') };   // 코덱스 C4: 도착 사건이 없는 부분 기록은 도착 · 주차로 쓰지 않는다(마지막 표본 시각)
+  const lines = [{ s: `${clock(h0)} ${log.from} 출발`, src: 'navi', q: Q('obs') }, ...pick.map(o => ({ s: o.s, src: o.src, q: o.q })), last];
   const sentences = lines.map(l => l.s);
 
   return {
@@ -128,22 +145,35 @@ export function compareLine(j, o) {
 // 반복 놀이는 아이가 고른 장면과 이미 붙은 스티커를 덮어쓰지 않는다(빈 구간에만 더하고, 한 장에 최대 3장).
 const STORE = 'escort-diary-v1', MAX = 3, RANK = { A: 3, B: 2, C: 1 };
 const KINDS = new Map(DINOS.map(d => [d.kind, d]));
-export function loadDiary() {
-  try { const v = JSON.parse(localStorage.getItem(STORE) || '{}'); return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; } catch { return {}; }
+// 읽기 4상태(ufo/src/reward.js 의 readStore 와 같은 규칙): none 없음 · ok 정상 · corrupt 손상 · blocked 접근 불가.
+// 손상이면 원문(raw)을 그대로 두고 쓰지 않는다 — 빈 값으로 읽어 덮어쓰면 아이가 고른 장면 · 스티커를 잃는다.
+export function readDiary() {
+  let s;
+  try { s = localStorage.getItem(STORE); } catch { return { ok: false, state: 'blocked', v: {} }; }
+  if (s == null) return { ok: true, state: 'none', v: {} };
+  try { const v = JSON.parse(s); if (v && typeof v === 'object' && !Array.isArray(v)) return { ok: true, state: 'ok', v }; } catch { /* 아래에서 손상으로 돌려준다 */ }
+  return { ok: false, state: 'corrupt', v: {}, raw: s };
 }
-export function diaryOf(id, all = loadDiary()) {
-  const v = all[id];
+// 화면 읽기용(옛 모양 = 여정별 객체 그대로). 손상 · 접근 불가면 빈 객체 — 상태는 diaryOf(...).state 나 readDiary() 로 본다
+export function loadDiary() { return readDiary().v; }
+export function diaryOf(id, all) {
+  const r = all ? { state: 'ok', v: all } : readDiary(), v = r.v[id];
   const stickers = Array.isArray(v?.stickers) ? v.stickers.filter(s => KINDS.has(s?.kind) && RANK[s?.grade] && Number.isInteger(s?.seg)).slice(0, MAX) : [];
-  return { scene: typeof v?.scene === 'string' ? v.scene : null, stickers };
+  return { scene: typeof v?.scene === 'string' ? v.scene : null, stickers, state: r.state };   // state = 읽기 상태(새 칸)
 }
-// 저장소가 막혀 있으면 예외가 그대로 올라간다(부르는 쪽이 실패로 알린다)
+// 저장 실패는 예외로 올린다(부르는 쪽이 실패로 알린다: src/main.js · v2/src/diary.js). 손상 · 접근 불가면 쓰지 않는다(원문 보존)
+const writable = () => {
+  const r = readDiary();
+  if (!r.ok) { const e = new Error(r.state === 'corrupt' ? '일기 저장값이 손상되어 원문을 그대로 두었습니다' : '저장소에 접근할 수 없습니다'); e.why = r.state; throw e; }
+  return r.v;
+};
 export function saveScene(id, scene) {
-  const all = loadDiary();
+  const all = writable();
   all[id] = { ...(all[id] && typeof all[id] === 'object' ? all[id] : {}), scene, sceneAt: Date.now() };
   localStorage.setItem(STORE, JSON.stringify(all));
 }
 export function addStickers(id, fresh) {
-  const all = loadDiary(), cur = diaryOf(id, all), used = new Set(cur.stickers.map(s => s.seg)), add = [];
+  const all = writable(), cur = diaryOf(id, all), used = new Set(cur.stickers.map(s => s.seg)), add = [];
   for (const s of fresh) {
     if (cur.stickers.length + add.length >= MAX) break;
     if (used.has(s.seg)) continue;

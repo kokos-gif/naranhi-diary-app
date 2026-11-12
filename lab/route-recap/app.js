@@ -1,5 +1,5 @@
 import { DATA,DURATION,clamp,phaseAt,snapshot } from './model.js';
-import { render,renderCard } from './render.js';
+import { render,renderCard,setPassage } from './render.js';
 
 const canvas=document.querySelector('#stage'),ctx=canvas.getContext('2d');
 const play=document.querySelector('#play'),seek=document.querySelector('#seek'),download=document.querySelector('#download');
@@ -84,6 +84,12 @@ try{
     try{const saved=JSON.parse(localStorage.getItem(storageKey)||'null');if(saved?.id===DATA.id&&saved?.schema===1&&saved?.synthetic===true){time=DURATION;completed=true;}}
     catch{canStore=false;}
   }
+  // 지나온 길 자막(src/passage.js): 같은 시연 기록의 위치선 × 시군구 경계. 못 읽으면 자막 없이 재생한다
+  // 입력 모양은 passage.js 의 recapLog(DATA) 한 곳에서 만든다 → tools/check-passage.mjs 가 앱 G1 과 같은 결과인지 검사한다
+  try{
+    const [{decodeRegions,passage,recapLog},topo]=await Promise.all([import(new URL('../../src/passage.js',import.meta.url)),fetch(new URL('../korea-map/data/kr-municipalities-2018-topo.json',import.meta.url)).then(r=>r.ok?r.json():Promise.reject(new Error(r.status)))]);
+    setPassage(passage(recapLog(DATA),decodeRegions(topo)));
+  }catch(e){console.warn('지나온 길 자막 없이 재생합니다',e);}
   ready=true;size();
   document.querySelector('#loading').hidden=true;play.disabled=false;seek.disabled=false;document.querySelector('#finish').disabled=false;
   updateCaption();draw();

@@ -9,7 +9,7 @@
 <!-- 차량 화면 보기(2026-11-12): 앱을 차량 가로 화면 크기 그대로 띄우고, 보는 창에 맞게 줄여 보인다.
      창이 좁아도(미리보기 창 · 노트북) 앱이 휴대폰용 세로 배치로 바뀌지 않는다 — 시연 · 녹화 · 확인용.
      크기 = 공식 에뮬레이터 화면 목록(docs/앱묶기-화면해상도-지도최적화-2026-11-12.md 1절). 웹 화면 크기(CSS px = dp)로 띄운다.
-     주소: car.html?d=17|14|12|half&p=today|album|map|replay|dino|ufo -->
+     주소: car.html?d=17|14|12|half&p=map|album|collect|replay|dino|ufo -->
 <style>
   @font-face { font-family: "Pretendard"; font-weight: 700; src: url("./vendor/fonts/Pretendard-Bold.woff2") format("woff2"); }
   @font-face { font-family: "Pretendard"; font-weight: 900; src: url("./vendor/fonts/Pretendard-Black.woff2") format("woff2"); }
@@ -38,10 +38,12 @@
 <div id="stage"><iframe id="app" title="앱 화면"></iframe></div>
 <script type="module">
 const SIZES = { 17: ['17인치', 2560, 1440], 14: ['14.6인치', 1638, 922], 12: ['12.9인치', 1920, 1080], half: ['17인치 나눈 창', 1270, 1210] };
-const PAGES = { today: ['오늘', './home.html'], album: ['앨범', './index.html?shelf'], map: ['지도', './home/map.html'], replay: ['경로 다시 보기', './lab/route-recap/index.html'],
+// 11/12 재구성: 메뉴 = 지도(첫 화면, 지도 위 카드 3장) · 앨범 · 수집함. 옛 주소 p=today 는 지도로 연다
+const PAGES = { map: ['지도', './home.html'], album: ['앨범', './index.html?shelf'], collect: ['수집함', './collect.html'], replay: ['경로 다시 보기', './lab/route-recap/index.html'],
   dino: ['공룡 놀이', './v2/play.html?log=G1&from=home'], ufo: ['UFO 놀이', './ufo/play.html?log=G1&from=home'] };
 const qs = new URLSearchParams(location.search), $ = id => document.getElementById(id);
-let d = SIZES[qs.get('d')] ? qs.get('d') : '17', p = PAGES[qs.get('p')] ? qs.get('p') : 'today';
+const askP = qs.get('p') === 'today' ? 'map' : qs.get('p');
+let d = SIZES[qs.get('d')] ? qs.get('d') : '17', p = PAGES[askP] ? askP : 'map';
 const btns = (box, map, cur, on) => { $(box).innerHTML = Object.entries(map).map(([k, v]) => `<button type="button" data-k="${k}"${k === cur ? ' class="on"' : ''}>${v[0]}</button>`).join(' ');
   $(box).onclick = e => { const b = e.target.closest('button'); if (b) on(b.dataset.k); }; };
 function fit() {
