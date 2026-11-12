@@ -6,6 +6,7 @@ import { normalize } from '../src/source.js';
 import { buildLevel } from '../src/level.js';
 import { issue, possible } from '../src/cards.js';
 import { memoryCard } from '../src/memory.js';
+import { journalOf, journalSvg } from '../src/journal.js';
 
 const load = async id => normalize(id, JSON.parse(await readFile(new URL(`../data/drive-log-${id}.json`, import.meta.url), 'utf8')));
 const r4 = v => Math.round(v * 1e4) / 1e4;
@@ -30,9 +31,11 @@ for (const id of ['A1', 'A2', 'B1', 'B2']) {
   const cardOk = JSON.stringify(ca) === JSON.stringify(cb);
   // 추억 카드(놀이 없이 남는 한 장)도 같은 기록이면 같은 색이어야 한다
   const [ma, mb] = [memoryCard(a.log), memoryCard(b.log)], memOk = ma.mood === mb.mood && ma.title === mb.title && ma.line === mb.line;
-  if (ha !== hb || !cardOk || !memOk) fail++;
-  seen[id] = { level: ha, cards: hash(JSON.stringify(ca)) };
-  console.log(`${id} ${a.mode.padEnd(6)} 판 ${ha} ${ha === hb ? '=' : '≠'} ${hb} · 카드 ${ca.length}장 ${cardOk ? '같음' : '다름'} · 추억 ${ma.mood}${memOk ? '' : '(다름!)'} · 고리 ${a.rings.length} 익룡 ${a.enemies.length} 장애물 ${a.obstacles.length} 보스 ${a.bosses.map(x => x.kind).join(',') || '없음'} · 칩 ${a.chips.length} · 가능 카드 ${possible(a).join(' ')}`);
+  // 그림일기 한 장(문장 + 그림 칸)도 같은 기록이면 같아야 한다(11/10 A안)
+  const [ja, jb] = [a.log, b.log].map(l => { const j = journalOf(l); return hash(j.sentences.join('') + journalSvg(j)); }), jOk = ja === jb;
+  if (ha !== hb || !cardOk || !memOk || !jOk) fail++;
+  seen[id] = { level: ha, cards: hash(JSON.stringify(ca)), diary: ja };
+  console.log(`${id} ${a.mode.padEnd(6)} 판 ${ha} ${ha === hb ? '=' : '≠'} ${hb} · 카드 ${ca.length}장 ${cardOk ? '같음' : '다름'} · 추억 ${ma.mood}${memOk ? '' : '(다름!)'} · 일기 ${ja}${jOk ? '' : '(다름!)'} · 고리 ${a.rings.length} 익룡 ${a.enemies.length} 장애물 ${a.obstacles.length} 보스 ${a.bosses.map(x => x.kind).join(',') || '없음'} · 칩 ${a.chips.length} · 가능 카드 ${possible(a).join(' ')}`);
 }
 // 여정 A와 B는 같은 구간이어도 판·카드가 달라야 한다
 for (const leg of [1, 2]) {

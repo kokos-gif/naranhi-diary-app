@@ -40,14 +40,15 @@ export const DINO = {
   stego: ['Stegosaurus', 3.6, 2.4], trex: ['Trex', 6.4, 3.3], apato: ['Apatosaurus', 9.5, 5.0],
 };
 // 피부색: 공룡 모델의 재질은 이름만 있고 색이 전부 흰색이다 → 재질 이름마다 색을 준다(카드 그림의 색. 무늬·외곽선 없이 단색)
+// 11/11: 새 스티커풍 카드 그림(assets/cards/v2)의 색에 맞췄다. 떨어지는 카드 색(play.js KIND.col)과 손패 바탕색도 같은 값이다.
 const SKIN = {
-  raptor: { Brown: '#ef7a5a', LightBrown: '#ffd9c2', Black: '#3a2a2e' },
+  raptor: { Brown: '#f0582e', LightBrown: '#ffe2b8', Black: '#3a1a2e' },
   alpha: { Brown: '#8f6ad8', LightBrown: '#e6d8ff', Black: '#2e2438' },                                   // 우두머리 랩터(보라)
-  para: { Green: '#8fc063', LightGreen: '#eef7cf', LightYellow: '#f6e7a8', Red: '#ff8f5a' },
-  trike: { Purple: '#e2a44a', LightBrown: '#f8e6bf', Brown: '#fff3d6' },
-  trex: { Green: '#c2553f', LightGreen: '#f4d9b8', LightYellow: '#fff6d8', Red: '#8a2f2a', Black: '#2e2224' },
-  apato: { Brown: '#6fae78', Material: '#e9f3c8' },
-  stego: { DarkBrown: '#5aa6d8', LightBrown: '#dff0fb', Brown: '#ff9a3c' },
+  para: { Green: '#a6cc2f', LightGreen: '#f6f0c2', LightYellow: '#f6e7a8', Red: '#ff7a1f' },
+  trike: { Purple: '#f58a1f', LightBrown: '#fde9b8', Brown: '#fff3d6' },
+  trex: { Green: '#d9263a', LightGreen: '#fbe3b5', LightYellow: '#fff6d8', Red: '#8f1530', Black: '#2e1a2a' },
+  apato: { Brown: '#8cc23f', Material: '#f3f0c0' },
+  stego: { DarkBrown: '#a97be0', LightBrown: '#f6e8d0', Brown: '#ff9a4a' },
 };
 const info = new Map();   // 파일 → { 크기 · 중심 · 바닥 · 나눈 동작 · 잰 속도(모델 단위/초) · 네 발인지 }
 function prepare(url) {

@@ -3,11 +3,33 @@
 // 한 여정 = 1구간(서울→평택) + 2구간(평택→대전). 기록 이름은 여정 글자 + 구간 번호(A1·A2·B1·B2).
 export const LOGS = { A1: './data/drive-log-A1.json', A2: './data/drive-log-A2.json', B1: './data/drive-log-B1.json', B2: './data/drive-log-B2.json' };
 
+// 파일이 아니라 코드로 만드는 시연 여정. G1 = 서울 → 강릉: 완성 카드 시안(lab/city-card2)의 강릉 가상 구간을 그대로 읽는다.
+// 그래서 카드 뒷면 · 그림일기 · 놀이가 같은 날짜 · 같은 길 · 같은 사건을 본다. 평택 기록에 강릉 그림을 붙이지 않는다.
+const DEMO = {
+  G1: async () => {
+    const dir = new URL('../lab/city-card2/', import.meta.url);
+    const [{ demoLegs }, { ROUTE }, { BASE }] = await Promise.all([import(new URL('trip.js', dir)), import(new URL('route-seoul-gangneung.js', dir)), import(new URL('basemap-seoul-gangneung.js', dir))]);
+    const legs = demoLegs('gangneung', ROUTE, BASE), leg = legs[0];
+    // 시안 자료는 source: 'synthetic' 으로 적는다 → 앱의 표시(synthetic: true)로 통일한다. 표시가 없다고 실제 기록으로 보지 않는다.
+    const log = normalize('G1', { ...leg, journey: 'G', leg: 1, synthetic: true, label: '시연용 가상 주행 기록', title: '새벽에 떠난 길' });
+    log.demo = { city: 'gangneung', legs };          // 첫 화면이 완성 카드와 기록 뒷면을 그릴 때 쓴다
+    return log;
+  },
+};
+const demoCache = new Map();
+export const hasLog = id => typeof id === 'string' && (Object.hasOwn(LOGS, id) || Object.hasOwn(DEMO, id));
 export async function loadLog(id) {
-  const res = await fetch(LOGS[id]);
+  if (Object.hasOwn(DEMO, id)) { if (!demoCache.has(id)) demoCache.set(id, DEMO[id]()); return demoCache.get(id); }
+  if (!Object.hasOwn(LOGS, id)) throw new Error(`기록 ${id}를 찾지 못했습니다`);
+  const res = await fetch(new URL(LOGS[id].replace('./', '../'), import.meta.url));   // 어느 화면에서 불러도 같은 자리를 읽는다
   if (!res.ok) throw new Error(`기록 ${id}를 읽지 못했습니다 (${res.status})`);
   return normalize(id, await res.json());
 }
+
+// 함께 탄 자리(11/12 대표 D1 승인 · src/proof.js): 좌석 착석 신호로 몇 자리에 앉았는지만 담는다. 누구인지는 담지 않는다.
+// 실차 수신 전이라 시연용 가상 값이다(기록에 seats 가 있으면 그것을 쓴다). 순서 = 운전석 · 조수석 · 뒷줄 왼쪽 · 가운데 · 오른쪽.
+const DEMO_SEATS = { G1: [1, 1, 1, 0, 1], A1: [1, 1, 1, 0, 0], A2: [1, 1, 1, 0, 0], B1: [1, 1, 1, 0, 1], B2: [1, 1, 1, 0, 1], C1: [1, 1, 0, 0, 1] };
+const seatsOf = (id, raw) => (Array.isArray(raw.seats) ? raw.seats.map(Boolean) : DEMO_SEATS[id]?.map(Boolean) ?? null);
 
 export function normalize(id, raw) {
   let dist = 0;
@@ -27,6 +49,7 @@ export function normalize(id, raw) {
   return {
     id, journey: raw.journey, leg: raw.leg, title: raw.title, date: raw.date, start: raw.start, from: raw.from, to: raw.to, road: raw.road ?? null,
     vehicle: raw.vehicle, label: raw.label, synthetic: raw.synthetic === true,
+    seats: seatsOf(id, raw),
     records, events, totalKm: dist / 1000,
     durationMin: (records.at(-1).t - records[0].t) / 60,
     endDist: endEvent ? endEvent.dist : dist,

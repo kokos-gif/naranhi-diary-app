@@ -1,0 +1,58 @@
+/* 나란히 다이어리 글자표 · 표지 무늬 (2026-11-12 대표: "홀로그램 느낌의 디자인").
+   무지개 색 + 가는 빛 테. 계속 도는 애니메이션은 쓰지 않는다(차량 화면에서 매 장 다시 칠하지 않게). 빛은 기울기 · 누름에만 반응한다.
+   표 = 브랜드 8절: 나란한 두 장의 종이(책등)를 암시하는 간결한 표시. 자동차 · 얼굴 · 반짝이 · AI 기호를 넣지 않는다. */
+:root { --nr-holo: linear-gradient(110deg, #ff8fd0, #ffe08a 24%, #8fe9ff 48%, #b79bff 72%, #ff8fd0);
+  --nr-holo-deep: linear-gradient(110deg, #c2337e, #b07a00 24%, #0f7f96 48%, #5b43c9 72%, #c2337e); }
+.nr-mark { background: var(--nr-holo); background-size: 200% 100%; background-position: var(--nr-x, 0%) 0; -webkit-background-clip: text; background-clip: text; color: transparent; font-weight: 900; letter-spacing: .02em; }
+.nr-paper .nr-mark, .nr-mark.on-paper { background-image: var(--nr-holo-deep); }
+.nr-logo { display: inline-block; flex: none; width: 1.05em; height: 1.05em; vertical-align: -.16em; margin-right: .38em; border-radius: .14em;
+  background: var(--nr-holo); -webkit-mask: linear-gradient(90deg, #000 0 40%, transparent 40% 60%, #000 60%); mask: linear-gradient(90deg, #000 0 40%, transparent 40% 60%, #000 60%);
+  box-shadow: 0 0 .5em rgba(143, 233, 255, .35); }
+.nr-paper .nr-logo, .nr-logo.on-paper { background: var(--nr-holo-deep); box-shadow: none; }
+/* 종이 화면(가족 앨범 · 일기) 위의 얇은 홀로그램 띠 */
+.nr-foil { height: .32rem; border-radius: 999px; background: var(--nr-holo); background-size: 200% 100%; opacity: .9; }
+.nr-brand { display: flex; align-items: center; margin: .35rem 0 .1rem; font-size: 1rem; }
+
+/* ── 홀로그램 재질 한 벌 (11/12 대표: "디테일이 떨어져 보인다 · 재질이 안 들어가 있다") ──
+   첫 화면 카드(밤바다 포일)의 재질을 판 · 표 · 단추에 입힌다: 세모 조각 바탕 · 포일 알갱이 · 가는 결 · 무지개 막 · 반짝이 · 빛줄 · 금색 모서리 · 이중 테.
+   전부 정지 그림(한 번 칠하면 끝)이다. 빛줄만 손가락 · 포인터가 움직일 때 따라간다(--nr-x, src/gfx/naranhi-sheen.js). 계속 도는 애니메이션은 없다. */
+:root {
+  --nr-noise: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .11 0'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E");
+  --nr-tri: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='128' height='128'%3E%3Cpath d='M32 0L32 32L0 32Z' fill='%23fff' fill-opacity='0.014'/%3E%3Cpath d='M0 0L32 0L0 32Z' fill='%23fff' fill-opacity='0.030'/%3E%3Cpath d='M32 0L32 32L64 32Z' fill='%23fff' fill-opacity='0.023'/%3E%3Cpath d='M32 0L64 0L64 32Z' fill='%23fff' fill-opacity='0.012'/%3E%3Cpath d='M96 0L96 32L64 32Z' fill='%23fff' fill-opacity='0.006'/%3E%3Cpath d='M64 0L96 0L64 32Z' fill='%23fff' fill-opacity='0.013'/%3E%3Cpath d='M128 0L128 32L96 32Z' fill='%23fff' fill-opacity='0.035'/%3E%3Cpath d='M96 0L128 0L96 32Z' fill='%23fff' fill-opacity='0.020'/%3E%3Cpath d='M0 32L0 64L32 64Z' fill='%23fff' fill-opacity='0.022'/%3E%3Cpath d='M0 32L32 32L32 64Z' fill='%23fff' fill-opacity='0.016'/%3E%3Cpath d='M64 32L64 64L32 64Z' fill='%23fff' fill-opacity='0.006'/%3E%3Cpath d='M32 32L64 32L32 64Z' fill='%23fff' fill-opacity='0.016'/%3E%3Cpath d='M64 32L64 64L96 64Z' fill='%23fff' fill-opacity='0.027'/%3E%3Cpath d='M64 32L96 32L96 64Z' fill='%23fff' fill-opacity='0.007'/%3E%3Cpath d='M96 32L96 64L128 64Z' fill='%23fff' fill-opacity='0.010'/%3E%3Cpath d='M96 32L128 32L128 64Z' fill='%23fff' fill-opacity='0.029'/%3E%3Cpath d='M32 64L32 96L0 96Z' fill='%23fff' fill-opacity='0.015'/%3E%3Cpath d='M0 64L32 64L0 96Z' fill='%23fff' fill-opacity='0.027'/%3E%3Cpath d='M64 64L64 96L32 96Z' fill='%23fff' fill-opacity='0.036'/%3E%3Cpath d='M32 64L64 64L32 96Z' fill='%23fff' fill-opacity='0.015'/%3E%3Cpath d='M96 64L96 96L64 96Z' fill='%23fff' fill-opacity='0.022'/%3E%3Cpath d='M64 64L96 64L64 96Z' fill='%23fff' fill-opacity='0.025'/%3E%3Cpath d='M128 64L128 96L96 96Z' fill='%23fff' fill-opacity='0.035'/%3E%3Cpath d='M96 64L128 64L96 96Z' fill='%23fff' fill-opacity='0.019'/%3E%3Cpath d='M32 96L32 128L0 128Z' fill='%23fff' fill-opacity='0.011'/%3E%3Cpath d='M0 96L32 96L0 128Z' fill='%23fff' fill-opacity='0.011'/%3E%3Cpath d='M64 96L64 128L32 128Z' fill='%23fff' fill-opacity='0.010'/%3E%3Cpath d='M32 96L64 96L32 128Z' fill='%23fff' fill-opacity='0.031'/%3E%3Cpath d='M64 96L64 128L96 128Z' fill='%23fff' fill-opacity='0.024'/%3E%3Cpath d='M64 96L96 96L96 128Z' fill='%23fff' fill-opacity='0.036'/%3E%3Cpath d='M128 96L128 128L96 128Z' fill='%23fff' fill-opacity='0.040'/%3E%3Cpath d='M96 96L128 96L96 128Z' fill='%23fff' fill-opacity='0.015'/%3E%3C/svg%3E");
+  --nr-brk-c: #d5bc83;
+  --nr-brk: linear-gradient(var(--nr-brk-c), var(--nr-brk-c)) left .55rem top .55rem / 1.1rem 2px no-repeat, linear-gradient(var(--nr-brk-c), var(--nr-brk-c)) left .55rem top .55rem / 2px 1.1rem no-repeat, linear-gradient(var(--nr-brk-c), var(--nr-brk-c)) right .55rem top .55rem / 1.1rem 2px no-repeat, linear-gradient(var(--nr-brk-c), var(--nr-brk-c)) right .55rem top .55rem / 2px 1.1rem no-repeat, linear-gradient(var(--nr-brk-c), var(--nr-brk-c)) left .55rem bottom .55rem / 1.1rem 2px no-repeat, linear-gradient(var(--nr-brk-c), var(--nr-brk-c)) left .55rem bottom .55rem / 2px 1.1rem no-repeat, linear-gradient(var(--nr-brk-c), var(--nr-brk-c)) right .55rem bottom .55rem / 1.1rem 2px no-repeat, linear-gradient(var(--nr-brk-c), var(--nr-brk-c)) right .55rem bottom .55rem / 2px 1.1rem no-repeat;
+  --nr-glit: radial-gradient(circle at 23% 31%, rgba(255, 255, 255, .7) 0 .6px, transparent 1.3px) 0 0 / 37px 43px,
+    radial-gradient(circle at 71% 64%, rgba(143, 233, 255, .6) 0 .6px, transparent 1.3px) 0 0 / 59px 47px,
+    radial-gradient(circle at 46% 12%, rgba(255, 143, 208, .55) 0 .6px, transparent 1.2px) 0 0 / 83px 71px,
+    radial-gradient(circle at 12% 82%, rgba(255, 224, 138, .5) 0 .5px, transparent 1.1px) 0 0 / 101px 89px;
+  --nr-sheen: linear-gradient(105deg, transparent 36%, rgba(255, 255, 255, .07) 45%, rgba(143, 233, 255, .1) 50%, rgba(255, 143, 208, .07) 55%, transparent 64%) var(--nr-x, 30%) 0 / 260% 100% no-repeat;
+  --nr-film: linear-gradient(115deg, rgba(255, 143, 208, .075), rgba(255, 224, 138, .05) 25%, rgba(143, 233, 255, .085) 50%, rgba(183, 155, 255, .075) 75%, rgba(255, 143, 208, .05));
+  --nr-hatch: repeating-linear-gradient(115deg, rgba(255, 255, 255, .022) 0 1px, transparent 1px 6px);
+  --nr-mat: var(--nr-sheen), var(--nr-glit), var(--nr-noise) 0 0 / 180px 180px, var(--nr-hatch), var(--nr-film), var(--nr-tri) 0 0 / 128px 128px;
+  --nr-base: linear-gradient(165deg, #171b2c, #0b0c12 64%);
+  --nr-edge: inset 0 0 0 1px rgba(207, 214, 255, .5), 0 0 2.6rem rgba(143, 233, 255, .08), 0 1.6rem 3rem -1rem rgba(0, 0, 0, .65);
+}
+/* 카드 판 하나: 금색 모서리 + 위 무지개 띠 + 재질 + 바탕, 바깥 테(밝은 선) + 안쪽 테(보라 선) */
+.nr-card { background: var(--nr-brk), var(--nr-holo) top / 100% .3rem no-repeat, var(--nr-mat), var(--nr-base); box-shadow: var(--nr-edge); outline: 1px solid rgba(183, 155, 255, .3); outline-offset: -7px; }
+/* ── 근거 칩 · 오늘의 자리표(11/12 "차가 기록한다", src/proof.js) ──
+   차 신호 = 무지개 면(가장 눈에 띄게) · 내비 = 하늘색 테 · 지도 대조 = 보라 빗금 · 앱 계산 = 회색 테 · 가족 입력 = 금색 테 */
+.src { display: inline-block; margin-left: .5em; padding: 0 .55em; border-radius: 999px; font-style: normal; font-size: .64em; font-weight: 800; line-height: 1.6; letter-spacing: .02em; vertical-align: .14em; white-space: nowrap; }
+.src + .src { margin-left: .25em; }
+.src-car { color: #0d0e13; background: linear-gradient(100deg, #ff8fd0, #ffe08a 30%, #8fe9ff 62%, #b79bff); }
+.src-navi { color: #8fe9ff; box-shadow: inset 0 0 0 1px rgba(143, 233, 255, .6); }
+.src-map { color: #cdb8ff; box-shadow: inset 0 0 0 1px rgba(183, 155, 255, .55); background: repeating-linear-gradient(135deg, rgba(183, 155, 255, .14) 0 3px, transparent 3px 6px); }
+.src-calc { color: #a3a9bf; box-shadow: inset 0 0 0 1px rgba(163, 169, 191, .45); }
+.src-family { color: #ffe08a; box-shadow: inset 0 0 0 1px rgba(255, 224, 138, .6); }
+.seat-map { display: block; width: 7.2rem; height: auto; flex: none; }
+.seat-map .car { fill: rgba(16, 18, 28, .92); stroke: rgba(207, 214, 255, .55); stroke-width: 1.2; }
+.seat-map .glass { fill: none; stroke: rgba(143, 233, 255, .55); stroke-width: 1.5; stroke-linecap: round; }
+.seat-map .wheel { fill: none; stroke: rgba(242, 238, 227, .55); stroke-width: 1.4; }
+.seat-map .seat { fill: none; stroke: rgba(207, 214, 255, .38); stroke-width: 1.1; stroke-dasharray: 3 2.4; }
+.seat-map .seat.on { stroke: rgba(255, 255, 255, .9); stroke-dasharray: none; }
+.seats-row { display: flex; align-items: center; gap: .8rem; }
+.seats-row p { margin: 0; display: flex; flex-direction: column; align-items: flex-start; gap: .12rem; }
+.seats-row b { font-size: 1.05rem; font-weight: 900; }
+.seats-row small { font-size: .7rem; font-weight: 700; opacity: .72; }
+.seats-row .src, .dy-clues .src { margin-left: 0; }
+.dy-seats { margin-top: .45rem; }
+.dy-seats .seat-map { width: 5.4rem; }

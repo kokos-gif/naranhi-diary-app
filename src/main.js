@@ -10,6 +10,9 @@ import { memoryCard, memCardHtml, CAR_THANKS } from './memory.js';
 import { STYLE1 as SKIN } from './skins.js';
 import { loadModels } from './models.js';
 import { sfx, setMusic, stopMusic } from './fx.js';
+import { dinobookHtml, DINOS, GRADES, loadGrades } from './dinobook.js';
+import { journalOf, journalSvg, diaryOf, saveScene, compareLine } from './journal.js';
+import { chips, seatsSvg, seatCount } from './proof.js';   // 근거 칩 · 오늘의 자리표(11/12 "차가 기록한다")
 
 const $ = id => document.getElementById(id);
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -26,63 +29,126 @@ const QA = new URLSearchParams(location.search).has('qa');
 const sig = makeSignals();
 let log, level, game, stage, mini, raf = 0, last = 0, journey = 'A', leg = 1, paused = false, locked = false, session = 0, frames = 0, fpsT = 0, fps = 0, lockAt = 0, lockMs = null;
 
-function show(id) { for (const s of ['shelf', 'record', 'game', 'result', 'album']) $(s).hidden = s !== id; }
+function show(id) { for (const s of ['shelf', 'diary', 'record', 'game', 'result', 'album']) $(s).hidden = s !== id; }
 // 보관함: 여정마다 한 장. 2구간(길 따라가기)은 미완성이라 개발 확인(?qa) 때만 보인다(11/02 대표 결정: 1구간만).
-const SHELF = QA ? ['A1', 'A2', 'B1', 'B2'] : ['A1', 'B1'];
+const SHELF = QA ? ['G1', 'A1', 'A2', 'B1', 'B2'] : ['G1', 'A1', 'B1'];   // G1 = 서울 → 강릉 시연 여정(완성 카드와 같은 기록)
 const playsKey = 'escort-plays';
-const loadPlays = () => { try { return JSON.parse(localStorage.getItem(playsKey) || '{}'); } catch { return {}; } };
+const loadPlays = () => { try { const v = JSON.parse(localStorage.getItem(playsKey) || '{}'); return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; } catch { return {}; } };
 // 여정별 놀이 기록: { n: 놀이 횟수, cards: 이 길에서 받은 카드 id 목록 }. 옛 저장값(숫자)도 읽는다(코드리뷰 11/08 #6: 전역 도감의 최초 등록 여정을 세던 것을 고침)
-const playOf = (plays, id) => { const v = plays[id]; return typeof v === 'number' ? { n: v, cards: [] } : { n: v?.n || 0, cards: v?.cards || [] }; };
+const playOf = (plays, id) => { const v = plays[id], n = Number(typeof v === 'number' ? v : v?.n); return { n: Number.isFinite(n) ? Math.max(0, Math.floor(n)) : 0, cards: Array.isArray(v?.cards) ? v.cards : [] }; };
 async function openShelf() {
   endSession();
+  const sid = session;
   const plays = loadPlays();
   const logs = await Promise.all(SHELF.map(id => loadLog(id).catch(() => null)));
-  const cards = id => playOf(plays, id).cards.length;   // 이 길에서 받은 카드 종류 수
+  if (sid !== session) return;
   $('shelfList').innerHTML = logs.map((lg, i) => {
     if (!lg) return '';
     const id = SHELF[i], h = Math.floor(lg.durationMin / 60), m = Math.round(lg.durationMin % 60), n = playOf(plays, id).n;
-    const stop = { charge: `충전 ${lg.stop.from}% → ${lg.stop.to}%`, fuel: `주유 ${lg.stop.min}분`, park: '도착 주차' }[lg.stop.kind];
-    const facts = [`${lg.start} 출발`, `${h ? h + '시간 ' : ''}${m}분`, `${lg.totalKm.toFixed(0)}km`, stop, lg.summary.rains ? '비' : '', lg.summary.tunnels ? `터널 ${lg.summary.tunnels}` : '', lg.summary.rests ? `휴게소 ${lg.summary.rests}` : ''].filter(Boolean);
+    // 이 일기에 더해진 것: 아이가 고른 장면 · 도장 · 공룡 스티커. 아무것도 없어도 일기는 완성(빈칸 표시 없음)
+    const dy = diaryOf(id), sc = dy.scene ? journalOf(lg).scenes.find(s => s.id === dy.scene) : null;
+    const added = [sc?.label || (dy.stickers.length ? `공룡 스티커 ${dy.stickers.length}장` : '')].filter(Boolean);
+    const facts = [`${lg.start} 출발`, `${h ? h + '시간 ' : ''}${m}분`, `${lg.totalKm.toFixed(0)}km`];
     // 왼쪽은 추억 카드(놀이 없이도 남는 한 장). 놀았으면 도장이 찍혀 있다
-    return `<button class="trip${n ? '' : ' fresh'}" data-trip="${id}">
+    return `<button class="trip${added.length ? '' : ' fresh'}" data-trip="${id}">
       ${memCardHtml(memoryCard(lg), { stamped: n > 0, plays: n })}
-      <span class="trip-body"><b>${lg.from} → ${lg.to}</b><span class="trip-facts">${facts.map(f => `<i>${f}</i>`).join('')}</span><small>${lg.vehicle?.energy === 'ev' ? '전기차' : '휘발유차'} · ${lg.synthetic ? '시연용 가상 기록' : '차가 기록'} · ${lg.leg === 2 ? '길 따라가기' : '공룡 잡기'}</small></span>
-      <span class="trip-tail">${n ? `<em>${n}번 놀았어 · 도장 붙음</em><b>카드 ${cards(id)}장</b>` : '<em class="new">새 판!</em><b>추억 카드만 있어요</b>'}<i class="chev"></i></span>
+      <span class="trip-body"><b>${lg.from} → ${lg.to}</b><span class="trip-facts">${facts.map(f => `<i>${f}</i>`).join('')}</span></span>
+      <span class="trip-tail">${added.length ? `<em>${added.join(' · ')}</em>` : ''}<b>일기 펼치기</b><i class="chev"></i></span>
     </button>`;
   }).join('');
   const total = logs.filter(Boolean).length;
-  $('shelfTitle').textContent = `차가 기록한 길 ${total}개`;
+  $('shelfTitle').textContent = `가족 앨범 · 일기 ${total}장`;
   show('shelf');
 }
-document.addEventListener('click', e => { const t = e.target.closest('[data-trip]'); if (t) openRecord(t.dataset.trip[0], Number(t.dataset.trip[1])); });
+document.addEventListener('click', e => { const t = e.target.closest('[data-trip]'); if (t) openDiary(t.dataset.trip); });
 const logId = () => `${journey}${leg}`;
+
+// ───────── 그림일기 한 장(11/10 A안 「일기 속 공룡 소동」) ─────────
+// 보관함에서 여정을 누르면 여기. 놀이 없이도 한 장이 완성되고, 아이가 장면을 고르거나 놀이를 하면 같은 장에 흔적이 더해진다.
+// 그림·문장·저장은 src/journal.js. 놀이(v2)는 끝나면 ?diary=<여정> 으로 이 화면에 돌아온다.
+async function openDiary(id) {
+  endSession();
+  const sid = session, nextLog = await loadLog(id);
+  if (sid !== session) return;
+  journey = id[0]; leg = Number(id[1]);
+  log = nextLog;
+  await renderDiary();
+  if (sid === session) show('diary');
+}
+async function renderDiary() {
+  const sid = session, diaryLog = log, id = logId(), j = journalOf(diaryLog), dy = diaryOf(id), plays = playOf(loadPlays(), id).n;
+  const kid = dy.scene ? j.scenes.find(s => s.id === dy.scene) : null;
+  $('dyDate').textContent = j.dateText;
+  $('shelfHome').href = `./home.html?trip=${id}`;
+  $('dyRoute').textContent = `${j.from} → ${j.to} · ${j.km}km`;
+  $('dySeats').innerHTML = j.seats ? `${seatsSvg(j.seats, 'dy')}<p><b>함께 탄 자리 ${seatCount(j.seats)}</b><small>${j.seats.length}자리 중 · 누구인지는 적지 않아요</small>${chips('car')}</p>` : '';
+  $('dyClues').innerHTML = j.clues.map(c => `<li><b>${c.text}</b>${chips(c.src)}</li>`).join('');
+  $('dyPic').innerHTML = journalSvg(j, { scene: kid?.id, stickers: dy.stickers, plays });
+  $('dyText').innerHTML = j.lines.map(l => `<p>${l.s}${chips(l.src)}</p>`).join('')
+    + (dy.stickers.length ? `<p class="kid">공룡 스티커 ${dy.stickers.length}장</p>` : '');
+  $('dyAsk').textContent = '남기고 싶은 장면';
+  $('dyScenes').innerHTML = j.scenes.map(s => `<button type="button" class="dy-scene${s.id === kid?.id ? ' on' : ''}" aria-pressed="${s.id === kid?.id}" data-scene="${s.id}">${s.label}</button>`).join('');
+  $('dyPlay').innerHTML = `공룡 놀이 <small>주차 중 · ${isNewPlay() ? '약 2분' : '3분'}</small>`;
+  $('dyPlay').disabled = sig.gear !== 'P';
+  // 같은 길, 다른 날: 같은 출발지·도착지의 다른 일기(지금 보관함에 있는 것 중)
+  const others = (await Promise.all(SHELF.filter(o => o !== id).map(o => loadLog(o).catch(() => null)))).filter(o => o && o.from === diaryLog.from && o.to === diaryLog.to);
+  if (sid !== session || logId() !== id) return;   // 그사이 다른 화면을 열었으면 그리지 않는다
+  $('dyOther').hidden = !others.length;
+  $('dyOther').innerHTML = others.length ? '<b class="dy-other-h">같은 길, 다른 날</b>' + others.map(o => {
+    const oj = journalOf(o);
+    return `<button type="button" class="dy-day" data-diary="${o.id}"><i style="background:linear-gradient(90deg,${oj.sky.filter((_, k) => k % 4 === 0).map(s => s.zen).join(',')})"></i><span><b>${oj.dateShort} · ${oj.startClock} 출발</b><small>${compareLine(j, oj)}</small></span></button>`;
+  }).join('') : '';
+}
+document.addEventListener('click', e => {
+  const sc = e.target.closest('[data-scene]');
+  if (sc && !$('diary').hidden) {
+    try { saveScene(logId(), sc.dataset.scene); } catch { $('dyAsk').textContent = '저장하지 못했어요. 다시 눌러 주세요'; return; }
+    renderDiary();
+    return;
+  }
+  const d = e.target.closest('[data-diary]');
+  if (d) openDiary(d.dataset.diary);
+});
+// 새 놀이(v2)로 넘어가는 판인가: 1구간이고 ?v1 이 아닐 때
+function isNewPlay(l = leg) { return l === 1 && !new URLSearchParams(location.search).has('v1'); }
+function playLabel(l = leg) { return `놀이 시작 <small>주차 중 · ${isNewPlay(l) ? '약 2분' : '3분'}</small>`; }
+const OLD_HINT = '좌우로 움직여 겨누고, 톡톡 눌러 물풍선을 쏴요. 꾹 눌렀다 떼면 큰 물풍선! 두 손가락·휠·▲▼로 시야를 바꿔요.<br>키보드: 방향키·AD 이동 · 스페이스 쏘기(꾹 = 큰 물풍선) · E 응원 별 · G 기어';
 
 async function openRecord(j = journey, l = leg) {
   endSession();
+  const sid = session, nextLog = await loadLog(`${j}${l}`);
+  if (sid !== session) return false;
   journey = j; leg = l;
-  log = await loadLog(logId());
+  log = nextLog;
   document.querySelectorAll('[data-journey]').forEach(b => b.classList.toggle('on', b.dataset.journey === j));
+  $('shelfHome').href = `./home.html?trip=${logId()}`;
   document.querySelectorAll('[data-leg]').forEach(b => b.classList.toggle('on', Number(b.dataset.leg) === l));
   $('recTitle').textContent = `${log.date} · ${log.title}`;
   makeMap($('recMap'), log, { big: true }).draw(null);
   const s = log.summary, h = Math.floor(log.durationMin / 60), m = Math.round(log.durationMin % 60);
   const stop = { charge: `충전 ${log.stop.from}% → ${log.stop.to}%`, fuel: `주유 ${log.stop.min}분`, park: '도착 주차' }[log.stop.kind];
-  $('recSummary').innerHTML = [
-    [`${log.from} → ${log.to}`, `${log.start} 출발 · ${h}시간 ${m}분 · ${log.totalKm.toFixed(0)}km`],
-    ['터널', `${s.tunnels}개`],
-    ['휴게소', `${s.rests}곳`],
-    ['비 온 구간', s.rains ? `${s.rains}곳` : '없음'],
-    ['구간 끝 정차', stop],
-    ['차', log.vehicle?.energy === 'ev' ? '전기차' : '휘발유차'],
-    ['기록 종류', '시연용 가상 기록'],
-  ].map(([k, v]) => `<li><span>${k}</span><b>${v}</b></li>`).join('');
+  $('recSummary').innerHTML = [   // 셋째 칸 = 근거 칩(src/proof.js)
+    [`${log.from} → ${log.to}`, `${log.start} 출발 · ${h ? h + '시간 ' : ''}${m}분 · ${log.totalKm.toFixed(0)}km`, 'navi'],
+    ...(log.seats ? [['함께 탄 자리', `${seatCount(log.seats)}자리`, 'car']] : []),
+    ['터널 추정', `${s.tunnels}개`, 'map'],
+    ['휴게소', `${s.rests}곳`, 'map'],
+    ['와이퍼 사용', s.rains ? `${s.rains}구간` : '없음', 'car'],
+    ['도착 후', stop, log.stop.kind === 'park' ? ['navi', 'car'] : 'car'],
+  ].map(([k, v, src]) => `<li><span>${k}${chips(src)}</span><b>${v}</b></li>`).join('');
   const mode = MODES[l === 2 ? 'follow' : 'dino'];
-  $('modeName').textContent = mode.name;
-  $('modeGoal').textContent = mode.goal;
-  $('modeArt').src = `./assets/cards/web/${l === 2 ? 'city-daejeon' : 'raptor'}.webp`;
+  $('modeName').textContent = isNewPlay(l) ? '공룡 놀이' : mode.name;
+  // 1구간은 새 놀이(v2)로 넘어가므로 안내도 새 놀이 기준. 2구간(개발용)·?v1 은 옛 문구 그대로
+  const fresh = isNewPlay(l);
+  $('recEyebrow').textContent = '놀이';
+  $('modeGoal').textContent = fresh ? '물풍선으로 공룡을 막아 주세요' : mode.goal;
+  $('recHint').hidden = fresh;
+  $('recHint').innerHTML = fresh ? '' : OLD_HINT;
+  $('play').innerHTML = playLabel(l);
+  $('modeArt').src = l === 2 ? './assets/cards/web/city-daejeon.webp' : './assets/cards/v2/raptor-sticker.webp';
   level = buildLevel(log);
   if (QA) qaTable();
   show('record');
+  return true;
 }
 
 // 가운데 문구는 한 번에 하나(11/09): 토스트가 뜨면 칩을 내리고, 칩이 뜨면 토스트를 내린다. 보스 배너는 위 띠라 따로 둔다
@@ -99,7 +165,7 @@ let pendingChip = null;
 function chip(c) {
   if (!$('bossBox').hidden) { pendingChip = c; return; }   // 보스 박스와 겹치지 않게(11/09): 보스가 끝난 뒤 보여 준다
   $('toast').classList.remove('on'); clearTimeout(toastTimer);
-  $('chip').innerHTML = `<small>주행 기록</small>${c.text}`;
+  $('chip').innerHTML = `<small>이동 기록</small>${c.text}`;
   $('chip').classList.add('on');
   sfx.chip();
   clearTimeout(chipTimer);
@@ -196,10 +262,14 @@ function endSession() { session++; cancelAnimationFrame(raf); resultTimers.forEa
 
 async function start() {
   if (sig.gear !== 'P') { lock(); return; }
+  // 1구간(공룡 놀이)은 새 판(v2)에서 연다. 끝나면 v2 가 같은 여정에 도장을 남긴다(v2/src/diary.js). 옛 판은 주소에 ?v1 이 있을 때만.
+  if (leg === 1 && !new URLSearchParams(location.search).has('v1')) { location.href = `./v2/play.html?log=${logId()}&from=diary`; return; }
   endSession();
+  const sid = session;
   $('play').innerHTML = '불러오는 중…';
   await loadModels();
-  $('play').innerHTML = '출발하기 <small>정차 중 3분</small>';
+  if (sid !== session) return;
+  $('play').innerHTML = playLabel();
   level = buildLevel(log);
   game = new Game(level, hooks, { vehicle });
   show('game');
@@ -307,7 +377,7 @@ document.addEventListener('click', e => { const t = e.target.closest('[data-flip
 function brag(g) {
   if (level.mode !== 'dino') return `내가 바퀴 자국을 ${Math.round(g.onTrailTime)}초나 따라갔어!`;
   if (g.bossesBeaten.length) return `내가 ${g.bossesBeaten.map(k => BOSS_NAME[k]).join('·')}를 잡았어!`;
-  if (g.saves >= 5) return `우리 차 바로 앞에서 ${g.saves}번이나 잡았어!`;
+  if (g.saves >= 5) return `우리 차 바로 앞에서 ${g.saves}번이나 잡았어요!`;
   return `내가 공룡 ${g.caught}마리 잡았어!`;
 }
 
@@ -375,46 +445,53 @@ function showResult(g) {
     later(revealEnd, endReveal);
   }
   $('reveal').onclick = () => { if (!$('reveal').hidden) { endReveal(); sfx.flip(); } };
-  const places = [`터널 ${s.tunnels}개`, s.rests ? `휴게소 ${s.rests}곳` : '', s.rains ? '비 오는 길' : ''].filter(Boolean).join(', ');
-  const endTxt = { charge: '충전 중인', fuel: '주유 중인', park: '주차한' }[log.stop.kind];
-  $('journey').textContent = `${log.date} ${log.start}, 우리 차가 달린 ${log.from}→${log.to} ${Math.round(log.endDist / 1000)}km를 함께 달렸어. ${places}을 지나 우리 차가 ${endTxt} ${log.to}에 도착했어.`;
+  const places = [s.tunnels ? `터널 ${s.tunnels}곳` : '', s.rests ? `휴게소 ${s.rests}곳` : '', s.rains ? '와이퍼 사용' : ''].filter(Boolean).join(' · ');
+  const endTxt = { charge: '도착 · 충전', fuel: '도착 · 주유', park: '도착 · 주차' }[log.stop.kind];
+  $('journey').textContent = `${log.date} ${log.start} ${log.from} 출발 · ${log.to} ${endTxt} · ${Math.round(log.endDist / 1000)}km${places ? ` · ${places}` : ''}`;   // 11/12 브랜드: 차의 독백 대신 기록의 사실
   // 오늘의 추억 카드에 도장: 카드가 다 뒤집힌 뒤에 찍힌다
   const stampAt = revealEnd + 300, plays = playOf(loadPlays(), logId()).n || 1;
   $('memSlot').innerHTML = memCardHtml(memoryCard(log), { stamped: true, plays, size: 'big', delay: stampAt });
   $('memSay').textContent = '';
-  later(stampAt, () => { sfx.newCard(); $('memSay').textContent = CAR_THANKS; });   // 도장이 찍히면 차가 답한다(글루온: 차가 화자)
+  later(stampAt, () => { sfx.newCard(); $('memSay').textContent = CAR_THANKS; });   // 도장이 찍히면 한 줄로 알린다(11/12 브랜드: 차 1인칭 대신 사실)
   show('result');
 }
 
+let albumReturn = 'shelf';
 function openAlbum() {
+  albumReturn = ['shelf', 'diary', 'record', 'result'].find(id => !$(id).hidden) ?? 'shelf';
   endSession();
   const album = loadAlbum();
-  const n = CARDS.filter(c => album[c.id]).length;
-  $('albumCount').textContent = `${n} / ${CARDS.length}장`;
-  $('albumBar').style.width = `${(n / CARDS.length) * 100}%`;
+  const grades = loadGrades(), slots = DINOS.flatMap(d => GRADES.map(([g]) => Number(grades[d.kind + g])));
+  const n = slots.filter(v => Number.isFinite(v) && v >= 1).length;
+  $('albumCount').textContent = `${n} / ${slots.length}종`;
+  $('albumBar').style.width = `${(n / slots.length) * 100}%`;
+  $('dinobook').innerHTML = dinobookHtml(grades);   // 제목과 진행률도 새 놀이의 누적 도감을 따른다. 옛 카드는 아래에 보존한다.
   $('albumGrid').innerHTML = CARDS.map(c => cardHtml({ ...c, why: album[c.id]?.why, rec: album[c.id]?.rec }, !!album[c.id])).join('');
   show('album');
 }
 
 // 정차 잠금: D가 되면 게임을 멈추고(상태는 그대로 둔다) 잠금 화면을 띄운다
-function lock() { $('lock').hidden = false; $('lockMsg').textContent = '차가 달리는 중이에요. 멈추면 다시 열려요'; $('resume').hidden = true; }
+function lock() { $('lock').hidden = false; $('lockMsg').textContent = '주행 중에는 놀이를 할 수 없어요'; $('resume').hidden = true; $('lockPark').hidden = sig.gear === 'P'; }
 sig.on(gear => {
   $('gear').textContent = gear;
   $('gear').classList.toggle('d', gear === 'D');
   $('play').disabled = gear !== 'P';
+  $('dyPlay').disabled = gear !== 'P';
   if (gear === 'D') {
     lockAt = performance.now();
     if (game && !game.finished && !$('game').hidden) { locked = true; stopMusic(); }
     lock();
     lockMs = Math.round(performance.now() - lockAt);
   } else {
-    $('lockMsg').textContent = '차가 멈췄어요! 다시 놀 수 있어요';
+    $('lockPark').hidden = true;
+    $('lockMsg').textContent = '주차했어요. 이어서 놀까요?';
     $('resume').hidden = !(game && !game.finished && !$('game').hidden);
     if ($('resume').hidden) $('lock').hidden = true;
   }
 });
 $('resume').addEventListener('click', () => { $('lock').hidden = true; locked = false; last = performance.now(); if (game && !paused) setMusic(game.boss ? 'rush' : PHASES_MUSIC()); });
 $('gearBtn').addEventListener('click', () => sig.toggle());
+$('lockPark').addEventListener('click', () => sig.set('P'));
 setInterval(() => { if (log && !$('record').hidden) $('panelText').textContent = panelText(sig, log); }, 500);
 
 // 입력: 앞뒤·좌우 이동 + 탭 하나(재미 지침 1절 5). 드래그 = 이동, 150ms·8px 미만으로 짧게 누르면 = 큰 물풍선.
@@ -479,7 +556,7 @@ markVehicle();
 $('again').addEventListener('click', start);
 $('back').addEventListener('click', () => openRecord());
 $('albumBtn').addEventListener('click', openAlbum);
-$('albumBack').addEventListener('click', () => openRecord());
+$('albumBack').addEventListener('click', () => show(albumReturn));
 
 // 개발 확인 표(?qa): 5절 매핑표 — 기록 항목이 화면 어디에 나오는지
 function qaTable() {
@@ -517,4 +594,19 @@ loadModels().catch(err => console.error('모델을 불러오지 못했습니다'
 document.querySelectorAll('.qa-only').forEach(el => { el.hidden = !QA; });
 $('shelfBtn').addEventListener('click', openShelf);
 $('shelfAlbum').addEventListener('click', openAlbum);
-openRecord('A', 1).then(openShelf).catch(err => { $('recTitle').textContent = `기록을 불러오지 못했습니다: ${err.message}`; show('record'); });
+$('dyBack').addEventListener('click', openShelf);
+$('dyPlay').addEventListener('click', start);
+$('dyRecord').addEventListener('click', () => openRecord(journey, leg));
+// ?diary=A1: 놀이(v2)에서 "그림일기로 돌아가기"를 누르면 같은 일기로 돌아온다
+const startDiary = new URLSearchParams(location.search).get('diary');
+const startTrip = new URLSearchParams(location.search).get('trip');
+const validTrip = id => /^([AB][12]|G1)$/.test(id ?? '');
+const initialTrip = validTrip(startDiary) ? startDiary : validTrip(startTrip) ? startTrip : 'A1';
+journey = initialTrip[0]; leg = Number(initialTrip[1]);
+$('shelfHome').href = `./home.html?trip=${initialTrip}`;
+(validTrip(startDiary) ? openDiary(startDiary) : openShelf()).catch(err => {
+  console.error('기록 불러오기 실패', err);
+  $('recTitle').textContent = '기록을 불러오지 못했어요';
+  $('play').disabled = true;
+  show('record');
+});

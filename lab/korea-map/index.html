@@ -1,0 +1,352 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>전국 수집 지도 시안</title>
+<link rel="icon" href="data:,">
+<!-- 전국 수집 지도 시안(2026-11-11 · lab 전용). 시군구 250곳의 경계를 공개 자료로 그린다(울릉도 · 독도 · 제주도 포함, 실제 위치).
+     경계 자료: data/kr-municipalities-2018-topo.json (통계청 센서스용 행정구역경계 2018년 기준을 줄인 TopoJSON, 공개 저장소 southkorea-maps).
+     그림은 전부 Canvas 2D. 해안선 = 홀로그램 빛, 시도 경계 = 밝은 선, 시군구 경계 = 가는 선, 모은 지역 = 홀로그램 면. 크기 기준 1280×720(1rem = 16px). -->
+<style>
+  @font-face { font-family: "Pretendard"; font-weight: 400; font-display: swap; src: url("../../vendor/fonts/Pretendard-Regular.woff2") format("woff2"); }
+  @font-face { font-family: "Pretendard"; font-weight: 700; font-display: swap; src: url("../../vendor/fonts/Pretendard-Bold.woff2") format("woff2"); }
+  @font-face { font-family: "Pretendard"; font-weight: 900; font-display: swap; src: url("../../vendor/fonts/Pretendard-Black.woff2") format("woff2"); }
+  html { font-size: min(calc(100vw / 80), calc(100vh / 45)); }
+  :root { --ink: #f2eee3; --ink2: #a9aec2; --line: rgba(242, 238, 227, .22); --gold: #d5bc83; --bg: #07080d; --tap: 3.4rem;
+    --holo: linear-gradient(110deg, #ff8fd0, #ffe08a 22%, #8fe9ff 46%, #b79bff 70%, #ff8fd0);
+    --kr: "Pretendard", "Noto Sans KR", "Malgun Gothic", sans-serif; --geo: "Montserrat", "Pretendard", sans-serif; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); color: var(--ink); font-family: var(--kr); -webkit-user-select: none; user-select: none; }
+  button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; touch-action: manipulation; }
+  @keyframes holo { to { background-position: 300% 0; } }
+  #bg { position: fixed; inset: 0; background: radial-gradient(55% 65% at 30% 55%, rgba(60, 170, 255, .16), transparent 70%), radial-gradient(45% 55% at 80% 15%, rgba(255, 110, 190, .11), transparent 70%),
+    radial-gradient(rgba(255, 255, 255, .08) .06rem, transparent .07rem) 0 0 / 1.1rem 1.1rem, radial-gradient(120% 90% at 40% 40%, #151724, #07080d 70%); }
+  /* 기울어지는 판: 지도 · 도장 · 범례가 함께 기울고(최대 15도, 뒤집히지 않는다), 도장과 범례는 지도보다 조금 떠 있다 */
+  #tilt { position: fixed; inset: 0; transform-origin: 33% 50%; transform-style: preserve-3d; will-change: transform; pointer-events: none; }
+  #tilt .ring { transform: translateZ(3rem); } #tilt .legend { transform: translateZ(1.6rem); }
+  #map { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; pointer-events: auto; }
+  .frame { position: fixed; inset: 1rem; border: .06rem solid var(--line); border-radius: 1.1rem; pointer-events: none; }
+  .frame i { position: absolute; width: 1.5rem; height: 1.5rem; border: .16rem solid var(--gold); }
+  .frame .tl { left: .7rem; top: .7rem; border-right: 0; border-bottom: 0; } .frame .tr { right: .7rem; top: .7rem; border-left: 0; border-bottom: 0; }
+  .frame .bl { left: .7rem; bottom: .7rem; border-right: 0; border-top: 0; } .frame .br { right: .7rem; bottom: .7rem; border-left: 0; border-top: 0; }
+  /* ── 카드에서 가져온 인쇄 요소: 윤곽 글자 · 눈금 · 맞춤표 · 세로 글줄 · 절취선과 홈 · 둥근 글자 도장 · 범례 딱지 · 바코드 · 색 띠 */
+  @keyframes spin { to { transform: rotate(360deg); } }
+  #bgWord { position: absolute; left: 2.2rem; bottom: .6rem; font-size: 12rem; font-weight: 900; line-height: .8; letter-spacing: -.05em; color: transparent; -webkit-text-stroke: .07rem rgba(255, 255, 255, .07); white-space: nowrap; }
+  .frame .ruler { position: absolute; left: -.06rem; top: 5rem; bottom: 5rem; width: .9rem; border: 0;
+    background: repeating-linear-gradient(0deg, var(--line) 0 .06rem, transparent .06rem 1rem) left / .45rem 100% no-repeat, repeating-linear-gradient(0deg, var(--ink2) 0 .06rem, transparent .06rem 5rem) left / .9rem 100% no-repeat; }
+  .reg { width: 1.1rem; height: 1.1rem; border-radius: 50%; border: .06rem solid var(--ink2) !important; flex: none;
+    background: linear-gradient(var(--ink2), var(--ink2)) center / 100% .06rem no-repeat, linear-gradient(var(--ink2), var(--ink2)) center / .06rem 100% no-repeat; }
+  .frame .reg { left: 34.5%; background-color: var(--bg); } .frame .reg.t { top: -.58rem; } .frame .reg.b { bottom: -.58rem; }
+  .frame .side { position: absolute; right: .5rem; top: 50%; writing-mode: vertical-rl; transform: translateY(-50%); font-family: var(--geo); font-weight: 700; font-size: .6rem; letter-spacing: .42em; color: var(--ink2); white-space: nowrap; }
+  .frame .cut { position: absolute; right: 27.6rem; top: 0; bottom: 0; width: 0; height: auto; border: 0; border-left: .12rem dashed var(--line); }
+  .frame .notch { position: absolute; right: 26.75rem; width: 1.7rem; height: 1.7rem; border-radius: 50%; border: .06rem solid var(--line); background: var(--bg); }
+  .frame .notch.t { top: -.9rem; } .frame .notch.b { bottom: -.9rem; }
+  .star { display: inline-block; width: .78rem; height: .78rem; background: var(--holo); background-size: 300% 100%; animation: holo 6s linear infinite; clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%); }
+  .ring { position: fixed; left: 40.6rem; top: 25.6rem; width: 6.6rem; height: 6.6rem; pointer-events: none; }
+  .ring svg { width: 100%; height: 100%; animation: spin 50s linear infinite; }
+  .ring text { font-family: var(--geo); font-weight: 800; font-size: 9.4px; fill: url(#hg); } .ring circle { fill: none; stroke: url(#hg); stroke-opacity: .5; }
+  .ring .star { position: absolute; left: 50%; top: 50%; width: 1.8rem; height: 1.8rem; margin: -.9rem 0 0 -.9rem; }
+  .legend { position: fixed; left: 38.4rem; top: 34.4rem; width: 11.4rem; padding: .7rem .8rem .6rem; border: .07rem solid var(--line); border-radius: .7rem; background: rgba(13, 14, 19, .72); pointer-events: none; }
+  .legend b { display: block; font-family: var(--geo); font-size: .58rem; font-weight: 800; letter-spacing: .3em; color: var(--ink2); margin-bottom: .35rem; }
+  .legend p { display: flex; align-items: center; gap: .6rem; margin: .28rem 0 0; font-size: .74rem; font-weight: 700; }
+  .legend i { width: 2.2rem; height: 0; flex: none; border-top: .07rem solid rgba(242, 238, 227, .3); }
+  .legend .l-coast { border: 0; height: .16rem; background: var(--holo); box-shadow: 0 0 .5rem rgba(143, 233, 255, .7); } .legend .l-prov { border-top: .1rem solid rgba(242, 238, 227, .7); }
+  .legend .l-got { border: 0; height: .8rem; border-radius: .16rem; background: var(--holo); }
+  .gauge { margin-top: .7rem; height: .42rem; border-radius: 999px; background: rgba(242, 238, 227, .12); overflow: hidden; }
+  .gauge i { display: block; height: 100%; border-radius: 999px; background: var(--holo); background-size: 300% 100%; animation: holo 6s linear infinite; }
+  .strip { display: flex; align-items: center; gap: .7rem; margin: auto 0 .6rem; padding-top: .7rem; border-top: .12rem dashed var(--line); }
+  .bars { width: 7rem; height: 1.8rem; opacity: .85; } .code { font-family: var(--geo); font-weight: 700; font-size: .58rem; letter-spacing: .18em; color: var(--ink2); white-space: nowrap; flex: 1; }
+  .sw { display: flex; } .sw i { width: .7rem; height: .7rem; }
+  /* ── 밤바다 포일 모양(data-theme="foil"): 검은 무광 바탕 · 두 줄 틀 · 모서리 글자 · 마름모 셋 · 자간 넓은 제목 */
+  .glyph, .hd, .ttl { position: fixed; pointer-events: none; display: none; }
+  body[data-theme="foil"] :is(.glyph, .hd, .ttl) { display: flex; } body[data-theme="foil"] :is(.ring, .cut, .notch, #bgWord) { display: none; }
+  body[data-theme="foil"] .frame::after { content: ""; position: absolute; inset: .42rem; border: .06rem solid rgba(183, 155, 255, .32); border-radius: .8rem; }
+  .holo-t { background: var(--holo); background-size: 300% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: holo 9s linear infinite; }
+  .glyph { left: 3.5rem; top: 2.9rem; flex-direction: column; align-items: center; } .glyph b { font-size: 2.3rem; font-weight: 900; line-height: 1; color: #ff8fd0; }
+  .glyph small { margin-top: .3rem; font-family: var(--geo); font-weight: 800; font-size: .62rem; letter-spacing: .22em; color: #8fe9ff; }
+  .dia { display: flex; gap: .42rem; } .dia i { width: .5rem; height: .5rem; transform: rotate(45deg); background: #cfd6ff; }
+  .hd { left: 35.5rem; top: 3.1rem; width: 14.2rem; flex-direction: column; align-items: flex-end; gap: .55rem; }
+  .hd b { font-family: var(--geo); font-weight: 800; font-size: .62rem; letter-spacing: .42em; white-space: nowrap; color: #cfd6ff; }
+  .hd em { width: 9rem; height: .06rem; background: linear-gradient(90deg, transparent, rgba(207, 214, 255, .7)); }
+  .ttl { left: 3.5rem; bottom: 2.7rem; flex-direction: column; gap: .5rem; } .ttl b { font-family: var(--geo); font-weight: 900; font-size: 1.25rem; letter-spacing: .38em; white-space: nowrap; color: #b9f3ff; }
+  .ttl small { font-family: var(--geo); font-weight: 700; font-size: .5rem; letter-spacing: .2em; color: var(--ink2); white-space: nowrap; }
+  .panel { position: fixed; right: 3.6rem; top: 2.6rem; bottom: 2.4rem; width: 22.4rem; display: flex; flex-direction: column; pointer-events: none; }
+  .panel button { pointer-events: auto; }
+  .chip { min-height: 2.3rem !important; } .note { margin: 0 !important; } h1 { font-size: 4rem !important; }
+  .pill { align-self: flex-start; display: inline-flex; align-items: center; gap: .5rem; padding: .34rem .9rem .3rem .7rem; border-radius: 999px; border: .07rem solid var(--ink); font-weight: 800; font-size: .7rem; letter-spacing: .2em; }
+  .sub { margin: 1rem 0 0; font-weight: 800; font-size: 1.1rem; letter-spacing: .06em; color: var(--ink2); }
+  h1 { margin: .1rem 0 0 -.15rem; font-size: 4.4rem; font-weight: 900; line-height: 1.05; letter-spacing: -.05em; white-space: nowrap;
+    background: var(--holo); background-size: 300% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: holo 10s linear infinite; }
+  .eng { margin: .1rem 0 0; font-family: var(--geo); font-weight: 700; font-size: .72rem; letter-spacing: .28em; color: var(--ink2); min-height: 1rem; }
+  .facts { display: grid; grid-template-columns: repeat(3, 1fr); margin: 1rem 0 0; border-top: .06rem solid var(--line); border-bottom: .06rem solid var(--line); }
+  .facts div { padding: .55rem 0 .45rem .9rem; border-left: .06rem solid var(--line); } .facts div:first-child { border-left: 0; padding-left: 0; }
+  .facts dt { font-size: .7rem; font-weight: 800; letter-spacing: .12em; color: var(--ink2); } .facts dd { margin: .2rem 0 0; font-size: 1.5rem; font-weight: 900; }
+  .chips { display: grid; grid-template-columns: repeat(4, 1fr); gap: .4rem; margin-top: 1rem; }
+  .chip { min-height: 2.6rem; border-radius: .6rem; border: .07rem solid var(--line); font-weight: 800; font-size: .9rem; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.15; }
+  .chip small { font-family: var(--geo); font-weight: 700; font-size: .58rem; letter-spacing: .1em; color: var(--ink2); }
+  .chip.has { border-color: transparent; background: linear-gradient(#0d0e13, #0d0e13) padding-box, var(--holo) border-box; }
+  .chip.on { background: var(--ink); color: #0d0e13; } .chip.on small { color: #0d0e13; }
+  .btn { margin-top: .7rem; min-height: var(--tap); border-radius: .7rem; border: .09rem solid var(--line); font-weight: 800; font-size: 1.05rem; }
+  .note { margin: auto 0 0; font-size: .68rem; line-height: 1.6; color: var(--ink2); letter-spacing: .02em; }
+</style>
+</head>
+<body data-theme="foil">
+<div id="bg"><b id="bgWord">KOREA</b></div>
+<div class="glyph" aria-hidden="true"><b>전</b><small>250</small></div>
+<div class="hd" aria-hidden="true"><span class="dia"><i></i><i></i><i></i></span><b>KOREA ROAD COLLECTION</b><em></em></div>
+<div class="ttl" aria-hidden="true"><span class="dia"><i></i><i></i><i></i></span><b>+ KOREA +</b><small>33.11°N — 38.61°N · 124.61°E — 131.87°E · NO.250</small></div>
+<div class="frame" aria-hidden="true"><i class="tl"></i><i class="tr"></i><i class="bl"></i><i class="br"></i><i class="ruler"></i><i class="reg t"></i><i class="reg b"></i><i class="cut"></i><i class="notch t"></i><i class="notch b"></i><span class="side">COLLECTION MAP · REPUBLIC OF KOREA · 250 REGIONS</span></div>
+<div id="tilt"><canvas id="map"></canvas>
+<div class="ring" aria-hidden="true"><svg viewBox="0 0 120 120"><defs><path id="rc" d="M60,60 m-45,0 a45,45 0 1,1 90,0 a45,45 0 1,1 -90,0"/><linearGradient id="hg" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="120" y2="120"><stop offset="0" stop-color="#ff8fd0"/><stop offset=".35" stop-color="#ffe08a"/><stop offset=".65" stop-color="#8fe9ff"/><stop offset="1" stop-color="#b79bff"/></linearGradient></defs><circle cx="60" cy="60" r="56"/><circle cx="60" cy="60" r="34"/><text><textPath href="#rc" textLength="280">OUR ROAD · COLLECTION MAP · KOREA ·</textPath></text></svg><i class="star"></i></div>
+<div class="legend" aria-hidden="true"><b>MAP KEY</b><p><i class="l-coast"></i>해안선</p><p><i class="l-prov"></i>시·도 경계</p><p><i></i>시·군·구 경계</p><p><i class="l-got"></i>모은 지역</p></div></div>
+<aside class="panel">
+  <span class="pill"><i class="star" aria-hidden="true"></i>수집 지도 · 시안</span>
+  <p class="sub" id="pSub">대한민국</p>
+  <h1 id="pTitle">전국</h1>
+  <p class="eng" id="pEng"></p>
+  <dl class="facts"><div><dt>모은 지역</dt><dd id="fGot"></dd></div><div><dt>지역 수</dt><dd id="fAll"></dd></div><div><dt>상태</dt><dd id="fState">—</dd></div></dl>
+  <div class="gauge" aria-hidden="true"><i id="gauge"></i></div>
+  <div class="chips" id="chips"></div>
+  <button class="btn" id="btnAll" type="button">전국 보기</button>
+  <div class="strip" aria-hidden="true"><i class="bars" id="bars"></i><span class="code" id="code"></span><span class="sw"><i style="background:#ff5fa2"></i><i style="background:#ff8a5c"></i><i style="background:#ffd166"></i><i style="background:#35d6c8"></i><i style="background:#8fe9ff"></i><i style="background:#b79bff"></i></span><i class="reg"></i></div>
+  <p class="note">모은 지역 표시는 시연용 예시입니다(실제 수집 기록 아님).<br>경계: 2018년 기준 시군구 250곳 · 통계청 센서스용 행정구역경계를 줄인 공개 자료.</p>
+</aside>
+<script type="module">
+const $ = id => document.getElementById(id), TAU = Math.PI * 2;
+const PROV = { 11: '서울', 21: '부산', 22: '대구', 23: '인천', 24: '광주', 25: '대전', 26: '울산', 29: '세종', 31: '경기', 32: '강원', 33: '충북', 34: '충남', 35: '전북', 36: '전남', 37: '경북', 38: '경남', 39: '제주' };
+// 시연용 예시: 도시 카드가 있는 네 곳(속초 · 강릉 · 부산 · 전주). 광역시는 구 전체, 구가 있는 시는 그 시의 구 전체를 켠다.
+const isDemoGot = r => r.name === '속초시' || r.name === '강릉시' || r.prov === 21 || r.name.startsWith('전주시');
+
+// ───────── 자료: TopoJSON 을 풀어 지도 좌표로 (가로는 위도 36도 기준으로 줄인다) ─────────
+const topo = await (await fetch('./data/kr-municipalities-2018-topo.json')).json();
+const obj = topo.objects[Object.keys(topo.objects)[0]], [sx, sy] = topo.transform.scale, [tx, ty] = topo.transform.translate;
+const [lon0, , lon1, lat1] = topo.bbox, lat0 = topo.bbox[1], K = Math.cos(36 * Math.PI / 180), MW = (lon1 - lon0) * K, MH = lat1 - lat0;
+const P = (lon, lat) => [(lon - lon0) * K, lat1 - lat];
+const arcs = topo.arcs.map(a => { let x = 0, y = 0; return a.map(([dx, dy]) => P((x += dx) * sx + tx, (y += dy) * sy + ty)); });
+const use = arcs.map(() => []);                                     // 이 선을 쓰는 지역들 → 1곳 = 해안선, 2곳 = 경계
+const regions = obj.geometries.map((g, gi) => {
+  const polys = g.type === 'Polygon' ? [g.arcs] : g.arcs, path = new Path2D(), box = [1e9, 1e9, -1e9, -1e9];
+  for (const poly of polys) for (const ring of poly) {
+    let first = true;
+    for (const ai of ring) {
+      const i = ai < 0 ? ~ai : ai, pts = arcs[i]; use[i].push(gi);
+      for (let n = 0; n < pts.length; n++) {
+        const p = pts[ai < 0 ? pts.length - 1 - n : n];
+        if (first) { path.moveTo(p[0], p[1]); first = false; } else path.lineTo(p[0], p[1]);
+        box[0] = Math.min(box[0], p[0]); box[1] = Math.min(box[1], p[1]); box[2] = Math.max(box[2], p[0]); box[3] = Math.max(box[3], p[1]);
+      }
+    }
+    path.closePath();
+  }
+  const { code, name, name_eng: eng } = g.properties;
+  return { gi, code, prov: +code.slice(0, 2), name, eng, path, box };
+});
+for (const r of regions) r.got = isDemoGot(r);
+const line = { coast: new Path2D(), prov: new Path2D(), muni: new Path2D() }, coastPts = [];
+arcs.forEach((pts, i) => {
+  const u = use[i]; if (!u.length) return;
+  const kind = u.length < 2 ? 'coast' : regions[u[0]].prov !== regions[u[1]].prov ? 'prov' : 'muni';
+  pts.forEach((q, n) => (n ? line[kind].lineTo(q[0], q[1]) : line[kind].moveTo(q[0], q[1])));
+  if (kind === 'coast') coastPts.push(...pts);
+});
+const land = new Path2D(); for (const r of regions) land.addPath(r.path);
+// 씨앗 난수(반짝이 자리). 같은 자료 = 같은 자리
+let seed = 20261111; const rnd = () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+const sparks = Array.from({ length: 46 }, () => coastPts[Math.floor(rnd() * coastPts.length)]);
+// 이름표: 실제 위치(경도, 위도). 독도는 자료에 울릉군의 일부로 들어 있지만 전국 축척에서는 한 점보다 작아 고리로 자리를 알린다
+const MARKS = [['울릉도', 130.87, 37.5, 0, -1], ['독도', 131.867, 37.242, 0, 1], ['제주도', 126.55, 33.38, 0, 1], ['서울', 126.98, 37.56, -1, -1]].map(([name, lo, la, ax, ay]) => ({ name, p: P(lo, la), ax, ay }));
+
+// 모은 도시 딱지 자리(시연용 예시와 같은 네 곳). dx · dy = 딱지를 놓을 쪽(rem)
+const PINS = [['속초', r => r.name === '속초시', 3.4, -0.9], ['강릉', r => r.name === '강릉시', 3.6, 0.5], ['부산', r => r.prov === 21, 3.4, 1.2], ['전주', r => r.name.startsWith('전주시'), -3.4, 0.6]].map(([label, f, dx, dy]) => {
+  const bx = regions.filter(f).reduce((a, r) => [Math.min(a[0], r.box[0]), Math.min(a[1], r.box[1]), Math.max(a[2], r.box[2]), Math.max(a[3], r.box[3])], [1e9, 1e9, -1e9, -1e9]);
+  return { label, p: [(bx[0] + bx[2]) / 2, (bx[1] + bx[3]) / 2], dx, dy };
+});
+function barsOf(s) {                                                 // 바코드 무늬: 글자로 정해진다(같은 글자 = 같은 무늬)
+  const seg = []; let h = 2166136261, x = 0;
+  for (let i = 0; x < 100; i++) { h = Math.imul(h ^ s.charCodeAt(i % s.length), 16777619) >>> 0; const w = 0.8 + (h >>> 29) * 0.45, g = 0.9 + ((h >>> 25) & 7) * 0.3; seg.push(`#f2eee3 ${x.toFixed(1)}% ${(x + w).toFixed(1)}%`, `transparent ${(x + w).toFixed(1)}% ${(x + w + g).toFixed(1)}%`); x += w + g; }
+  return `linear-gradient(90deg, ${seg.join(', ')})`;
+}
+
+// ───────── 보기 ─────────
+// 가볍게 그리는 구조: 움직이지 않는 그림(땅 · 모은 지역 · 이름표)은 base 에, 빛날 선은 mask 에 "바뀔 때만" 그린다.
+// 매 프레임에는 무지개 한 장을 mask 모양으로 오려 base 위에 얹기만 한다(경계선 5만 5천 점을 다시 긋지 않는다). 초당 30장.
+const cv = $('map'), ctx = cv.getContext('2d'), dpr = Math.min(1.5, devicePixelRatio || 1);
+const layer = () => { const c = document.createElement('canvas'); return [c, c.getContext('2d')]; };
+const [baseC, base] = layer(), [maskC, mask] = layer(), [fxC, fx] = layer();
+const view = { cx: MW / 2, cy: MH / 2, k: 1 }, goal = { ...view }, st = { hover: null, sel: null, prov: 0, tx: 0, ty: 0, rx: 0, ry: 0 };
+const MAX_TILT = 15, tiltEl = $('tilt');
+let dirty = true, wasMoving = false;
+function frameBox() {
+  const rem = parseFloat(getComputedStyle(document.documentElement).fontSize), l = 2.6 * rem, r = innerWidth - 29.5 * rem, t = 2.4 * rem, b = innerHeight - 2.4 * rem;
+  return { x: (l + r) / 2, y: (t + b) / 2, w: r - l, h: b - t, rem };
+}
+function resize() { for (const c of [cv, baseC, maskC, fxC]) { c.width = Math.round(innerWidth * dpr); c.height = Math.round(innerHeight * dpr); } dirty = true; }
+addEventListener('resize', resize); resize();
+const scaleOf = b => Math.min(b.w / MW, b.h / MH) * view.k;
+const mapT = (g, b, s) => g.setTransform(dpr * s, 0, 0, dpr * s, dpr * (b.x - view.cx * s), dpr * (b.y - view.cy * s));
+
+// ── 밤바다 포일: 검은 무광 바탕 · 선화 · 세모 조각 포일 · 아래로 갈수록 줄무늬로 풀리는 면
+const PASTEL = ['#ffb3de', '#b9f3ff', '#fff3a8', '#cdb8ff', '#a8ffd9', '#ffffff', '#ff9ecb', '#9fe8ff'];
+const hash = (a, b, c) => { let h = Math.imul((a * 73856093) ^ (b * 19349663) ^ (c * 83492791), 2654435761) >>> 0; h ^= h >>> 15; return (Math.imul(h, 2246822519) >>> 0) / 4294967296; };
+function mosaic(g, r, cell) {                                        // 모은 지역 한 곳: 세모 조각 + 아래 40%는 줄무늬
+  const [x0, y0, x1, y1] = r.box, h = y1 - y0, cut = y0 + h * 0.6, band = h * 0.4 / 5, keep = new Path2D();
+  keep.rect(x0, y0, x1 - x0, cut - y0);
+  for (let i = 0; i < 5; i++) keep.rect(x0, cut + i * band, x1 - x0, band * (0.72 - i * 0.12));
+  g.save(); g.clip(r.path, 'evenodd'); g.clip(keep);
+  for (let iy = Math.floor(y0 / cell); iy * cell < y1; iy++) for (let ix = Math.floor(x0 / cell); ix * cell < x1; ix++) {
+    const X = ix * cell, Y = iy * cell, X1 = X + cell, Y1 = Y + cell, flip = hash(ix, iy, 0) > 0.5;
+    for (let k = 0; k < 2; k++) {
+      g.fillStyle = PASTEL[Math.floor(hash(ix, iy, k + 1) * PASTEL.length)]; g.beginPath();
+      if (flip) { g.moveTo(X, Y); if (k) { g.lineTo(X1, Y); g.lineTo(X1, Y1); } else { g.lineTo(X, Y1); g.lineTo(X1, Y1); } }
+      else if (k) { g.moveTo(X, Y); g.lineTo(X1, Y); g.lineTo(X, Y1); } else { g.moveTo(X1, Y); g.lineTo(X1, Y1); g.lineTo(X, Y1); }
+      g.fill();
+    }
+  }
+  g.restore();
+}
+// 땅 안쪽의 아주 옅은 세로 결(카드의 산 그림처럼). 화면 픽셀 크기로 고정
+const hatch = (() => { const [c, g] = layer(); c.width = 5; c.height = 5; g.fillStyle = 'rgba(190,200,255,0.05)'; g.fillRect(0, 0, 1, 5); return base.createPattern(c, 'repeat'); })();
+// 바탕의 어두운 세모 무늬(카드 바탕과 같은 느낌). 한 번만 만들어 배경 그림으로 쓴다
+(() => {
+  const [c, g] = layer(), n = 4, q = 64, DARK = ['#0a0b12', '#0c1019', '#0e141d', '#120e1a', '#090a0f', '#0b1416'];
+  c.width = c.height = n * q;
+  for (let iy = 0; iy < n; iy++) for (let ix = 0; ix < n; ix++) for (let k = 0; k < 2; k++) {
+    const X = ix * q, Y = iy * q, flip = hash(ix, iy, 7) > 0.5;
+    g.fillStyle = DARK[Math.floor(hash(ix, iy, k + 8) * DARK.length)]; g.beginPath();
+    if (flip) { g.moveTo(X, Y); if (k) { g.lineTo(X + q, Y); g.lineTo(X + q, Y + q); } else { g.lineTo(X, Y + q); g.lineTo(X + q, Y + q); } }
+    else if (k) { g.moveTo(X, Y); g.lineTo(X + q, Y); g.lineTo(X, Y + q); } else { g.moveTo(X + q, Y); g.lineTo(X + q, Y + q); g.lineTo(X, Y + q); }
+    g.fill();
+  }
+  $('bg').style.backgroundImage = `radial-gradient(120% 95% at 38% 45%, rgba(7,8,13,0), #07080d 88%), url(${c.toDataURL()})`;
+  $('bg').style.backgroundSize = 'auto, 16rem 16rem';
+})();
+const dots = Array.from({ length: 90 }, (_, i) => [rnd() * (MW + 1.2) - 0.6, rnd() * (MH + 0.6) - 0.3, i % 7 === 0]);   // 잔별과 십자표(고정)
+
+function star4(g, x, y, rx, ry) { g.beginPath(); g.moveTo(x, y - ry); g.quadraticCurveTo(x, y, x + rx, y); g.quadraticCurveTo(x, y, x, y + ry); g.quadraticCurveTo(x, y, x - rx, y); g.quadraticCurveTo(x, y, x, y - ry); g.fill(); }
+function renderStatic() {                                             // 바뀔 때만: base(그림) 와 mask(빛날 선)
+  const b = frameBox(), s = scaleOf(b), px = v => v / s, W = cv.width, H = cv.height, rem = b.rem;
+  const toScr = ([X, Y]) => [b.x + (X - view.cx) * s, b.y + (Y - view.cy) * s];
+  base.setTransform(1, 0, 0, 1, 0, 0); base.clearRect(0, 0, W, H); mapT(base, b, s); base.lineJoin = base.lineCap = 'round';
+  base.beginPath();                                                   // 경위선(1도마다)
+  for (let lo = Math.ceil(lon0); lo <= lon1; lo++) { const x = (lo - lon0) * K; base.moveTo(x, -1); base.lineTo(x, MH + 1); }
+  for (let la = Math.ceil(lat0); la <= lat1; la++) { const y = lat1 - la; base.moveTo(-1, y); base.lineTo(MW + 1, y); }
+  base.strokeStyle = 'rgba(242,238,227,0.06)'; base.lineWidth = px(1); base.stroke();
+  base.save(); base.translate(px(3), px(6)); base.fillStyle = 'rgba(0,0,0,0.6)'; base.fill(land); base.restore();   // 판 두께(그림자)
+  base.fillStyle = '#0b0c13'; base.fill(land);
+  hatch.setTransform(new DOMMatrix().scale(1 / (dpr * s))); base.fillStyle = hatch; base.fill(land);
+  const cell = 9 / (Math.min(b.w / MW, b.h / MH) * goal.k);            // 세모 한 칸 = 화면에서 약 9픽셀(다가가는 동안에는 바뀌지 않는다)
+  for (const r of regions) if (r.got) mosaic(base, r, cell);
+  if (st.prov) { base.fillStyle = 'rgba(7,8,13,0.62)'; for (const r of regions) if (r.prov !== st.prov) base.fill(r.path, 'evenodd'); }
+  base.strokeStyle = 'rgba(242,238,227,0.07)'; base.lineWidth = px(0.7); base.stroke(line.muni);
+  for (const [r, a] of [[st.hover, 0.1], [st.sel, 0.16]]) if (r) { base.fillStyle = `rgba(255,255,255,${a})`; base.fill(r.path, 'evenodd'); base.strokeStyle = '#fff'; base.lineWidth = px(1.6); base.stroke(r.path); }
+  // 화면 좌표로: 잔별 · 눈금 글자 · 이름표 · 모은 도시 딱지
+  base.setTransform(dpr, 0, 0, dpr, 0, 0);
+  for (const [X, Y, plus] of dots) {
+    const [x, y] = toScr([X, Y]); base.fillStyle = base.strokeStyle = 'rgba(214,222,255,0.5)';
+    if (plus) { base.lineWidth = 1; base.beginPath(); base.moveTo(x - rem * 0.28, y); base.lineTo(x + rem * 0.28, y); base.moveTo(x, y - rem * 0.28); base.lineTo(x, y + rem * 0.28); base.stroke(); }
+    else { base.beginPath(); base.arc(x, y, rem * 0.07, 0, TAU); base.fill(); }
+  }
+  base.font = `700 ${rem * 0.54}px Montserrat, Pretendard, sans-serif`; base.fillStyle = 'rgba(169,174,194,0.8)'; base.textBaseline = 'middle'; base.textAlign = 'center';
+  for (let lo = Math.ceil(lon0); lo <= lon1; lo++) { const [x] = toScr([(lo - lon0) * K, 0]); if (x > b.x - b.w / 2 && x < b.x + b.w / 2) base.fillText(`E ${lo}°`, x, rem * 1.75); }
+  base.textAlign = 'left';
+  for (let la = Math.ceil(lat0); la <= lat1; la++) { const [, y] = toScr([0, lat1 - la]); if (y > b.y - b.h / 2 && y < b.y + b.h / 2) base.fillText(`N ${la}°`, rem * 2.3, y - rem * 0.5); }
+  base.font = `800 ${rem * 0.78}px Pretendard, sans-serif`;
+  for (const m of MARKS) {
+    const [x, y] = toScr(m.p), d = rem * 1.5, lx = x + m.ax * d, ly = y + m.ay * d;
+    base.strokeStyle = 'rgba(242,238,227,0.7)'; base.lineWidth = 1;
+    base.beginPath(); base.arc(x, y, rem * 0.32, 0, TAU); if (m.ax || m.ay) { base.moveTo(x + m.ax * rem * 0.32, y + m.ay * rem * 0.32); base.lineTo(lx, ly); } base.stroke();
+    base.fillStyle = '#f2eee3'; base.textAlign = m.ax < 0 ? 'right' : m.ax > 0 ? 'left' : 'center';
+    base.fillText(m.name, lx + m.ax * rem * 0.3, ly + m.ay * rem * 0.6);
+  }
+  if (goal.k < 2.2) for (const pin of PINS) {
+    base.font = `800 ${rem * 0.76}px Pretendard, sans-serif`;
+    const [x, y] = toScr(pin.p), w = base.measureText(pin.label).width + rem * 2, h = rem * 1.5, cx = x + pin.dx * rem, cy = y + pin.dy * rem, g = base.createLinearGradient(cx - w / 2, 0, cx + w / 2, 0);
+    g.addColorStop(0, '#ff8fd0'); g.addColorStop(0.4, '#ffe08a'); g.addColorStop(0.75, '#8fe9ff'); g.addColorStop(1, '#b79bff');
+    base.strokeStyle = g; base.lineWidth = 1.2; base.beginPath(); base.moveTo(x, y); base.lineTo(cx - Math.sign(pin.dx) * w / 2, cy); base.stroke();
+    base.beginPath(); base.roundRect(cx - w / 2, cy - h / 2, w, h, h / 2); base.fillStyle = '#0d0e13'; base.fill(); base.stroke();
+    const sx = cx - w / 2 + rem * 0.7; base.fillStyle = g; star4(base, sx, cy, rem * 0.32, rem * 0.32);
+    base.fillStyle = '#f2eee3'; base.textAlign = 'left'; base.fillText(pin.label, sx + rem * 0.5, cy + rem * 0.04);
+    base.fillStyle = g; star4(base, x, y, rem * 0.5, rem * 1.2); base.fillStyle = '#fff'; base.beginPath(); base.arc(x, y, rem * 0.12, 0, TAU); base.fill();
+  }
+  if (goal.k > 2.2) {                                                 // 가까이 보면 그 시도의 지역 이름
+    base.font = `700 ${rem * 0.7}px Pretendard, sans-serif`; base.textAlign = 'center';
+    for (const r of regions) if (r.prov === st.prov) { const [x, y] = toScr([(r.box[0] + r.box[2]) / 2, (r.box[1] + r.box[3]) / 2]); base.fillStyle = r.got ? '#0d0e13' : 'rgba(242,238,227,0.78)'; base.fillText(r.name, x, y); }
+  }
+  // mask: 흰색의 진하기 = 빛의 세기. 해안선(빛무리 + 선) · 시도 경계 · 시군구 경계 · 모은 지역(옅은 막 + 테두리)
+  mask.setTransform(1, 0, 0, 1, 0, 0); mask.globalCompositeOperation = 'source-over'; mask.clearRect(0, 0, W, H); mapT(mask, b, s); mask.lineJoin = mask.lineCap = 'round';
+  mask.strokeStyle = 'rgba(255,255,255,0.15)'; mask.lineWidth = px(7); mask.stroke(line.coast);
+  mask.strokeStyle = '#fff'; mask.lineWidth = px(1.3); mask.stroke(line.coast);
+  mask.strokeStyle = 'rgba(255,255,255,0.72)'; mask.lineWidth = px(1.1); mask.stroke(line.prov);
+  mask.strokeStyle = `rgba(255,255,255,${goal.k > 2 ? 0.45 : 0.27})`; mask.lineWidth = px(0.7); mask.stroke(line.muni);
+  for (const r of regions) if (r.got) { mask.fillStyle = 'rgba(255,255,255,0.2)'; mask.fill(r.path, 'evenodd'); mask.strokeStyle = '#fff'; mask.lineWidth = px(1.4); mask.stroke(r.path); }
+  if (st.prov) { mask.globalCompositeOperation = 'destination-out'; mask.fillStyle = 'rgba(0,0,0,0.6)'; for (const r of regions) if (r.prov !== st.prov) mask.fill(r.path, 'evenodd'); mask.globalCompositeOperation = 'source-over'; }
+}
+function frame(t) {
+  const moving = Math.abs(goal.k - view.k) > 0.003 || Math.abs(goal.cx - view.cx) > 0.0008 || Math.abs(goal.cy - view.cy) > 0.0008;
+  if (moving) { for (const k of ['cx', 'cy', 'k']) view[k] += (goal[k] - view[k]) * 0.26; dirty = true; }
+  else if (wasMoving) { Object.assign(view, goal); dirty = true; }
+  wasMoving = moving;
+  // 기울임: 손가락 · 포인터 쪽으로 살짝 + 가만히 있어도 천천히 흔들림. 어느 쪽으로도 15도를 넘지 않는다
+  const lim = v => Math.max(-MAX_TILT, Math.min(MAX_TILT, v));
+  st.ry += (lim(st.tx * 9 + Math.sin(t * 0.5) * 3) - st.ry) * 0.15; st.rx += (lim(4 - st.ty * 7 + Math.cos(t * 0.4) * 2) - st.rx) * 0.15;
+  tiltEl.style.transform = `perspective(70rem) rotateX(${st.rx.toFixed(2)}deg) rotateY(${st.ry.toFixed(2)}deg)`;
+  if (dirty) { renderStatic(); dirty = false; }
+  // 빛: 무지개 한 장 + 지나가는 흰 빛줄을 mask 모양으로 오려 얹는다. 색은 시간과 기울기에 따라 흐른다
+  const W = cv.width, H = cv.height, ph = t * 0.03 + st.ry * 0.022 + st.rx * 0.016, g = fx.createLinearGradient(0, 0, W, H);
+  for (let i = 0; i <= 12; i++) { const u = i / 12 * 2.2 + ph; g.addColorStop(i / 12, `rgb(${[0, 0.33, 0.67].map(o => Math.round(255 * (0.68 + 0.32 * Math.cos(TAU * (u + o))))).join(',')})`); }
+  fx.globalCompositeOperation = 'copy'; fx.fillStyle = g; fx.fillRect(0, 0, W, H);
+  const p = (((t * 0.11 + ph) % 1) + 1) % 1, gl = fx.createLinearGradient(0, 0, W, H);
+  gl.addColorStop(Math.max(0, p - 0.05), 'rgba(255,255,255,0)'); gl.addColorStop(p, 'rgba(255,255,255,0.95)'); gl.addColorStop(Math.min(1, p + 0.05), 'rgba(255,255,255,0)');
+  fx.globalCompositeOperation = 'source-over'; fx.fillStyle = gl; fx.fillRect(0, 0, W, H);
+  fx.globalCompositeOperation = 'destination-in'; fx.drawImage(maskC, 0, 0);
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, W, H); ctx.drawImage(baseC, 0, 0); ctx.drawImage(fxC, 0, 0);
+  // 해안의 반짝이 몇 개(매 프레임 그리는 것은 이것뿐)
+  const b = frameBox(), s = scaleOf(b); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  sparks.forEach((q, i) => { const a = Math.max(0, Math.sin(t * 1.6 + i * 1.7)) ** 6; if (a < 0.05) return; ctx.fillStyle = `rgba(255,255,255,${a})`; star4(ctx, b.x + (q[0] - view.cx) * s, b.y + (q[1] - view.cy) * s, b.rem * 0.6 * a, b.rem * 0.6 * a); });
+}
+function hit(x, y) {
+  const b = frameBox(), s = scaleOf(b); mapT(ctx, b, s);
+  return regions.find(r => ctx.isPointInPath(r.path, x * dpr, y * dpr, 'evenodd')) ?? null;
+}
+
+// ───────── 판 ─────────
+const gotOf = list => list.filter(r => r.got).length;
+function fill() {
+  const r = st.sel, list = st.prov ? regions.filter(q => q.prov === st.prov) : regions;
+  $('pSub').textContent = r ? PROV[r.prov] : '대한민국';
+  $('pTitle').textContent = r ? r.name : st.prov ? PROV[st.prov] : '전국';
+  $('pEng').textContent = r ? `${r.eng.toUpperCase()} · ${r.code}` : '';
+  $('fGot').textContent = gotOf(list); $('fAll').textContent = list.length; $('fState').textContent = r ? (r.got ? '모음' : '아직') : '—';
+  for (const c of $('chips').children) c.classList.toggle('on', +c.dataset.prov === st.prov);
+  $('gauge').style.width = `${Math.max(2, gotOf(list) / list.length * 100)}%`;
+  const tag = r ? r.code : st.prov ? `P${st.prov}` : 'KR';
+  $('code').textContent = `${tag} · ${gotOf(list)}/${list.length} · 2018`; $('bars').style.background = barsOf(`map|${tag}`);
+  dirty = true;
+}
+$('chips').innerHTML = Object.entries(PROV).map(([code, name]) => { const list = regions.filter(r => r.prov === +code), n = gotOf(list); return `<button class="chip${n ? ' has' : ''}" type="button" data-prov="${code}">${name}<small>${n} / ${list.length}</small></button>`; }).join('');
+function zoomProv(prov) {
+  st.prov = prov;
+  if (!prov) { Object.assign(goal, { cx: MW / 2, cy: MH / 2, k: 1 }); return; }
+  const bx = regions.filter(r => r.prov === prov).reduce((a, r) => [Math.min(a[0], r.box[0]), Math.min(a[1], r.box[1]), Math.max(a[2], r.box[2]), Math.max(a[3], r.box[3])], [1e9, 1e9, -1e9, -1e9]);
+  Object.assign(goal, { cx: (bx[0] + bx[2]) / 2, cy: (bx[1] + bx[3]) / 2, k: Math.min(12, 0.82 / Math.max((bx[2] - bx[0]) / MW, (bx[3] - bx[1]) / MH)) });
+}
+function select(r) { st.sel = r; zoomProv(r ? r.prov : 0); fill(); }
+$('chips').addEventListener('click', e => { const c = e.target.closest('[data-prov]'); if (!c) return; st.sel = null; zoomProv(+c.dataset.prov === st.prov ? 0 : +c.dataset.prov); fill(); });
+$('btnAll').addEventListener('click', () => select(null));
+// 기운 판 위에서는 판 안쪽 좌표(offset)로 찾는다
+cv.addEventListener('pointermove', e => { st.tx = e.clientX / innerWidth * 2 - 1; st.ty = e.clientY / innerHeight * 2 - 1; const h = hit(e.offsetX, e.offsetY); if (h !== st.hover) { st.hover = h; dirty = true; cv.style.cursor = h ? 'pointer' : 'default'; } });
+cv.addEventListener('pointerleave', () => { if (st.hover) { st.hover = null; dirty = true; } });
+cv.addEventListener('click', e => select(hit(e.offsetX, e.offsetY)));
+fill();
+let tick = 0;
+const loop = now => { if (tick++ & 1) frame(now / 1000); requestAnimationFrame(loop); };   // 초당 30장
+requestAnimationFrame(loop);
+// 확인용: 창이 가려져 화면 갱신이 멈췄을 때 손으로 돌린다
+window.__tilt = (x, y) => { st.tx = x; st.ty = y; };
+window.__map = { step: (n = 40) => { for (let i = 0; i < n; i++) frame(performance.now() / 1000); }, select: code => select(regions.find(r => r.code === code) ?? null), prov: p => { st.sel = null; zoomProv(p); fill(); },
+  time: (n = 60) => { const t0 = performance.now(); for (let i = 0; i < n; i++) frame(performance.now() / 1000); ctx.getImageData(0, 0, 1, 1); return Math.round((performance.now() - t0) / n * 100) / 100; },
+  info: () => ({ regions: regions.length, arcs: arcs.length, points: arcs.reduce((a, b) => a + b.length, 0), got: gotOf(regions) }) };
+</script>
+</body>
+</html>

@@ -1,0 +1,73 @@
+/* 홀로그램 카드 무대 (2026-11-12 대표: "초기 심플한 UI 부분을 전부 홀로그램 카드형식 디자인으로 — 초기 형식은 너무 AI 티가 난다").
+   가족 앨범 · 그림일기 · 이동 기록 · 공룡 도감(index.html)을 첫 화면 · 지도와 같은 검은 무대 + 홀로그램 카드로 바꾼다.
+   style.css · skin.css 는 고치지 않는다. index.html 에서 이 파일을 불러오는 한 줄을 빼면 앞 모습(겉옷 2판)으로 돌아간다.
+   그림일기의 크레파스 그림 칸은 "종이 그림"으로 그대로 둔다(브랜드: 그림일기 = 표현 양식). 계속 도는 애니메이션은 쓰지 않는다(차량 화면 성능). */
+:root {
+  --ink: #f2eee3; --ink-2: #b9bfd3; --ink-3: #868ca4;
+  --paper: #151827; --paper-2: #1b1f31; --paper-3: #262b42; --cream: #10121c;
+  --line: rgba(242, 238, 227, .2); --hair: rgba(242, 238, 227, .09);
+  --accent: #ff8fd0; --accent-deep: #ff6fbf; --accent-soft: rgba(255, 143, 208, .16);
+  --mint: #8fe9ff; --gold: #ffe08a;
+  --grad: linear-gradient(100deg, #ff8fd0 0%, #ffe08a 30%, #8fe9ff 62%, #b79bff 100%);   /* 첫 화면 카드와 같은 무지개 */
+  --edge: inset 0 0 0 .07rem rgba(183, 155, 255, .38);
+  --dark: #0d0e13;
+}
+html, body { background: #07080d; }
+.screen:not(#game), #record, #result, #album {
+  background:
+    radial-gradient(55% 65% at 22% 40%, rgba(60, 170, 255, .14), transparent 70%),
+    radial-gradient(45% 55% at 85% 12%, rgba(255, 110, 190, .1), transparent 70%),
+    radial-gradient(rgba(255, 255, 255, .08) .06rem, transparent .07rem) 0 0 / 1.1rem 1.1rem,
+    radial-gradient(120% 90% at 40% 30%, #151724, #07080d 70%);
+}
+/* 판 = 홀로그램 카드 한 장: 위 무지개 띠 · 비스듬한 빛 한 줄(고정) · 보라 가는 테 · 은은한 빛무리 */
+.sheet { color: var(--ink);
+  background: var(--grad) top / 100% .32rem no-repeat, linear-gradient(115deg, transparent 32%, rgba(255, 255, 255, .035) 46%, rgba(143, 233, 255, .04) 50%, transparent 62%), linear-gradient(165deg, #161a2a, #0d0e15 62%);
+  box-shadow: var(--edge), 0 0 2.6rem rgba(143, 233, 255, .07), 0 2rem 4rem -1.5rem rgba(0, 0, 0, .7); }
+.map-pane { background: var(--grad) top / 100% .32rem no-repeat, linear-gradient(170deg, #151827, #0f111b); }
+h1, h2 { color: var(--ink); }
+.sheet.shelf h1, .dy-title h1 { background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.eyebrow { background: transparent; color: var(--ink-2); box-shadow: inset 0 0 0 .07rem var(--line); }
+.eyebrow::before { background: var(--grad); }
+.linkish { color: var(--ink-2); }
+/* 단추: 검은 판 + 무지개 테 / 주 단추는 무지개 면에 검은 글자 */
+.primary { color: var(--dark); background: var(--grad); }
+.primary small { box-shadow: inset 0 0 0 .07rem rgba(13, 14, 19, .45); }
+.primary:hover { filter: brightness(1.06); }
+.secondary, .ghost { color: var(--ink); background: linear-gradient(#12141f, #12141f) padding-box, var(--grad) border-box; border: .07rem solid transparent; box-shadow: none; }
+.secondary:active, .ghost:active { background: linear-gradient(#1b1f31, #1b1f31) padding-box, var(--grad) border-box; }
+/* 가족 앨범: 일기 한 장 = 작은 홀로그램 표(절취 홈 · 점선 · 바코드는 겉옷 2판 그대로) */
+.trip, .trip.fresh { background: linear-gradient(115deg, transparent 40%, rgba(255, 255, 255, .03) 52%, transparent 64%), linear-gradient(160deg, #181c2d, #10121c); box-shadow: var(--edge); }
+.trip.fresh { background: var(--grad) left / .4rem 100% no-repeat, linear-gradient(160deg, #181c2d, #10121c); }
+.trip:hover { background-color: transparent; filter: brightness(1.12); }
+.trip-date, .trip.fresh .trip-date { background: var(--grad); color: var(--dark); }
+.trip-tail > em.new { background: var(--grad); color: var(--dark); }
+/* 그림일기 */
+.dy-pic { outline: none; box-shadow: 0 0 0 .1rem rgba(183, 155, 255, .55), 0 0 1.6rem rgba(143, 233, 255, .12); }
+.dy-pic figcaption { background: #10121c; color: var(--ink-3); border-top-color: var(--line); }
+.dy-note { background: #151827; }
+.dy-note-h { background: var(--grad); color: var(--dark); }
+.dy-lines { background-image: repeating-linear-gradient(transparent 0 1.68rem, rgba(242, 238, 227, .12) 1.68rem 1.75rem); }
+.dy-scene { background: #151827; color: var(--ink); }
+.dy-scene.on, .dy-play, .play-hero { color: var(--dark); }
+.dy-play p, .play-hero b, .play-hero span { color: var(--dark); }
+/* 이동 기록 · 도감 */
+#recMap { outline-color: rgba(183, 155, 255, .55); }
+.facts li:first-child { background: var(--grad); }
+.facts li:first-child span, .facts li:first-child b { color: var(--dark); }
+.gear { color: var(--dark); }
+.dinobook-tile { background: #151827; }
+.album-bar { background: #151827; }
+.synthetic { color: var(--ink-2); box-shadow: inset 0 0 0 .06rem var(--line); }
+button:focus-visible, a:focus-visible, summary:focus-visible { outline-color: #8fe9ff; }
+/* ── 재질 3차: 판 · 표 · 칸에 홀로그램 재질(naranhi.css 의 --nr-mat) ── */
+.screen:not(#game), #record, #result, #album { background: var(--nr-glit), var(--nr-tri) 0 0 / 128px 128px,
+  radial-gradient(55% 65% at 22% 40%, rgba(60, 170, 255, .14), transparent 70%), radial-gradient(45% 55% at 85% 12%, rgba(255, 110, 190, .1), transparent 70%), radial-gradient(120% 90% at 40% 30%, #151724, #07080d 70%); }
+.sheet { background: var(--nr-brk), var(--grad) top / 100% .3rem no-repeat, var(--nr-mat), var(--nr-base); box-shadow: var(--nr-edge); outline: 1px solid rgba(183, 155, 255, .3); outline-offset: -7px; }
+.map-pane { background: var(--grad) top / 100% .3rem no-repeat, var(--nr-glit), var(--nr-noise) 0 0 / 180px 180px, var(--nr-film), linear-gradient(170deg, #151827, #0f111b); }
+.trip, .trip.fresh { background: var(--nr-sheen), var(--nr-glit), var(--nr-noise) 0 0 / 180px 180px, var(--nr-hatch), var(--nr-film), linear-gradient(160deg, #191d2f, #0e1018); outline: 1px solid rgba(183, 155, 255, .22); outline-offset: -5px; }
+.trip.fresh { background: var(--grad) left / .4rem 100% no-repeat, var(--nr-sheen), var(--nr-glit), var(--nr-noise) 0 0 / 180px 180px, var(--nr-film), linear-gradient(160deg, #191d2f, #0e1018); }
+.trip-date, .trip.fresh .trip-date { background: var(--nr-noise) 0 0 / 180px 180px, var(--grad); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .5); }
+.dy-note, .dy-scene, .signal, .dinobook-tile, .facts, .dy-day { background: var(--nr-glit), var(--nr-noise) 0 0 / 180px 180px, var(--nr-film), #141726; box-shadow: inset 0 0 0 1px rgba(183, 155, 255, .32); }
+.dy-play, .play-hero, .dy-scene.on, .primary { background: var(--nr-sheen), var(--nr-noise) 0 0 / 180px 180px, var(--grad); }
+.dy-pic { box-shadow: 0 0 0 1px rgba(207, 214, 255, .6), 0 0 0 .45rem #0d0e13, 0 0 0 calc(.45rem + 1px) rgba(213, 188, 131, .55), 0 0 1.8rem rgba(143, 233, 255, .14); }

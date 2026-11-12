@@ -1,0 +1,173 @@
+/* 11/12 나란히 다이어리 브랜드 색으로 맞춤(바탕 #17231F · 표면 #22312A · 종이 #FFFDF8 · 청록 #28685D · 적갈 #A34D39). 딱지 글자는 한국어 */
+/* 놀이 화면의 글자 · 단추를 카드 문법으로 (2026-11-11 밤 · 대표: "이런 UI 가 AI 티를 낸다. 카드 문법으로 전부 교체")
+   공룡 놀이(v2/play.html)와 UFO 놀이(ufo/play.html)가 각자 스타일 다음에 이 파일 한 장을 불러 덮는다(요소 id 가 같다).
+   기준: lab/app-shell(밤바다 포일 · 동해 티켓) · docs/룩-붙이기-정밀연구-2026-11-11.md 의 뼈대 다섯 가지
+   — 남보라 외곽선(#2b1680) · 모서리 꺾쇠 틀 · 영문 대문자 딱지(넓은 자간) · 절취 점선 · 등급 별.
+   놀이 중 판 = 밤바다 포일(짙은 잉크 + 금박 선), 시작 · 멈춤 · 결과 판 = 동해 티켓(밝은 종이 + 청록 · 코랄).
+   이 파일을 부르는 한 줄을 빼면 원래 모습으로 돌아간다. 누르는 곳 크기와 자리는 바꾸지 않는다. */
+@font-face { font-family: "Pretendard"; font-weight: 400; font-display: swap; src: url("../../vendor/fonts/Pretendard-Regular.woff2") format("woff2"); }
+@font-face { font-family: "Pretendard"; font-weight: 700; font-display: swap; src: url("../../vendor/fonts/Pretendard-Bold.woff2") format("woff2"); }
+@font-face { font-family: "Pretendard"; font-weight: 900; font-display: swap; src: url("../../vendor/fonts/Pretendard-Black.woff2") format("woff2"); }
+
+:root {
+  --cg-ink: #F2EEE5; --cg-ink2: #B0BAC0; --cg-bg: rgba(23, 35, 31, .9); --cg-solid: #17231F; --cg-line: rgba(213, 188, 131, .42);
+  --cg-foil: #D5BC83; --cg-foil2: #f3e3b0; --cg-teal: #9ED6C1; --cg-coral: #EFAF94; --cg-violet: #2b1680;
+  --cg-paper: #FFFDF8; --cg-tk: #28685D; --cg-tkline: #C9C8C0; --cg-dark: #22312A;
+  /* 영문 딱지 · 큰 숫자 글꼴: 카드 시안은 Montserrat · Anton(내려받기 승인 전이라 동봉 안 됨) → 지금은 Pretendard 로 대신한다 */
+  --cg-geo: "Montserrat", "Pretendard", sans-serif; --cg-num: "Anton", "Bebas Neue", "Pretendard", sans-serif;
+  /* 모서리 꺾쇠(왼쪽 위 · 오른쪽 아래) — 카드 틀과 같은 문법 */
+  --cg-brk: linear-gradient(var(--cg-foil), var(--cg-foil)) left .42rem top .42rem / .85rem 2px no-repeat,
+            linear-gradient(var(--cg-foil), var(--cg-foil)) left .42rem top .42rem / 2px .85rem no-repeat,
+            linear-gradient(var(--cg-foil), var(--cg-foil)) right .42rem bottom .42rem / .85rem 2px no-repeat,
+            linear-gradient(var(--cg-foil), var(--cg-foil)) right .42rem bottom .42rem / 2px .85rem no-repeat;
+}
+
+/* ── 판: 둥근 알약 → 짙은 잉크 판 + 가는 금박 선 + 두 모서리 꺾쇠 ── */
+.pill, #newCard {
+  border-radius: .5rem; backdrop-filter: none; color: var(--cg-ink);
+  box-shadow: inset 0 0 0 1px var(--cg-line), 0 .4rem 1.2rem rgba(0, 0, 0, .35);
+  background: var(--cg-brk), var(--cg-bg); padding: .85rem 1.25rem .8rem;
+}
+/* 영문 딱지(판 이름) */
+#hpBox::before, #top::before, #right::before, #toast::before, #help::before, #deck::before, #newCard::before {
+  display: block; font: 800 .72rem/1 var(--cg-geo); letter-spacing: .3em; color: var(--cg-foil); text-transform: uppercase; margin-bottom: .5rem; white-space: nowrap;
+}
+#hpBox::before { content: '우리 차'; }
+#top::before { content: '이동 경로'; }
+#right::before { content: '점수'; }
+#toast::before { content: '알림'; }
+#help::before { content: '놀이 방법'; }
+#deck::before { content: '손패 카드'; }
+#newCard::before { content: '새 카드'; position: absolute; left: 1.25rem; top: .55rem; }
+#toast, #help { text-align: left; }
+
+/* 우리 차 체력: 10칸 눈금 막대(티켓 칸) · 숫자는 큰 숫자 글꼴 */
+#hpBox b { font-weight: 800; letter-spacing: -.01em; }
+#hpBox small { font-family: var(--cg-num); font-weight: 900; font-size: 2.2rem; letter-spacing: .02em; color: var(--cg-ink); line-height: 1; }
+#hpTrack { height: 1rem; border-radius: .18rem; background: rgba(242, 238, 227, .1); margin-top: .55rem; box-shadow: inset 0 0 0 1px rgba(242, 238, 227, .14); }
+#hpTrack::after { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(90deg, transparent 0 calc(10% - 3px), var(--cg-solid) calc(10% - 3px) 10%); }
+#hpBar { background: var(--cg-teal); border-radius: 0; }
+#hpLag { background: var(--cg-foil); opacity: .9; }
+#hpBox.low #hpBar { background: var(--cg-coral); }
+#hpBox.low { animation: cgLow .5s infinite alternate; }
+@keyframes cgLow { to { box-shadow: inset 0 0 0 1px var(--cg-coral), 0 0 0 .3rem rgba(232, 112, 90, .45), 0 .4rem 1.2rem rgba(0, 0, 0, .35); } }
+#clingN { color: var(--cg-foil2); font-size: 1.1rem; }
+
+/* 길 티켓: 양 끝 펀치 구멍 · 절취 점선 위를 가는 금박 줄과 점(우리 차) */
+#top { font-weight: 800; padding-left: 1.6rem; padding-right: 1.6rem;
+  -webkit-mask: radial-gradient(circle .5rem at 0 62%, #0000 96%, #000) left / 51% 100% no-repeat, radial-gradient(circle .5rem at 100% 62%, #0000 96%, #000) right / 51% 100% no-repeat;
+          mask: radial-gradient(circle .5rem at 0 62%, #0000 96%, #000) left / 51% 100% no-repeat, radial-gradient(circle .5rem at 100% 62%, #0000 96%, #000) right / 51% 100% no-repeat; }
+#clock { font-family: var(--cg-num); letter-spacing: .05em; color: var(--cg-foil); }
+#prog { height: 0; border-radius: 0; background: none; border-top: 2px dashed rgba(242, 238, 227, .38); margin-top: .75rem; }
+#progBar { inset: auto; left: 0; top: -2px; height: 2px; border-radius: 0; background: var(--cg-foil); }
+#progBar::after { content: ''; position: absolute; right: -.35rem; top: -.3rem; width: .62rem; height: .62rem; border-radius: 50%; background: var(--cg-foil); box-shadow: 0 0 0 .2rem rgba(213, 188, 131, .3); }
+#bossBox { border-top: 1px dashed var(--cg-line); padding-top: .45rem; }
+#bossBox b { color: var(--cg-coral); }
+#bossTrack { border-radius: .18rem; background: rgba(242, 238, 227, .1); position: relative; }
+#bossTrack::after { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(90deg, transparent 0 calc(5% - 2px), var(--cg-solid) calc(5% - 2px) 5%); }
+#bossBar { background: var(--cg-coral); border-radius: 0; }
+
+/* 점수: 큰 숫자 · 연속은 점선 도장 · 카드 수는 절취선 아래 딱지 */
+#score { font-family: var(--cg-num); font-weight: 900; font-size: 2.5rem; letter-spacing: .02em; }
+#combo:not(:empty) { display: inline-block; margin-top: .25rem; padding: .05rem .7rem; border: 1.5px dashed var(--cg-foil); border-radius: 999px; color: var(--cg-foil); font-size: 1.05rem; transform: rotate(-3deg); }
+#cardN { margin-top: .45rem; padding-top: .4rem; border-top: 1px dashed var(--cg-line); font: 800 1rem var(--cg-geo); letter-spacing: .08em; color: var(--cg-ink2); }
+#deck b { font-family: var(--cg-num); color: var(--cg-ink); }
+
+/* 일시정지: 작은 꺾쇠 판 + Ⅱ 표시 */
+#pauseGame { top: 11.2rem; border: 0; border-radius: .5rem; box-shadow: inset 0 0 0 1px var(--cg-line); background: var(--cg-brk), var(--cg-bg); color: var(--cg-ink); font-weight: 800; padding: .55rem 1rem; }
+#pauseGame::before { content: 'Ⅱ'; display: block; color: var(--cg-foil); font-weight: 900; font-size: 1.2rem; line-height: 1; margin-bottom: .2rem; }
+
+/* 기술 단추 = 티켓 조각: 그림 | 절취 점선 | 글자. 쓸 수 있으면 금박이 흐른다(카드의 박과 같은 문법) */
+.sk { border-radius: .5rem; opacity: .9; color: var(--cg-ink); box-shadow: inset 0 0 0 1px var(--cg-line), 0 .3rem .9rem rgba(0, 0, 0, .3); background: var(--cg-bg); }
+.sk > span { border-left: 1.5px dashed var(--cg-line); padding-left: .65rem; }
+.sk small { color: var(--cg-ink2); } .sk u { color: var(--cg-foil); }
+.sk kbd { font: 800 .85rem var(--cg-geo); letter-spacing: .1em; border-radius: .3rem; background: none; box-shadow: inset 0 0 0 1px var(--cg-line); color: var(--cg-foil); }
+.sk .ico, .sk img { border-radius: .35rem; border: 1.5px solid var(--cg-foil); }
+.sk.ready { opacity: 1; color: var(--cg-solid); animation: cgFoil 2.4s linear infinite; box-shadow: inset 0 0 0 1px var(--cg-foil2), 0 0 0 .18rem rgba(213, 188, 131, .45), 0 0 1.3rem rgba(213, 188, 131, .5);
+  background: linear-gradient(105deg, transparent 35%, rgba(255, 255, 255, .55) 47%, transparent 59%) 0 0 / 300% 100% no-repeat, linear-gradient(135deg, #b99a5a, var(--cg-foil) 35%, var(--cg-foil2) 55%, var(--cg-foil) 75%, #b99a5a); }
+.sk.ready small, .sk.ready u, .sk.ready kbd { color: var(--cg-solid); } .sk.ready > span { border-left-color: rgba(23, 35, 31, .4); } .sk.ready kbd { box-shadow: inset 0 0 0 1px rgba(23, 35, 31, .45); }
+@keyframes cgFoil { 0% { background-position: 100% 0, 0 0; } 60%, 100% { background-position: -50% 0, 0 0; } }
+
+/* 새 카드 알림(UFO) */
+#newCard { padding-top: 1.7rem; } #newCard p b { color: var(--cg-foil); }
+
+/* 큰 글자 · 떠오르는 숫자 = 스티커 글자(남보라 외곽선) */
+#big, .jx-word { -webkit-text-stroke: .42rem var(--cg-violet); paint-order: stroke fill; text-shadow: 0 .32rem 0 var(--cg-violet); letter-spacing: -.02em; }
+.pop { -webkit-text-stroke: .26rem var(--cg-violet); paint-order: stroke fill; text-shadow: 0 .16rem 0 var(--cg-violet); }
+.warn { background: var(--cg-coral); box-shadow: 0 0 0 .22rem var(--cg-violet); }
+
+/* ── 시작 · 멈춤 · 결과 판 = 동해 티켓(밝은 종이 · 청록 꺾쇠 · 절취 점선) ── */
+.ov { background: rgba(23, 35, 31, .6); }
+.sheet { border-radius: .7rem; color: var(--cg-dark); box-shadow: inset 0 0 0 1px var(--cg-tkline), 0 1rem 2.4rem rgba(0, 0, 0, .35); position: relative; padding-top: 2.2rem;
+  background: linear-gradient(var(--cg-tk), var(--cg-tk)) left .6rem top .6rem / 1.1rem 2px no-repeat, linear-gradient(var(--cg-tk), var(--cg-tk)) left .6rem top .6rem / 2px 1.1rem no-repeat,
+              linear-gradient(var(--cg-tk), var(--cg-tk)) right .6rem bottom .6rem / 1.1rem 2px no-repeat, linear-gradient(var(--cg-tk), var(--cg-tk)) right .6rem bottom .6rem / 2px 1.1rem no-repeat, var(--cg-paper); }
+.sheet::before { content: '잠깐 놀이'; position: absolute; left: 0; right: 0; top: .95rem; font: 800 .72rem/1 var(--cg-geo); letter-spacing: .3em; color: var(--cg-tk); text-transform: uppercase; }
+.sheet h1 { color: var(--cg-dark); letter-spacing: -.02em; }
+.sheet p, .sheet li { color: #586470; } .sheet li b, .sheet p b { color: #A34D39; }
+.sheet .actions, .sheet .picks { border-top: 2px dashed var(--cg-tkline); padding-top: .9rem; margin-top: 1rem; }
+.btn { border-radius: .6rem; background: var(--cg-tk); color: var(--cg-paper); box-shadow: none; overflow: visible; }
+.btn:active { transform: translateY(.1rem); box-shadow: none; filter: brightness(1.1); }
+.picks button { border-radius: .55rem; border: 1.5px solid var(--cg-tkline); background: var(--cg-paper); color: var(--cg-dark); }
+.picks button.on { border-color: var(--cg-tk); background: var(--cg-tk); color: var(--cg-paper); }
+.back-link { color: var(--cg-dark); }
+
+/* ── 11/11 밤 2차: 판 구조까지 카드 문법으로(대표: "이 UI 들도 다 바꿔야") ── */
+.ov { background: rgba(23, 35, 31, .38); }
+#start { background: linear-gradient(rgba(23, 35, 31, .5), rgba(23, 35, 31, .08) 85%); }
+.btn { border: 0; outline: 0; }
+.sheet h1 { font-weight: 900; }
+
+/* 시작 판 = 탑승권: 본문 | 절취선(위아래 펀치 구멍) | 그루터기 */
+#start .sheet.tk { width: min(94vw, 66rem); display: grid; grid-template-columns: 1fr 19.5rem; text-align: left; padding: 0; overflow: visible; }
+#start .sheet.tk::before { left: 2.2rem; right: auto; text-align: left; }
+.tk-main { padding: 2.5rem 2rem 1.7rem 2.2rem; min-width: 0; }
+.tk-main h1 { font-size: 2.6rem; line-height: 1.12; margin: 0; }
+#startSub { margin: .8rem 0 0; padding: .5rem 0; border-top: 2px dashed var(--cg-tkline); border-bottom: 2px dashed var(--cg-tkline); font: 900 1.25rem/1.3 var(--cg-num); letter-spacing: .02em; color: var(--cg-tk); }
+.rules { list-style: none; padding: 0; margin: 1.1rem 0 0; display: grid; grid-template-columns: 1fr 1fr; gap: .7rem; }
+.rules li { display: grid; grid-template-columns: auto 1fr; grid-template-areas: 'n n' 'k d'; gap: .25rem .8rem; align-items: center; margin: 0; padding: .65rem .9rem .75rem; border-radius: .5rem; background: #fff; box-shadow: inset 0 0 0 1.5px var(--cg-tkline); }
+.rules i { grid-area: n; font: 800 .68rem/1 var(--cg-geo); letter-spacing: .25em; color: var(--cg-tk); font-style: normal; }
+.rules b { grid-area: k; font-weight: 900; font-size: 1.45rem; line-height: 1.1; color: #A34D39; white-space: nowrap; }
+.rules span { grid-area: d; font-size: 1.05rem; line-height: 1.35; color: #586470; }
+.tk-stub { position: relative; display: flex; flex-direction: column; gap: .9rem; padding: 2.5rem 1.6rem 1.4rem; border-left: 2px dashed var(--cg-tkline); background: #F4EFE3; border-radius: 0 .7rem .7rem 0; }
+.tk-stub::before, .tk-stub::after { content: ''; position: absolute; left: -.8rem; width: 1.5rem; height: 1.5rem; border-radius: 50%; background: #2b3a33; }
+.tk-stub::before { top: -.75rem; } .tk-stub::after { bottom: -.75rem; }
+.opt small, .reward small { display: block; font: 800 .68rem/1 var(--cg-geo); letter-spacing: .25em; color: var(--cg-tk); text-transform: uppercase; margin-bottom: .45rem; }
+.opt > div { display: flex; gap: .5rem; }
+.opt button { flex: 1; font: inherit; font-weight: 900; font-size: 1.2rem; min-height: 3.4rem; padding: .3rem .6rem; border-radius: .5rem; border: 0; box-shadow: inset 0 0 0 1.5px var(--cg-tkline); background: var(--cg-paper); color: var(--cg-dark); cursor: pointer; }
+.opt button.on { background: var(--cg-tk); color: var(--cg-paper); box-shadow: none; }
+.opt button.on::before { content: '✓ '; }
+.reward { margin: 0; padding: .55rem .7rem; border-radius: .5rem; border: 1.5px dashed #A34D39; color: var(--cg-dark); font-weight: 800; font-size: 1.05rem; line-height: 1.3; }
+.reward small { color: #A34D39; }
+.tk-stub #go { margin: auto 0 0; width: 100%; min-width: 0; min-height: 4.4rem; font-size: 1.6rem; }
+.tk-stub #go::after { content: '  →'; }
+.tk-stub #go:disabled { opacity: .45; }
+.tk-stub .back-link { margin: 0; min-height: 2.6rem; font-size: 1.05rem; color: #586470; }
+@media (max-width: 760px) { #start .sheet.tk { grid-template-columns: 1fr; } .tk-stub { border-left: 0; border-top: 2px dashed var(--cg-tkline); border-radius: 0 0 .7rem .7rem; } .tk-stub::before, .tk-stub::after { display: none; } }
+
+/* 판마다 영문 딱지 */
+#pauseMenu .sheet::before { content: '잠깐 쉬어요'; }
+#result .sheet::before { content: '놀이 결과'; }
+#fail .sheet::before { content: '기록'; }
+#gateLock .sheet::before { content: '주행 중'; }
+
+/* 멈춤 · 결과 판의 단추 줄: 주요 단추 1개(청록 티켓) + 보조 단추(선 티켓) */
+#pauseMenu .sheet { width: min(90vw, 38rem); }
+.sheet .actions { display: flex; justify-content: center; align-items: stretch; gap: .8rem; flex-wrap: wrap; }
+.sheet .actions .btn { margin: 0; }
+.sheet .back-link, #again, #retrySave { margin: 0; min-height: var(--tap); padding: 0 1.6rem; border-radius: .6rem; box-shadow: inset 0 0 0 1.5px var(--cg-tkline); background: var(--cg-paper); color: var(--cg-dark); font-weight: 800; }
+#again { color: var(--cg-paper); background: var(--cg-tk); box-shadow: none; }
+.sheet details { margin-top: 1.1rem; border-top: 1px dashed var(--cg-tkline); padding-top: .7rem; color: #586470; }
+.sheet details summary { list-style: none; cursor: pointer; font: 800 .72rem/1 var(--cg-geo); letter-spacing: .25em; text-transform: uppercase; color: #8a929a; }
+.sheet details summary::-webkit-details-marker { display: none; }
+.sheet details summary::before { content: '시연 설정 · '; }
+#demoGear, #gateDemo { font: inherit; font-weight: 800; min-height: 3rem; padding: 0 1.2rem; margin-top: .6rem; border-radius: .5rem; border: 0; box-shadow: inset 0 0 0 1.5px var(--cg-tkline); background: #fff; color: var(--cg-dark); cursor: pointer; }
+
+/* 결과 판: 길 줄 · 카드 도감(점선 앨범) · 한 줄 기록 */
+#result .sheet { width: min(94vw, 62rem); }
+#resLine { margin: .6rem auto 0; padding: .45rem 0; max-width: 40rem; border-top: 2px dashed var(--cg-tkline); border-bottom: 2px dashed var(--cg-tkline); font: 900 1.2rem/1.3 var(--cg-num); color: var(--cg-tk); }
+#resCards { position: relative; padding: 1.7rem .9rem .9rem; border-radius: .6rem; background: #fff; box-shadow: inset 0 0 0 1.5px var(--cg-tkline); }
+#resCards::before { content: '이번 판 도감'; position: absolute; left: 1rem; top: .6rem; font: 800 .68rem/1 var(--cg-geo); letter-spacing: .25em; color: var(--cg-tk); text-transform: uppercase; }
+#resCards .col small { font-weight: 900; color: var(--cg-dark); }
+#resStat { font-size: 1rem; color: #586470; }
+
+#startBack { box-shadow: none; background: none; min-height: 2.6rem; padding: 0; }

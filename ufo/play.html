@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>UFO 놀이 · 우리 차를 지켜라</title>
+<!-- 차량 화면 크기: 모든 크기를 rem 으로 쓰고 화면에 맞춰 rem 을 정한다(1280×720 에서 1rem = 16px · 누르는 곳 5rem 이상). 공룡 놀이(v2)와 같은 규칙 -->
+<script>(function () { function f() { var s = Math.min(Math.max(Math.min(innerWidth / 1280, innerHeight / 720), 0.62), 1.4); document.documentElement.style.fontSize = (16 * s).toFixed(2) + 'px'; } f(); addEventListener('resize', f); })();</script>
+<script type="importmap">{"imports":{"three":"../vendor/three.module.js","three/addons/":"../vendor/addons/"}}</script>
+<link rel="stylesheet" href="./ufo.css">
+<link rel="stylesheet" href="../src/gfx/card-hud.css">
+<link rel="stylesheet" href="../src/gfx/naranhi.css">
+<link rel="stylesheet" href="../src/gfx/naranhi-holo-game.css"><!-- 카드 문법 겉옷(11/11 밤): 이 줄을 빼면 원래 모습 -->
+</head>
+<body>
+<canvas id="view"></canvas>
+<div id="hurt" class="hud"></div><div id="mud" class="hud"></div><div id="pops" class="hud"></div>
+<div id="hpBox" class="hud pill"><b>우리 차 체력</b><small id="hpNum">100</small><div id="hpTrack"><div id="hpLag"></div><div id="hpBar"></div></div><div id="clingN"></div></div>
+<div id="top" class="hud pill"><span id="fromTo"></span> · <span id="clock">1:07</span><div id="prog"><div id="progBar"></div></div><div id="bossBox"><b id="bossName"></b><div id="bossTrack"><div id="bossBar"></div></div></div></div>
+<div id="right" class="hud pill"><div id="score">0</div><div id="combo"></div><div id="cardN">카드 0</div></div>
+<div id="big" class="hud"></div><div id="toast" class="hud pill"></div>
+<div id="warnL" class="hud warn"></div><div id="warnR" class="hud warn"></div><div id="warnB" class="hud warn"></div>
+<div id="newCard" class="hud"></div>
+<div id="hand" class="hud"></div>
+<div id="skills" class="hud">
+  <button id="sk0" class="sk" type="button"><i class="ico heal"></i><span>차 고치기<br><small>정찰선 <u>0/3</u></small></span><kbd>1</kbd></button>
+  <button id="sk1" class="sk" type="button"><i class="ico star"></i><span>별똥별 소나기<br><small>정찰선 <u>0/5</u></small></span><kbd>2</kbd></button>
+  <button id="sk2" class="sk" type="button"><i class="ico shield"></i><span>방어막 3초<br><small>다른 3종 <u>0/3</u></small></span><kbd>3</kbd></button>
+  <button id="sk3" class="sk" type="button"><i class="ico tri"></i><span>세 갈래 5초<br><small>같은 등급 <u>0/3</u></small></span><kbd>4</kbd></button>
+</div>
+<div id="help" class="hud pill off"></div>
+<div id="tag" class="tag">시연용 가상 기록</div>
+<button id="pauseGame" type="button">일시정지</button>
+<div id="pauseMenu" class="ov" role="dialog" aria-modal="true" aria-labelledby="pauseTitle" hidden>
+  <div class="sheet"><h1 id="pauseTitle">일시정지</h1><p id="pauseHint"></p>
+    <div class="actions"><button id="resumeGame" class="btn" type="button">계속하기</button><a id="leaveGame" class="back-link" href="../home.html">나가기</a></div>
+    <details id="demoBox"><summary>시연 설정</summary><button id="demoGear" type="button">주차 중 (P) · 바꾸기</button><p>실제 차량과 연결되지 않은 PC 시연용 설정입니다.</p></details>
+  </div>
+</div>
+<!-- 시작 판 = 탑승권(11/11 밤 카드 문법): 왼쪽 본문(길 · 규칙 타일) | 절취선 | 오른쪽 그루터기(고르기 · 출발) -->
+<div id="start" class="ov"><div class="sheet tk">
+  <div class="tk-main"><h1>UFO 놀이 · 우리 차를 지켜라</h1><p id="startSub">불러오는 중…</p>
+    <ol class="rules">
+      <li><i>01</i><b>끌기</b><span>끌어서 날아요 · PC 는 WASD</span></li>
+      <li><i>02</i><b>줄 맞추기</b><span>별빛 방울은 저절로 앞으로 나가요</span></li>
+      <li><i>03</i><b>비켜요</b><span>빨간 줄 · 원은 비키고 끈적이 방울은 막아요</span></li>
+      <li><i>04</i><b>꾹 · 기술</b><span>꾹 눌렀다 떼면 큰 방울 · 카드 조합 1~4</span></li>
+    </ol></div>
+  
+  <div class="tk-stub">
+    <div class="opt"><small>판 길이</small><div id="lenPick"><button data-len="long">보통 2분</button><button data-len="full">길게 3분</button></div></div>
+    <div class="opt"><small>우리 차</small><div id="carPick"><button data-car="mint">민트</button><button data-car="sunset">노을</button></div></div>
+    <p class="reward"><small>보상</small>끝까지 지키면 도착 도시 상위 카드</p>
+    <button id="go" class="btn">시작하기</button>
+    <a id="startBack" class="back-link" href="../home.html">← 일기로</a>
+  </div></div></div>
+<div id="result" class="ov" hidden><div class="sheet"><h1 id="resTitle"></h1><p id="resLine"></p><div id="resCity"></div><div id="resCards"></div><p id="resStat"></p><button id="retrySave" class="btn" type="button" hidden>다시 보관하기</button> <button id="again" class="btn">다시 하기</button></div></div>
+<div id="fail" class="ov" hidden><div class="sheet"><h1 id="failTitle">여행 기록을 열지 못했어요</h1><p id="failMsg"></p><a id="failBack" class="btn" href="../home.html">돌아가기</a></div></div>
+<!-- 화면 전체 잠금(주행 중 · 확인 중): 시작 · 놀이 · 결과 · 카드 링크를 모두 덮는다 -->
+<div id="gateLock" class="ov lock" role="alertdialog" aria-modal="true" aria-labelledby="gateMsg" hidden><div class="sheet"><h1>잠깐 멈춰요</h1><p id="gateMsg">차 상태를 확인하고 있어요.</p><button id="gateDemo" type="button" hidden>PC 시연: 주차(P)로 바꾸기</button></div></div>
+<script type="module" src="./src/play.js"></script>
+</body>
+</html>

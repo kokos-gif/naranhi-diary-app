@@ -179,7 +179,7 @@ h2 { margin: 0; font-size: 1.65rem; letter-spacing: -.025em; line-height: 1.2; f
 .memslot-label { margin-top: .5rem; }
 .memslot { display: flex; justify-content: center; padding: .3rem 0 .4rem; }
 .mem-line { display: block; position: relative; quotes: none; font-size: .86rem; font-weight: 700; margin-top: .3rem; padding-top: .3rem; border-top: .08rem solid rgba(255, 255, 255, .45); opacity: .95; }
-.mem-line::before { content: '우리 차: '; opacity: .7; font-weight: 800; font-size: .72rem; }
+.mem-line::before { content: '이동 기록 · '; opacity: .7; font-weight: 800; font-size: .72rem; }
 .memsay { text-align: center; font-size: .95rem; font-weight: 800; color: var(--ink-2); min-height: 1.4em; margin: .2rem 0 0; }
 .memsay:not(:empty)::before { content: '우리 차 · '; color: var(--ink-3); font-size: .78rem; }
 .setup-pane .row { margin-top: 0; }
@@ -449,3 +449,80 @@ h2 { margin: 0; font-size: 1.65rem; letter-spacing: -.025em; line-height: 1.2; f
 
 /* 결과 화면이 세로 1000px 아래 창에서는 여정 문장을 접어 '다시 하기'가 첫 화면에 남게(11/09) */
 @media (max-height: 1000px) { .journey { display: none; } .mem.big { width: min(11.5rem, 100%); } }
+
+/* 누적 공룡 도감(11/10): 카드 도감 화면 안 "지금까지 모은 공룡" 구역. 표는 src/dinobook.js */
+.dinobook { padding: 1.1rem 1.8rem 0; }
+.dinobook-head { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+.dinobook-head h2 { margin: 0; font-size: 1.15rem; letter-spacing: -.02em; color: var(--ink); }
+.dinobook-head span { font-size: .82rem; font-weight: 800; color: var(--ink-2); }
+.dinobook-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: .6rem; margin-top: .7rem; }
+.dinobook-tile { display: flex; flex-direction: column; gap: .35rem; padding: .5rem; border-radius: var(--r-m); background: var(--paper); border: .1rem solid var(--hair); min-width: 0; }
+.dinobook-pic { aspect-ratio: 3 / 2; border-radius: var(--r-s); overflow: hidden; background: var(--paper-3); display: grid; place-items: center; }
+.dinobook-pic img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 40%; display: block; }
+.dinobook-letter { font-style: normal; font-size: 1.6rem; font-weight: 900; color: var(--ink-3); }
+.dinobook-tile:not(.on) .dinobook-pic img { filter: grayscale(1); opacity: .35; }
+.dinobook-tile:not(.on) .dinobook-name { color: var(--ink-3); }
+.dinobook-name { font-size: .9rem; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dinobook-slots { display: grid; grid-template-columns: repeat(3, 1fr); gap: .25rem; }
+.dinobook-slot { display: flex; flex-direction: column; align-items: center; padding: .22rem 0 .2rem; border-radius: .55rem; background: var(--paper-2); color: var(--ink-3); opacity: .5; line-height: 1.2; }
+.dinobook-slot i { font-style: normal; font-size: .66rem; font-weight: 800; }
+.dinobook-slot b { font-size: .82rem; }
+.dinobook-slot.on { opacity: 1; color: var(--ink); }
+.dinobook-slot.on.gA { background: var(--gold-soft); box-shadow: inset 0 0 0 .1rem var(--gold); }
+.dinobook-slot.on.gB { background: #eef1f6; box-shadow: inset 0 0 0 .1rem #aab4c6; }
+.dinobook-slot.on.gC { background: #f6e3d2; box-shadow: inset 0 0 0 .1rem #c98a55; }
+.dinobook-empty { margin: .7rem 0 0; padding: .9rem 1rem; border-radius: var(--r-m); background: var(--paper); color: var(--ink-2); font-size: .9rem; }
+.dinobook-old { margin: 1.2rem 0 -.4rem; font-size: .78rem; font-weight: 800; letter-spacing: .08em; color: var(--ink-3); }
+@media (max-width: 760px) { .dinobook-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+
+/* ───────── 그림일기 한 장 (11/10 A안 「일기 속 공룡 소동」) ─────────
+   날짜·날씨 단서 → 그림 칸(기록 시각·차량 신호로 그린 하늘과 길) → 차의 일기(줄 공책) → 아이 칸(기억나는 장면 · 놀이 초대) → 같은 길 다른 날.
+   놀이 흔적(스티커·도장)이 없을 때 빈 자리를 그리지 않는다. */
+.sheet.diary { width: min(78rem, 100%); padding: 1.1rem 1.4rem 1rem; display: flex; flex-direction: column; gap: .85rem; }
+.dy-head { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 1rem; }
+.dy-head .ghost { min-height: 3rem; }
+.dy-title h1 { margin: .15rem 0 0; font-size: 1.55rem; letter-spacing: -.02em; }
+.dy-route { margin: .15rem 0 0; font-size: .8rem; color: var(--ink-2); font-weight: 700; }
+.dy-clues { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .4rem; max-width: 32rem; }
+.dy-clues li { display: flex; flex-direction: column; gap: .05rem; padding: .35rem .7rem; border-radius: var(--r-s); background: var(--paper-2); box-shadow: inset 0 0 0 .08rem var(--hair); }
+.dy-clues b { font-size: .8rem; }
+.dy-clues small { font-size: .6rem; color: var(--ink-3); font-weight: 800; }
+.dy-body { display: grid; grid-template-columns: 1.5fr 1fr; gap: 1.1rem; align-items: start; }
+.dy-pic { margin: 0; border-radius: var(--r-l); overflow: hidden; background: var(--paper-2); box-shadow: inset 0 0 0 .12rem var(--line), var(--shadow-s); }
+.dy-pic svg { display: block; width: 100%; height: auto; }
+.dy-pic figcaption { padding: .4rem .8rem .5rem; font-size: .62rem; color: var(--ink-3); font-weight: 800; background: var(--cream); border-top: .08rem dashed var(--line); }
+.dy-side { display: flex; flex-direction: column; gap: .75rem; }
+.dy-note { padding: .7rem 1rem .5rem; border-radius: var(--r-m); background: var(--cream); box-shadow: inset 0 0 0 .1rem var(--line); }
+.dy-note-h { font-size: .74rem; color: var(--accent-deep); letter-spacing: .06em; }
+.dy-lines { margin-top: .2rem; line-height: 1.75rem; font-size: .92rem; font-weight: 700;
+  background-image: repeating-linear-gradient(transparent 0 1.68rem, rgba(61, 143, 240, .22) 1.68rem 1.75rem); }
+.dy-lines p { margin: 0; }
+.dy-lines .kid { color: var(--accent-deep); font-weight: 900; }
+.dy-ask { margin: 0 0 .45rem; font-size: .86rem; font-weight: 900; }
+.dy-scenes { display: flex; flex-wrap: wrap; gap: .45rem; }
+.dy-scene { min-height: 3rem; padding: 0 1rem; border-radius: 999px; background: var(--paper-2); font-weight: 800; font-size: .88rem; box-shadow: inset 0 0 0 .1rem var(--line); }
+.dy-scene.on { background: var(--accent-soft); color: var(--accent-deep); box-shadow: inset 0 0 0 .14rem var(--accent); }
+.dy-play { display: grid; grid-template-columns: 4rem 1fr; gap: .8rem; align-items: center; padding: .7rem; border-radius: var(--r-m);
+  background: linear-gradient(135deg, #fff4ea, var(--gold-soft)); box-shadow: inset 0 0 0 .1rem rgba(255, 107, 74, .25); }
+.dy-play img { width: 4rem; aspect-ratio: 1; object-fit: cover; border-radius: 50%; box-shadow: 0 0 0 .2rem #fff, var(--shadow-s); }
+.dy-play p { margin: 0 0 .45rem; font-size: .86rem; font-weight: 800; }
+.dy-play .primary { min-height: 3.2rem; font-size: 1.05rem; }
+.dy-play .primary:disabled { filter: grayscale(.7); opacity: .6; }
+.dy-other { display: flex; align-items: center; gap: .7rem; flex-wrap: wrap; padding-top: .7rem; border-top: .08rem dashed var(--line); }
+.dy-other-h { font-size: .8rem; }
+.dy-day { display: flex; align-items: center; gap: .7rem; flex: 1; min-height: 3.2rem; padding: .5rem .9rem .5rem .5rem; border-radius: var(--r-m); background: var(--paper-2); text-align: left; box-shadow: inset 0 0 0 .1rem var(--line); }
+.dy-day i { width: 3.4rem; height: 2.2rem; border-radius: .5rem; flex: none; }
+.dy-day b { display: block; font-size: .84rem; }
+.dy-day small { font-size: .76rem; color: var(--ink-2); font-weight: 700; }
+.dy-more { margin: 0; text-align: right; }
+.linkish { min-height: 2rem; font-size: .72rem; font-weight: 800; color: var(--ink-3); text-decoration: underline; }
+.dy-svg text { font-family: var(--font); paint-order: stroke; stroke: #fffdf7; stroke-width: 5px; stroke-linejoin: round; fill: var(--ink); }
+.dy-svg .lab { font-size: 19px; font-weight: 900; }
+.dy-svg .sub { font-size: 15px; font-weight: 700; fill: var(--ink-2); }
+.dy-svg .tag { font-size: 15px; font-weight: 900; fill: #fff; stroke: none; }
+.dy-svg .stamp { fill: #e04f2f; stroke: none; font-weight: 800; }
+@media (max-width: 900px) {
+  .dy-body { grid-template-columns: 1fr; }
+  .dy-head { grid-template-columns: auto 1fr; }
+  .dy-clues { grid-column: 1 / -1; justify-content: flex-start; }
+}

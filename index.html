@@ -3,19 +3,49 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
-<title>우리 차 그림일기</title>
+<title>나란히 다이어리 · 가족 앨범</title>
+<script>if (!location.search) location.replace("./home.html");</script><!-- 첫 화면은 home.html(카드 무대). 주소에 ?shelf · ?diary=… · ?qa 가 붙으면 이 옛 화면이 열린다 -->
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="./style.css">
+<link rel="stylesheet" href="./skin.css"><!-- 겉옷: 이 줄을 빼면 원래 모습 -->
 <script type="importmap">{"imports":{"three":"./vendor/three.module.js","three/addons/":"./vendor/addons/"}}</script>
+<link rel="stylesheet" href="./src/gfx/naranhi.css">
+<link rel="stylesheet" href="./src/gfx/naranhi-holo.css">
+<script type="module" src="./src/gfx/naranhi-sheen.js"></script>
 </head>
 <body>
-<div class="synthetic">시연용 가상 주행 기록 · 실차 데이터 아님</div>
+<div class="synthetic">시연용 가상 기록</div>
 
 <!-- 보관함(첫 화면): 차가 기록한 여정이 한 장씩 쌓인다. 줄을 누르면 그 여정의 기록 화면 -->
 <section id="shelf" class="screen">
   <div class="sheet shelf">
-    <header class="head row-head"><div><p class="eyebrow">여정 보관함</p><h1 id="shelfTitle">차가 기록한 길</h1><p class="sub" id="shelfSub">시동이 켜지면 기록이 시작되고, 내비가 끝나면 판 하나가 쌓여요</p></div><button id="shelfAlbum" class="secondary">카드 도감</button></header>
+    <header class="head row-head"><div><a id="shelfHome" class="linkish" href="./home.html">← 오늘</a><p class="nr-brand nr-paper"><i class="nr-logo" aria-hidden="true"></i><span class="nr-mark">나란히 다이어리</span></p><h1 id="shelfTitle">가족 앨범</h1></div><button id="shelfAlbum" class="secondary">공룡 도감</button></header>
     <div id="shelfList" class="shelf-list"></div>
+  </div>
+</section>
+
+<!-- 그림일기 한 장(11/10 A안 「일기 속 공룡 소동」): 날짜·날씨 단서 → 그림 칸(기록 시각·차량 신호로 그린 하늘과 길) → 차의 일기 → 아이 칸(기억나는 장면 · 놀이 초대) → 같은 길 다른 날.
+     놀이를 하지 않아도 한 장이 완성된다. 놀면 같은 장에 공룡 스티커·도장이 더해진다. 그림·문장은 src/journal.js -->
+<section id="diary" class="screen" hidden>
+  <div class="sheet diary">
+    <header class="dy-head">
+      <button id="dyBack" class="ghost" type="button">← 가족 앨범</button>
+      <div class="dy-title"><h1 id="dyDate">불러오는 중…</h1><p id="dyRoute" class="dy-route"></p><div id="dySeats" class="seats-row dy-seats"></div></div>
+      <ul id="dyClues" class="dy-clues" aria-label="날씨 단서"></ul>
+    </header>
+    <div class="dy-body">
+      <figure class="dy-pic"><div id="dyPic"></div><figcaption>기록을 바탕으로 그린 그림입니다.</figcaption></figure>
+      <div class="dy-side">
+        <div class="dy-note"><b class="dy-note-h">이동 기록</b><div id="dyText" class="dy-lines"></div></div>
+        <div class="dy-kid"><p class="dy-ask" id="dyAsk">남기고 싶은 장면</p><div id="dyScenes" class="dy-scenes"></div></div>
+        <div class="dy-play">
+          <img src="./assets/cards/v2/raptor-sticker.webp" alt="">
+          <div><button id="dyPlay" class="primary" type="button">공룡 놀이 <small>주차 중 · 약 2분</small></button></div>
+        </div>
+      </div>
+    </div>
+    <div id="dyOther" class="dy-other" hidden></div>
+    <p class="dy-more"><button id="dyRecord" class="linkish" type="button">이동 기록 자세히</button></p>
   </div>
 </section>
 
@@ -24,7 +54,7 @@
   <div class="sheet record">
     <div class="pane map-pane">
       <header class="head">
-        <p class="eyebrow">오늘의 주행 기록</p>
+        <p class="eyebrow">이동 기록</p>
         <h1 id="recTitle">불러오는 중…</h1>
       </header>
       <canvas id="recMap" width="1120" height="1120"></canvas>
@@ -32,17 +62,17 @@
     </div>
     <div class="pane setup-pane">
       <div class="play-hero">
-        <p class="eyebrow">오늘의 놀이 · 우리 차 호위대</p>
+        <p class="eyebrow" id="recEyebrow">놀이</p>
         <div><b id="modeName">공룡 잡기</b><span id="modeGoal"></span></div>
-        <img id="modeArt" src="./assets/cards/web/raptor.webp" alt="">
+        <img id="modeArt" src="./assets/cards/v2/raptor-sticker.webp" alt="">
       </div>
       <div class="signal">
         <span class="gear" id="gear">P</span>
-        <div><small>가상 차량 신호</small><b id="panelText">주차 중</b></div>
-        <button id="gearBtn" class="ghost">P ↔ D</button>
+        <div><small>차량 상태 · 시연</small><b id="panelText">주차 중</b></div>
+        <button id="gearBtn" class="ghost" aria-label="주차와 주행 상태 전환">P ↔ D</button>
       </div>
-      <button id="play" class="primary">출발하기 <small>정차 중 3분</small></button>
-      <div class="row"><button id="shelfBtn" class="secondary">보관함</button><button id="albumBtn" class="secondary">카드 도감</button></div>
+      <button id="play" class="primary">놀이 시작 <small>주차 중 · 약 2분</small></button>
+      <div class="row"><button id="shelfBtn" class="secondary">가족 앨범</button><button id="albumBtn" class="secondary">공룡 도감</button></div>
       <p class="divider qa-only">기록 · 탈것 고르기 (개발 확인)</p>
       <div class="field qa-only">
         <span class="label">여정</span>
@@ -72,7 +102,7 @@
         </div>
       </div>
       <div class="mode" hidden></div>
-      <p class="hint">좌우로 움직여 겨누고, 톡톡 눌러 물풍선을 쏴요. 꾹 눌렀다 떼면 큰 물풍선! 두 손가락·휠·▲▼로 시야를 바꿔요.<br>키보드: 방향키·AD 이동 · 스페이스 쏘기(꾹 = 큰 물풍선) · E 응원 별 · G 기어</p>
+      <p class="hint" id="recHint">PC: WASD·방향키로 이동, 마우스로 겨누고 발사. 자세한 조작은 시작 화면에서.</p>
     </div>
   </div>
 </section>
@@ -113,11 +143,11 @@
   <!-- 카드 소개: 수집 게임임을 처음에 보여 준다 -->
   <div id="intro" class="intro" hidden>
     <div class="intro-box">
-      <p class="eyebrow">오늘 모을 수 있는 카드</p>
+      <p class="eyebrow">이번 놀이에서 모을 카드</p>
       <h2 id="introTitle"></h2>
       <p id="introSub" class="sub"></p>
       <div id="introCards" class="intro-cards"></div>
-      <button id="introGo" class="primary">출발!</button>
+      <button id="introGo" class="primary">시작하기</button>
     </div>
   </div>
 </section>
@@ -125,12 +155,12 @@
 <section id="result" class="screen" hidden>
   <div class="sheet result">
     <div class="pane">
-      <p class="eyebrow">도착 주차 완료</p>
+      <p class="eyebrow">놀이 결과</p>
       <div id="stars" class="stars"></div>
       <h2 id="resTitle"></h2>
       <p id="brag" class="brag"></p>
       <!-- 도장 카드가 첫 화면에 보이게 별 바로 아래로(11/09). 통계·친구·여정 문장은 그 아래 -->
-      <p class="eyebrow memslot-label">오늘 카드에 도장</p>
+      <p class="eyebrow memslot-label">이 일기의 놀이 도장</p>
       <div id="memSlot" class="memslot"></div>
       <p id="memSay" class="memsay"></p>
       <ul id="resList" class="facts"></ul>
@@ -149,13 +179,14 @@
 
 <section id="album" class="screen" hidden>
   <div class="sheet album">
-    <header class="head row-head"><div><p class="eyebrow">카드 도감</p><h1 id="albumCount">0 / 18장</h1><div class="album-bar"><i id="albumBar"></i></div></div><button id="albumBack" class="secondary">기록 보기</button></header>
-    <div id="albumGrid" class="cardgrid"></div>
+    <header class="head row-head"><div><p class="eyebrow">공룡 도감</p><h1 id="albumCount">0 / 18종</h1><div class="album-bar"><i id="albumBar"></i></div></div><button id="albumBack" class="secondary">돌아가기</button></header>
+    <div id="dinobook" class="dinobook"></div>
+    <details class="old-cards"><summary>이전 놀이 기록</summary><div id="albumGrid" class="cardgrid"></div></details>
   </div>
 </section>
 
 <div id="lock" class="lock" hidden>
-  <div><b id="lockMsg">차가 달리는 중이에요. 멈추면 다시 열려요</b><button id="resume" class="primary" hidden>이어서 하기</button></div>
+  <div><b id="lockMsg">주행 중에는 놀이를 할 수 없어요</b><button id="lockPark" class="secondary" type="button">주차로 바꾸기 · 시연</button><button id="resume" class="primary" hidden>이어서 하기</button></div>
 </div>
 <div id="qa" class="qa" hidden></div>
 

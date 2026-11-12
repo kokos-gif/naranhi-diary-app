@@ -1,0 +1,122 @@
+/* 겉옷 2판(2026-11-11): 대표가 고른 카드 두 장을 화면에 그대로 쓴다.
+   · 동해 티켓 → 분홍에서 청록으로 흐르는 색 띠 · 검은 굵은 글자 · 절취 홈과 점선 · 바코드 · 정보 줄
+   · 밤바다 포일 → 검은 무대(카드가 놓이는 바닥) · 가는 선 · 작은 빛점
+   · 공룡 스티커 → 옛 크레파스 그림 대신 화면 곳곳의 마스코트
+   style.css 는 고치지 않는다. index.html 에서 이 파일을 불러오는 한 줄을 빼면 원래 모습으로 돌아간다. */
+:root {
+  --ink: #0d0e13; --ink-2: #3c3e4c; --ink-3: #7a7d8c;                 /* 카드의 검정 */
+  --paper: #f6f3ea; --paper-2: #ece8dc; --paper-3: #d9d3c2; --cream: #fbf9f2;   /* 카드의 종이 */
+  --line: rgba(13, 14, 19, .22); --hair: rgba(13, 14, 19, .1);
+  --accent: #ff4f8b; --accent-deep: #d92c6c; --accent-soft: #ffe1ec;   /* 티켓의 분홍 */
+  --mint: #12b3ac; --mint-soft: #d5f4f1; --gold: #ffd166;
+  --r-s: .35rem; --r-m: .55rem; --r-l: .75rem; --r-xl: .95rem;
+  --grad: linear-gradient(100deg, #ff5fa2 0%, #ff8a5c 36%, #ffd166 58%, #35d6c8 100%);   /* 동해 티켓의 색 흐름 */
+  --edge: inset 0 0 0 .1rem var(--ink);
+  --shadow: none; --shadow-s: none;
+  --bars: repeating-linear-gradient(90deg, var(--ink) 0 .1rem, transparent .1rem .22rem, var(--ink) .22rem .42rem, transparent .42rem .5rem, var(--ink) .5rem .56rem, transparent .56rem .78rem);   /* 바코드 */
+}
+
+/* ── 무대: 카드가 놓이는 검은 바닥(밤바다 포일) + 작은 빛점 */
+.screen:not(#game), #record, #result, #album {
+  background:
+    radial-gradient(rgba(255, 255, 255, .1) .06rem, transparent .07rem) 0 0 / 1.1rem 1.1rem,
+    radial-gradient(120% 90% at 50% 30%, #1c1e2b 0%, #0d0e13 60%, #07070a 100%);
+}
+.synthetic { background: transparent; color: #c9cddd; box-shadow: inset 0 0 0 .06rem rgba(201, 205, 221, .6); letter-spacing: .12em; opacity: 1; }
+
+/* ── 판 = 표 한 장: 위쪽에 색 띠, 종이 바탕, 그림자 없음 */
+.sheet { outline: none; border-radius: var(--r-xl); box-shadow: none;
+  background: var(--grad) top / 100% .55rem no-repeat, var(--cream); }
+/* 두 칸짜리 판(기록 · 결과): 가운데 절취선 위아래에 반달 홈 */
+.sheet.record, .sheet.result {
+  -webkit-mask: radial-gradient(circle .75rem at 51.92% 0, #0000 97%, #000) top / 100% 51% no-repeat, radial-gradient(circle .75rem at 51.92% 100%, #0000 97%, #000) bottom / 100% 51% no-repeat;
+          mask: radial-gradient(circle .75rem at 51.92% 0, #0000 97%, #000) top / 100% 51% no-repeat, radial-gradient(circle .75rem at 51.92% 100%, #0000 97%, #000) bottom / 100% 51% no-repeat; }
+.sheet.record > .pane + .pane::before, .sheet.result > .pane + .pane::before { top: .9rem; bottom: .9rem; border-left: .14rem dashed var(--ink); opacity: .55; }
+.map-pane { background: var(--grad) top / 100% .55rem no-repeat, var(--paper-2); }
+
+/* ── 글자: 카드처럼 크고 굵게, 딱지는 검은 알약에 넓은 자간 */
+h1 { font-size: 2.15rem; letter-spacing: -.045em; line-height: 1.08; }
+h2 { letter-spacing: -.04em; }
+.eyebrow { display: inline-flex; width: fit-content; padding: .2rem .8rem .18rem .55rem; border-radius: 999px; background: var(--ink); color: var(--cream);
+  font-size: .64rem; letter-spacing: .26em; }
+.eyebrow::before { width: .72rem; height: .72rem; border-radius: 0; box-shadow: none; background: var(--gold);
+  clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%); }   /* 네 갈래 별 */
+.intro-box .eyebrow { margin-inline: auto; }
+.sub { color: var(--ink-2); }
+
+/* ── 단추: 검은 판 아래로 색 띠가 한 줄 비친다(카드의 검은 글자 + 색 흐름) */
+.primary { color: #fff; border-radius: var(--r-m); box-shadow: none; letter-spacing: -.01em; overflow: hidden;
+  background: linear-gradient(var(--ink), var(--ink)) top / 100% calc(100% - .34rem) no-repeat, var(--grad); transition: transform .08s, filter .12s; }
+.primary small { background: transparent; box-shadow: inset 0 0 0 .07rem rgba(255, 255, 255, .65); opacity: 1; }
+.primary:hover { filter: brightness(1.25); }
+.primary:active { transform: translateY(.06rem); box-shadow: none; }
+.secondary { background: var(--cream); border-radius: var(--r-m); box-shadow: var(--edge); font-weight: 900; transition: background .12s; }
+.secondary:active { transform: none; box-shadow: var(--edge); background: var(--paper-2); }
+.ghost { border-radius: var(--r-s); box-shadow: var(--edge); color: var(--ink); font-weight: 900; }
+.linkish { color: var(--ink-2); }
+
+/* ── 보관함: 여행 한 줄 = 표 한 장(왼쪽 반쪽 · 절취 홈 · 점선 · 오른쪽 끝 바코드) */
+.sheet.shelf h1 { font-size: 2.7rem; }
+.trip, .trip.fresh { background: var(--paper); border-radius: var(--r-l); box-shadow: var(--edge); transition: background .12s; padding-right: 3.4rem;
+  -webkit-mask: radial-gradient(circle .5rem at 8.8rem 0, #0000 96%, #000) top / 100% 51% no-repeat, radial-gradient(circle .5rem at 8.8rem 100%, #0000 96%, #000) bottom / 100% 51% no-repeat;
+          mask: radial-gradient(circle .5rem at 8.8rem 0, #0000 96%, #000) top / 100% 51% no-repeat, radial-gradient(circle .5rem at 8.8rem 100%, #0000 96%, #000) bottom / 100% 51% no-repeat; }
+.trip.fresh { background: var(--grad) left / .5rem 100% no-repeat, var(--paper); }      /* 새 일기: 왼쪽 가장자리에 색 띠 */
+.trip:hover { transform: none; background-color: #fff; }
+.trip:active { transform: none; box-shadow: var(--edge); }
+.trip::before { content: ''; position: absolute; left: 8.8rem; top: .7rem; bottom: .7rem; border-left: .12rem dashed var(--ink); opacity: .5; }
+.trip::after { content: ''; position: absolute; right: .9rem; top: 22%; bottom: 22%; width: 1.9rem; background: var(--bars); background-size: .78rem 100%; opacity: .8; }
+.trip-body { padding-left: .6rem; }
+.trip-body > b { font-size: 1.5rem; letter-spacing: -.04em; }
+.trip-date { border-radius: var(--r-s); }
+.trip-facts { gap: 0; }
+.trip-facts i { background: transparent; border-radius: 0; padding: .1rem .7rem; box-shadow: none; border-left: .07rem solid var(--line); color: var(--ink); font-weight: 900; }
+.trip-facts i:first-child { padding-left: 0; border-left: 0; }                           /* 카드의 정보 줄처럼 세로 선으로만 나눈다 */
+.trip-tail > em.new { padding: .2rem .55rem .16rem; border-radius: .3rem; background: var(--accent); color: #fff; letter-spacing: .1em; transform: rotate(-5deg); }
+
+/* ── 그림일기 */
+.dy-pic { border-radius: var(--r-l); box-shadow: none; outline: .12rem solid var(--ink); outline-offset: -.06rem; }
+.dy-clues { gap: 0; }
+.dy-clues li { background: transparent; border-radius: 0; box-shadow: none; padding: .1rem .8rem; border-left: .07rem solid var(--line); }
+.dy-clues li:first-child { border-left: 0; }
+.dy-clues b { font-size: .92rem; font-weight: 900; }
+.dy-note { background: var(--paper); border-radius: var(--r-m); box-shadow: var(--edge); }
+.dy-note-h { display: inline-block; padding: .14rem .6rem .1rem; border-radius: .25rem; background: var(--ink); color: var(--cream); letter-spacing: .2em; font-size: .64rem; }
+.dy-lines { background-image: repeating-linear-gradient(transparent 0 1.68rem, rgba(13, 14, 19, .16) 1.68rem 1.75rem); }
+.dy-lines .kid { color: var(--accent-deep); }
+.dy-scene { border-radius: var(--r-s); background: var(--cream); box-shadow: var(--edge); font-weight: 900; }
+.dy-scene.on { background: var(--grad); color: var(--ink); box-shadow: var(--edge); }
+/* 놀이 초대 칸: 티켓의 색 흐름 위에 검은 글자 + 공룡 스티커 */
+.dy-play { background: var(--grad); border-radius: var(--r-m); box-shadow: var(--edge); grid-template-columns: 5.2rem 1fr; }
+.dy-play p { color: var(--ink); font-weight: 900; }
+.dy-play img { width: 5.6rem; aspect-ratio: 1; object-fit: contain; border-radius: 0; box-shadow: none; transform: rotate(-6deg) scale(1.12); }
+.dy-day { background: var(--paper); border-radius: var(--r-m); box-shadow: var(--edge); }
+.dy-other { border-top: .12rem dashed var(--line); }
+
+/* ── 기록 화면 */
+#recMap { border: 0; border-radius: var(--r-m); box-shadow: none; outline: .12rem solid var(--ink); outline-offset: -.06rem; max-height: 44vh; }
+.facts { gap: 0; border-radius: var(--r-m); box-shadow: var(--edge); overflow: hidden; background: var(--cream); }
+.facts li { background: transparent; border-radius: 0; box-shadow: inset -.07rem -.07rem 0 var(--line); }
+.facts li::before { display: none; }
+.facts li:first-child { background: var(--ink); padding: .8rem 1.1rem; }
+.facts li:first-child span { font-size: 1.55rem; letter-spacing: -.04em; }
+.facts span { letter-spacing: .14em; font-size: .62rem; color: var(--ink-3); }
+.facts b { font-weight: 900; }
+.play-hero { background: var(--grad); border-radius: var(--r-l); box-shadow: var(--edge); overflow: visible; }
+.play-hero b { font-size: 1.9rem; letter-spacing: -.045em; color: var(--ink); }
+.play-hero span { color: var(--ink); font-weight: 700; }
+.play-hero img { width: 7rem; height: 7rem; object-fit: contain; border: 0; border-radius: 0; box-shadow: none; transform: rotate(6deg) scale(1.2); }
+.signal { background: var(--paper); border-radius: var(--r-m); box-shadow: var(--edge); }
+.gear { border-radius: .45rem; background: var(--mint); box-shadow: var(--edge); }
+.gear.d { background: var(--accent); box-shadow: var(--edge); }
+
+/* ── 도감 */
+.album-bar { box-shadow: var(--edge); background: var(--cream); height: .6rem; }
+.album-bar i { background: var(--grad); }
+.dinobook-tile { background: var(--paper); border: 0; border-radius: var(--r-m); box-shadow: var(--edge); }
+.old-cards { margin: .5rem 1.8rem 1.5rem; border-top: .07rem solid var(--line); }
+.old-cards summary { padding: 1rem 0; cursor: pointer; font-weight: 700; }
+.old-cards .cardgrid { padding: 0; }
+button:focus-visible, a:focus-visible, summary:focus-visible { outline: .15rem solid var(--accent-deep); outline-offset: .2rem; }
+
+/* 무대 밖으로 종이색이 비치지 않게 */
+html, body { background: #0d0e13; }

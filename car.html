@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>차량 화면 보기 · 나란히 다이어리</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="./src/gfx/naranhi.css">
+<!-- 차량 화면 보기(2026-11-12): 앱을 차량 가로 화면 크기 그대로 띄우고, 보는 창에 맞게 줄여 보인다.
+     창이 좁아도(미리보기 창 · 노트북) 앱이 휴대폰용 세로 배치로 바뀌지 않는다 — 시연 · 녹화 · 확인용.
+     크기 = 공식 에뮬레이터 화면 목록(docs/앱묶기-화면해상도-지도최적화-2026-11-12.md 1절). 웹 화면 크기(CSS px = dp)로 띄운다.
+     주소: car.html?d=17|14|12|half&p=today|album|map|replay|dino|ufo -->
+<style>
+  @font-face { font-family: "Pretendard"; font-weight: 700; src: url("./vendor/fonts/Pretendard-Bold.woff2") format("woff2"); }
+  @font-face { font-family: "Pretendard"; font-weight: 900; src: url("./vendor/fonts/Pretendard-Black.woff2") format("woff2"); }
+  html, body { margin: 0; height: 100%; overflow: hidden; color: #f2eee3; font-family: "Pretendard", "Malgun Gothic", sans-serif;
+    background: var(--nr-glit), var(--nr-tri) 0 0 / 128px 128px, radial-gradient(60% 60% at 30% 20%, #151724, #050608 75%); }
+  .bar { position: fixed; left: 0; right: 0; top: 0; height: 52px; display: flex; align-items: center; gap: 8px; padding: 0 14px; box-sizing: border-box; overflow-x: auto; scrollbar-width: none; white-space: nowrap;
+    background: var(--nr-noise) 0 0 / 180px 180px, var(--nr-film), #0b0c12; box-shadow: inset 0 -1px 0 rgba(183, 155, 255, .35); }
+  .bar .nr-brand { font-size: 15px; margin-right: 6px; }
+  .bar b { font-size: 11px; letter-spacing: .2em; color: #a3a9bf; margin: 0 4px 0 10px; }
+  .bar button { font: inherit; font-weight: 700; font-size: 13px; color: #f2eee3; cursor: pointer; height: 34px; padding: 0 12px; border-radius: 999px; border: 1px solid transparent;
+    background: linear-gradient(#12141f, #12141f) padding-box, var(--nr-holo) border-box; }
+  .bar button.on { color: #0d0e13; background: var(--nr-holo); }
+  .bar small { margin-left: auto; padding-left: 12px; font-size: 11px; color: #868ca4; }
+  #stage { position: absolute; left: 0; top: 0; transform-origin: 0 0; border-radius: 22px; overflow: hidden; background: #000;
+    box-shadow: 0 0 0 10px #101116, 0 0 0 11px rgba(207, 214, 255, .35), 0 0 0 12px #000, 0 40px 90px rgba(0, 0, 0, .8); }
+  iframe { display: block; width: 100%; height: 100%; border: 0; }
+</style>
+</head>
+<body>
+<div class="bar" id="bar">
+  <span class="nr-brand"><i class="nr-logo" aria-hidden="true"></i><span class="nr-mark">나란히 다이어리</span></span>
+  <b>화면</b><span id="sizes"></span>
+  <b>보기</b><span id="pages"></span>
+  <small id="info"></small>
+</div>
+<div id="stage"><iframe id="app" title="앱 화면"></iframe></div>
+<script type="module">
+const SIZES = { 17: ['17인치', 2560, 1440], 14: ['14.6인치', 1638, 922], 12: ['12.9인치', 1920, 1080], half: ['17인치 나눈 창', 1270, 1210] };
+const PAGES = { today: ['오늘', './home.html'], album: ['앨범', './index.html?shelf'], map: ['지도', './home/map.html'], replay: ['경로 다시 보기', './lab/route-recap/index.html'],
+  dino: ['공룡 놀이', './v2/play.html?log=G1&from=home'], ufo: ['UFO 놀이', './ufo/play.html?log=G1&from=home'] };
+const qs = new URLSearchParams(location.search), $ = id => document.getElementById(id);
+let d = SIZES[qs.get('d')] ? qs.get('d') : '17', p = PAGES[qs.get('p')] ? qs.get('p') : 'today';
+const btns = (box, map, cur, on) => { $(box).innerHTML = Object.entries(map).map(([k, v]) => `<button type="button" data-k="${k}"${k === cur ? ' class="on"' : ''}>${v[0]}</button>`).join(' ');
+  $(box).onclick = e => { const b = e.target.closest('button'); if (b) on(b.dataset.k); }; };
+function fit() {
+  const [, W, H] = SIZES[d], top = 52 + 22, s = Math.min((innerWidth - 44) / W, (innerHeight - top - 22) / H);
+  Object.assign($('stage').style, { width: `${W}px`, height: `${H}px`, transform: `translate(${((innerWidth - W * s) / 2).toFixed(1)}px, ${(top + (innerHeight - top - 22 - H * s) / 2).toFixed(1)}px) scale(${s.toFixed(4)})` });
+  $('info').textContent = `${SIZES[d][0]} · 앱 화면 ${W} × ${H} · ${Math.round(s * 100)}% 로 줄여 보는 중 · 시연 데이터`;
+}
+function go(reload) {
+  const u = new URL(location.href); u.searchParams.set('d', d); u.searchParams.set('p', p); history.replaceState(null, '', u);
+  btns('sizes', SIZES, d, k => { d = k; go(false); }); btns('pages', PAGES, p, k => { p = k; go(true); });
+  fit(); if (reload) $('app').src = PAGES[p][1];
+}
+addEventListener('resize', fit);
+go(true);
+</script>
+</body>
+</html>

@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#0c111a">
+  <title>경로 다시 보기 · 서울 → 강릉</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%238fe9ff'/%3E%3Cpath d='M17 46V19h30M20 44 46 20' fill='none' stroke='%230c111a' stroke-width='6'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="../../src/gfx/naranhi.css">
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="../../src/gfx/naranhi-sheen.js"></script>
+</head>
+<body>
+  <main class="shell">
+    <header class="masthead">
+      <a class="brand" href="../../home.html?trip=G1" aria-label="나란히 다이어리 일기로 돌아가기"><span class="brand-icon">←</span>나란히 다이어리 <span class="edition">경로 다시 보기</span></a>
+      <span class="demo-label"><i></i> 시연 데이터 · 실제 주행 아님</span>
+    </header>
+    <div class="intro">
+      <div><p class="eyebrow">11월 15일의 일기 &nbsp; / &nbsp; 2026.11.15</p><h1>서울에서 강릉까지<span>.</span></h1><p class="intro-copy">3시간 12분의 이동이, 한 장의 기록으로.</p></div>
+      <div class="intro-right"><span class="coordinate">서울 <b>↗</b> 강릉</span><span>경로 다시 보기 + 결산 + 이동 기록</span></div>
+    </div>
+    <section class="player" aria-label="서울에서 강릉까지 경로 재생">
+      <nav class="chapters" aria-label="재생 장면 선택">
+        <button data-time="0" class="active"><span>01</span> 출발</button>
+        <button data-time="5"><span>02</span> 경로</button>
+        <button data-time="22.4"><span>03</span> 결산</button>
+        <button data-time="30"><span>04</span> 이동 기록</button>
+        <span class="player-label" id="phase-label">30초 경로 다시 보기</span>
+      </nav>
+      <div class="screen">
+        <canvas id="stage" width="1600" height="900" role="img" aria-label="서울에서 강릉까지 시연 경로. 214킬로미터, 전체 3시간 12분, 중간 정차 14분. 재생을 마치면 이동 기록으로 남습니다."></canvas>
+        <div id="loading" role="status">시연 경로를 준비하고 있습니다.</div>
+      </div>
+      <div class="transport">
+        <button id="play" class="button primary" disabled><span id="play-icon">▶</span><span id="play-text">경로 다시 보기</span></button>
+        <div class="scrubber"><label class="sr-only" for="seek">재생 위치</label><input id="seek" type="range" min="0" max="30" step="0.01" value="0" disabled><div class="scrub-label"><span id="elapsed">00:00</span><span>30초 · 시간 압축 재생</span><span>00:30</span></div></div>
+        <button id="finish" class="button subtle" disabled>이동 기록 보기 <span>↗</span></button>
+        <button id="fullscreen" class="icon-button" aria-label="전체 화면" title="전체 화면">⛶</button>
+      </div>
+      <div class="cardstrip" aria-hidden="true"><i class="bars"></i><span>이동 기록 · 2026.11.15 · 05:10 — 08:22 · 214 km</span><span class="sw"><i></i><i></i><i></i><i></i><i></i></span></div>
+    </section>
+    <section class="under-player">
+      <div class="record-caption"><span class="caption-line"></span><div><strong id="record-title">달린 경로를 따라, 숫자가 쌓입니다.</strong><p id="record-detail">출발 → 중간 정차 → 도착 → 이동 기록</p></div></div>
+      <button id="download" class="button export" disabled>이동 기록 PNG 저장 <span>↓</span></button>
+    </section>
+    <div id="status" class="status" role="status" aria-live="polite"></div>
+    <details class="source-note"><summary>이 시안의 데이터와 표현</summary><div class="source-content"><p>기존 G1 시연 기록을 복사해 사용했습니다. 경로 약 214km, 05:10 출발·08:22 도착, 중간 정차 14분입니다. 전체 소요 시간에는 정차가 포함됩니다.</p><p>그래프는 기록 시각에 따른 누적 경로 거리입니다. 정차 중에는 거리가 늘지 않습니다. 지도는 기존 도로 좌표를 사용하며, 지나간 휴게소·터널의 전체 개수를 표시하지 않습니다.</p><p>SDK는 연결되어 있지 않습니다. 에너지 소비·연비·주행 점수 등 근거가 없는 값은 넣지 않았습니다. 완성된 이동 기록 한 장만 이 화면의 브라우저 저장소에 보관하며, 가족 앨범의 기록과는 아직 분리되어 있습니다.</p><p>지도 자료 <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap contributors · ODbL</a></p></div></details>
+    <footer><span>나란히 다이어리 / 경로 다시 보기 시안</span><span>시연 기록 &nbsp; · &nbsp; 001</span></footer>
+  </main>
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

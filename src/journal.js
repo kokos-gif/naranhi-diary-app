@@ -1,0 +1,287 @@
+// 그림일기 한 장 — 나란히 다이어리의 표현 양식 (11/10 A안 「일기 속 공룡 소동」)
+// 여정 기록 하나 → 날짜 · 날씨 단서 · 그림 칸(시간대별 하늘 + 길 + 사건) · 차의 일기 문장 · 아이가 고를 장면 · 공룡 스티커 자리.
+// 규칙만 쓴다(생성형 AI 없음). 같은 기록이면 같은 일기. DOM·three 를 쓰지 않아 node 에서도 돈다. v2 놀이(v2/src/diary.js)도 이 파일의 저장 함수를 쓴다.
+// 하늘 = "기록 시각과 차량 신호를 바탕으로 그린 하늘". 시각 → 그림용 배색(src/gfx/mood.js 의 하늘 열쇠 장면과 같은 색), 와이퍼 구간 → 비 온 것 같은 하늘.
+//   실제로 관측한 하늘색도, 천문 계산한 해 위치도 아니다(해·달은 그림 장식).
+// 근거 원칙: 와이퍼만으로 비를 단정하지 않는다("비 온 것 같아"). 와이퍼 기록이 없다고 맑았다고 쓰지 않는다. 운전 행동(급제동·속도)은 쓰지 않는다.
+// 놀이를 하지 않아도 한 장이 완성된다: 놀이 흔적(스티커·도장)은 있을 때만 그리고, 빈 자리·미완료 표시는 만들지 않는다.
+import { DINOS } from './dinobook.js';
+
+// ───────── 그림용 하늘 배색 (mood.js RAW 의 zen·hor 와 같은 색, LINE 과 같은 시각) ─────────
+const SKY = { night: ['#0e1838', '#3a4a82'], dawn: ['#5d8fd8', '#ffd9c2'], day: ['#3f8fe0', '#cfeaff'], gold: ['#4c86d6', '#ffe3b0'], dusk: ['#5a6fc4', '#ffc79a'], glow: ['#3b2f7a', '#ff7f8e'] };
+const GROUND = { night: '#2c4656', dawn: '#a9cf95', day: '#9fd27f', gold: '#bccf78', dusk: '#a9b07e', glow: '#5f6a8a' };
+const LINE = [[0, 'night'], [6.3, 'night'], [7.2, 'dawn'], [8.6, 'day'], [15.4, 'day'], [16.7, 'gold'], [17.5, 'dusk'], [18.15, 'glow'], [19.3, 'night'], [24, 'night']];
+const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+const mix = (a, b, k) => { const A = rgb(a), B = rgb(b); return '#' + A.map((v, i) => Math.round(v + (B[i] - v) * k).toString(16).padStart(2, '0')).join(''); };
+const smooth = k => k * k * (3 - 2 * k);
+export function skyAt(h) {
+  h = ((h % 24) + 24) % 24;
+  let i = 0;
+  while (i < LINE.length - 2 && h >= LINE[i + 1][0]) i++;
+  const [h0, a] = LINE[i], [h1, b] = LINE[i + 1], k = smooth(Math.min(1, Math.max(0, (h - h0) / (h1 - h0))));
+  return { zen: mix(SKY[a][0], SKY[b][0], k), hor: mix(SKY[a][1], SKY[b][1], k), ground: mix(GROUND[a], GROUND[b], k), band: k < 0.5 ? a : b };
+}
+const BAND_WORD = { night: '밤', glow: '해 질 무렵', dusk: '해 질 무렵', gold: '늦은 오후', day: '낮', dawn: '해 뜰 무렵' };
+const BAND_AT = { night: '어두운 밤에', glow: '해 질 무렵에', dusk: '해 질 무렵에', gold: '해가 기울 무렵에', day: '환한 낮에', dawn: '해 뜰 무렵에' };
+const KC = ['', '한 번', '두 번', '세 번', '네 번'];
+const KG = ['', '한', '두', '세', '네', '다섯'];
+const DOW = '일월화수목금토';
+
+function clock(h) {
+  const min = Math.round((((h % 24) + 24) % 24) * 60) % 1440, H = Math.floor(min / 60), M = min % 60;
+  const part = H < 5 ? '새벽' : H < 12 ? '오전' : H < 18 ? '오후' : H < 21 ? '저녁' : '밤';
+  return `${part} ${H % 12 || 12}시${M ? ` ${M}분` : ''}`;
+}
+
+// ───────── 기록 → 일기 한 장 ─────────
+export function journalOf(log) {
+  const ev = log.events ?? [];
+  const endEv = ev.find(e => e.event === 'charge_start' || e.event === 'fuel_start') ?? ev.find(e => e.event === 'arrive');
+  const tEnd = Math.max(1, endEv ? endEv.t : log.records.at(-1).t);
+  const dEnd = Math.max(1, endEv ? endEv.dist : (log.endDist ?? log.records.at(-1).dist));
+  const X = t => Math.min(1, Math.max(0, t / tEnd));
+  const [sh, sm] = String(log.start ?? '12:00').split(':').map(Number), h0 = (sh || 0) + (sm || 0) / 60;
+  const hourAt = t => h0 + t / 3600;
+  const spans = (a, b) => {
+    const out = []; let open = null;
+    for (const e of ev) {
+      if (e.event === a && !open) open = e;
+      else if (e.event === b && open) { out.push({ t1: open.t, t2: e.t, d1: open.dist, d2: e.dist }); open = null; }
+    }
+    if (open) out.push({ t1: open.t, t2: tEnd, d1: open.dist, d2: dEnd });   // 끝까지 켜져 있던 구간
+    return out.filter(s => s.t1 < tEnd).map(s => ({ ...s, x1: X(s.t1), x2: X(s.t2) }));
+  };
+  const tunnels = spans('tunnel_in', 'tunnel_out'), rains = spans('rain_on', 'rain_off');
+  const rests = ev.filter(e => e.event === 'stop' && e.place === 'rest_area' && e.t < tEnd);
+  const windows = ev.filter(e => e.event === 'window_open' && e.t < tEnd);
+  const stop = log.stop ?? { kind: 'park' };
+  const sky = Array.from({ length: 25 }, (_, i) => ({ x: i / 24, ...skyAt(hourAt((tEnd * i) / 24)) }));
+  const startSky = skyAt(h0), endSky = skyAt(hourAt(tEnd));
+  const [y, mo, d] = String(log.date).split('-').map(Number), dow = DOW[new Date(y, mo - 1, d).getDay()];
+
+  // 그림 칸의 사건 표지(길 위). 터널은 언덕 굴로, 비는 하늘 구름으로 따로 그린다
+  const endIcon = stop.kind === 'charge' ? 'bolt' : stop.kind === 'fuel' ? 'pump' : 'park';
+  const endSub = stop.kind === 'charge' ? `충전 ${stop.min}분` : stop.kind === 'fuel' ? `주유 ${stop.min}분` : clock(hourAt(tEnd));
+  const marks = [
+    { id: 'start', icon: 'flag', x: 0, label: log.from, sub: clock(h0) },
+    ...windows.slice(0, 1).map(e => ({ id: 'window', icon: 'wind', x: X(e.t), label: '창문' })),
+    ...rests.map(e => ({ id: 'rest', icon: 'cup', x: X(e.t), label: '휴게소' })),
+    { id: 'end', icon: endIcon, x: 1, label: log.to, sub: endSub },
+  ];
+
+  // 아이가 고를 수 있는 장면(그날 기록에 있는 것만)
+  const scenes = [{ id: 'start', label: '출발', x: 0 }];
+  if (windows.length) scenes.push({ id: 'window', label: '창문', x: X(windows[0].t) });
+  if (tunnels.length) scenes.push({ id: 'tunnel', label: '어두운 터널', x: (tunnels[0].x1 + tunnels[0].x2) / 2 });
+  if (rains.length) scenes.push({ id: 'rain', label: '와이퍼', x: (rains[0].x1 + rains[0].x2) / 2, sky: true });
+  if (rests.length) scenes.push({ id: 'rest', label: '휴게소', x: X(rests[0].t) });
+  scenes.push({ id: 'end', label: stop.kind === 'charge' ? '충전하며 쉬기' : stop.kind === 'fuel' ? '주유하며 쉬기' : '도착', x: 1 });
+  scenes.sort((a, b) => a.x - b.x);
+
+  // 스티커 구간: 터널 입구·휴게소·비 시작으로 길을 나눈다. 놀이의 압축된 길은 거리 비율로 같은 구간에 대응시킨다(정확한 좌표 재현이 아님)
+  const cuts = [...tunnels.map(s => ({ t: s.t1, d: s.d1 })), ...rests.map(e => ({ t: e.t, d: e.dist })), ...rains.map(s => ({ t: s.t1, d: s.d1 }))]
+    .filter(c => c.t > 0 && c.t < tEnd).sort((a, b) => a.d - b.d);
+  const bounds = [{ x: 0, d: 0 }, ...cuts.map(c => ({ x: X(c.t), d: c.d })), { x: 1, d: dEnd }];
+  const segs = [];
+  for (let i = 0; i < bounds.length - 1; i++) if (bounds[i + 1].d > bounds[i].d) segs.push({ x1: bounds[i].x, x2: bounds[i + 1].x, d1: bounds[i].d, d2: bounds[i + 1].d, xm: (bounds[i].x + bounds[i + 1].x) / 2 });
+
+  // 날씨 단서(근거 표시와 함께). 근거가 없는 날씨는 쓰지 않는다
+  const sw = BAND_WORD[startSky.band], ew = BAND_WORD[endSky.band];
+  // src = 근거 칩 종류(src/proof.js): 하늘 띠는 기록 시각으로 앱이 계산, 와이퍼는 차 신호
+  const clues = [{ text: sw === ew ? `${sw}의 길` : `${sw}부터 ${ew}까지`, src: 'calc' }];
+  if (rains.length) clues.push({ text: '와이퍼 사용', src: 'car' });
+
+  // 이동 기록(3~5줄, 시간순 · 11/12 브랜드: 차의 반말 독백 대신 기록의 사실을 명사형으로). 가운데 사건은 많아도 세 개까지(비 > 터널 > 휴게소 > 창문)
+  const m = t => `출발 ${Math.max(1, Math.round(t / 60))}분 뒤`;
+  const mid = [];
+  // 줄마다 근거(src): 창문 · 와이퍼 · 충전 · 주유 = 차 신호, 터널 · 휴게소 = 지도 대조(SDK 에 통과 · 방문 신호가 없다), 출발 · 도착 = 내비(+ 주차는 차의 P)
+  if (windows.length) mid.push({ t: windows[0].t, p: 1, s: `${m(windows[0].t)} · 창문 열림`, src: 'car' });
+  if (tunnels.length) mid.push({ t: tunnels[0].t1, p: 3, s: tunnels.length === 1 ? `${m(tunnels[0].t1)} · 터널 통과` : `${m(tunnels[0].t1)}부터 · 터널 ${tunnels.length}곳 통과`, src: 'map' });
+  if (rains.length) mid.push({ t: rains[0].t1, p: 4, s: `${m(rains[0].t1)} · 와이퍼 작동`, src: 'car' });
+  if (rests.length) mid.push({ t: rests[0].t, p: 2, s: `휴게소 정차 ${rests.length}번`, src: 'map' });
+  const pick = [...mid].sort((a, b) => b.p - a.p).slice(0, 3).sort((a, b) => a.t - b.t);   // 줄마다 "출발 n분 뒤"를 그대로 둔다(사실 표시)
+  const at = BAND_AT[endSky.band];
+  const tEndClock = clock(hourAt(tEnd));
+  const soc = Number.isFinite(stop.from) && Number.isFinite(stop.to) ? ` · 배터리 ${stop.from} → ${stop.to}%` : '';   // 충전 정차의 배터리 변화(EvBattery 충전율)
+  const last = stop.kind === 'charge' ? { s: `${tEndClock} ${log.to} 근처 도착 · 충전 ${stop.min}분${soc}`, src: 'car' }
+    : stop.kind === 'fuel' ? { s: `${tEndClock} ${log.to} 근처 도착 · 주유 ${stop.min}분`, src: 'car' }
+    : { s: `${tEndClock} ${log.to} 도착 · 주차`, src: ['navi', 'car'] };
+  const lines = [{ s: `${clock(h0)} ${log.from} 출발`, src: 'navi' }, ...pick.map(o => ({ s: o.s, src: o.src })), last];
+  const sentences = lines.map(l => l.s);
+
+  return {
+    id: log.id, from: log.from, to: log.to, date: log.date, dow,
+    dateText: `${y}년 ${mo}월 ${d}일 ${dow}요일`, dateShort: `${mo}월 ${d}일 ${dow}요일`,
+    startClock: clock(h0), km: Math.round((log.totalKm ?? dEnd / 1000)), dEnd, tEnd,
+    startBand: startSky.band, endBand: endSky.band, sky, tunnels, rains, rests: rests.map(e => ({ x: X(e.t) })),
+    marks, scenes, segs, clues, sentences, lines, seats: Array.isArray(log.seats) ? log.seats : null, rain: rains.length > 0, seed: [...String(log.id)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7),
+  };
+}
+
+// 같은 길 다른 날: 차가 지난번 일기를 꺼내 한 줄로 비교한다(근거 있는 것만)
+export function compareLine(j, o) {
+  return `${BAND_WORD[o.startBand]}에 출발한 날이야.${o.rain ? ' 이날은 와이퍼도 움직였어.' : ''}`;
+}
+
+// ───────── 저장: 여정별 아이의 선택 · 놀이 흔적 ─────────
+// localStorage['escort-diary-v1'] = { A1: { scene: 'tunnel', sceneAt, stickers: [{ kind, grade, seg }] } }. 놀이 횟수(도장)는 기존 'escort-plays' 를 그대로 쓴다.
+// 반복 놀이는 아이가 고른 장면과 이미 붙은 스티커를 덮어쓰지 않는다(빈 구간에만 더하고, 한 장에 최대 3장).
+const STORE = 'escort-diary-v1', MAX = 3, RANK = { A: 3, B: 2, C: 1 };
+const KINDS = new Map(DINOS.map(d => [d.kind, d]));
+export function loadDiary() {
+  try { const v = JSON.parse(localStorage.getItem(STORE) || '{}'); return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; } catch { return {}; }
+}
+export function diaryOf(id, all = loadDiary()) {
+  const v = all[id];
+  const stickers = Array.isArray(v?.stickers) ? v.stickers.filter(s => KINDS.has(s?.kind) && RANK[s?.grade] && Number.isInteger(s?.seg)).slice(0, MAX) : [];
+  return { scene: typeof v?.scene === 'string' ? v.scene : null, stickers };
+}
+// 저장소가 막혀 있으면 예외가 그대로 올라간다(부르는 쪽이 실패로 알린다)
+export function saveScene(id, scene) {
+  const all = loadDiary();
+  all[id] = { ...(all[id] && typeof all[id] === 'object' ? all[id] : {}), scene, sceneAt: Date.now() };
+  localStorage.setItem(STORE, JSON.stringify(all));
+}
+export function addStickers(id, fresh) {
+  const all = loadDiary(), cur = diaryOf(id, all), used = new Set(cur.stickers.map(s => s.seg)), add = [];
+  for (const s of fresh) {
+    if (cur.stickers.length + add.length >= MAX) break;
+    if (used.has(s.seg)) continue;
+    used.add(s.seg); add.push({ kind: s.kind, grade: s.grade, seg: s.seg });
+  }
+  if (add.length) {
+    all[id] = { ...(all[id] && typeof all[id] === 'object' ? all[id] : {}), stickers: [...cur.stickers, ...add] };
+    localStorage.setItem(STORE, JSON.stringify(all));
+  }
+  return add.length;
+}
+// 놀이에서 잡은 공룡(trail: [{ kind, grade, f }], f = 놀이 길의 거리 비율) → 구간마다 가장 좋은 한 마리 → 대표 몇 장
+export function segOf(j, f) {
+  const d = Math.min(1, Math.max(0, Number(f) || 0)) * j.dEnd, i = j.segs.findIndex(s => d < s.d2);
+  return i < 0 ? j.segs.length - 1 : i;
+}
+export function pickStickers(trail, j) {
+  const best = new Map();
+  for (const c of trail ?? []) {
+    if (!KINDS.has(c?.kind) || !RANK[c?.grade]) continue;
+    const seg = segOf(j, c.f), b = best.get(seg);
+    if (!b || RANK[c.grade] > RANK[b.grade]) best.set(seg, { kind: c.kind, grade: c.grade, seg });
+  }
+  return [...best.values()].sort((a, b) => RANK[b.grade] - RANK[a.grade] || a.seg - b.seg).slice(0, MAX);
+}
+
+// ───────── 그림 칸(SVG) ─────────
+const W = 1000, H = 560, HZ = 330, XL = 70, XR = 930;
+const PX = x => XL + x * (XR - XL);
+const f1 = v => v.toFixed(1);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const GLYPH = {
+  flag: '<path d="M-6 -11 H9 L5 -5 L9 1 H-6 Z" fill="#ff6b4a"/><path d="M-6 -12 V12" stroke="#1b2a4a" stroke-width="3" stroke-linecap="round"/>',
+  wind: '<path d="M-11 -6 H5 a4 4 0 1 0 -4 -4 M-11 1 H9 a4 4 0 1 1 -4 4 M-11 8 H1" fill="none" stroke="#3d8ff0" stroke-width="3" stroke-linecap="round"/>',
+  cup: '<path d="M-9 -5 H7 V3 a6 6 0 0 1 -6 6 H-3 a6 6 0 0 1 -6 -6 Z" fill="#22b08f"/><path d="M7 -2 h3 a3 3 0 0 1 0 6 h-3" fill="none" stroke="#22b08f" stroke-width="2.5"/><path d="M-4 -9 q2 -3 0 -5 M2 -9 q2 -3 0 -5" stroke="#8a94aa" stroke-width="2" fill="none" stroke-linecap="round"/>',
+  bolt: '<path d="M2 -12 L-7 2 H0 L-3 12 L8 -3 H1 Z" fill="#ffc233" stroke="#d99a00" stroke-width="1.5" stroke-linejoin="round"/>',
+  pump: '<rect x="-8" y="-11" width="12" height="21" rx="2" fill="#ff6b4a"/><rect x="-5" y="-8" width="6" height="5" fill="#fff"/><path d="M4 -6 h3 l3 4 v9 a2 2 0 0 1 -4 0 v-4" fill="none" stroke="#ff6b4a" stroke-width="2.5"/>',
+  park: '<text y="8" text-anchor="middle" style="font-size:22px;font-weight:900;fill:#3d8ff0;stroke:none">P</text>',
+};
+const RING = { flag: '#ff6b4a', wind: '#3d8ff0', cup: '#22b08f', bolt: '#d99a00', pump: '#ff6b4a', park: '#3d8ff0' };
+const GRADE_RING = { A: '#ffc233', B: '#b9c3d1', C: '#d0925e' };
+
+// 미리 그린 생성형 그림이 있는 여정(없으면 규칙 그림). 기획서: 보호자가 켜는 선택 확장, 장소 이름·좌표는 보내지 않는다
+export const DIARY_ART = {};
+export function journalSvg(j, { scene = null, stickers = [], plays = 0, art = null } = {}) {
+  const u = `jr${j.id}`, ph = (j.seed % 628) / 100;
+  const roadY = x => 448 + 16 * Math.sin(x * 6.6 + ph) - 8 * x;
+  const bandAtX = x => j.sky[Math.round(Math.min(1, Math.max(0, x)) * (j.sky.length - 1))];
+  const stops = k => j.sky.map(s => `<stop offset="${(s.x * 100).toFixed(1)}%" stop-color="${s[k]}"/>`).join('');
+  const grad = (id, k) => `<linearGradient id="${u}${id}" gradientUnits="userSpaceOnUse" x1="${XL}" x2="${XR}" y1="0" y2="0">${stops(k)}</linearGradient>`;
+  let rnd = j.seed || 1; const r = () => ((rnd = (rnd * 1664525 + 1013904223) >>> 0) / 4294967296);
+  const out = [];
+  out.push(`<svg class="dy-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(`${j.dateText} ${j.from}에서 ${j.to}까지의 그림일기`)}"><defs>${grad('z', 'zen')}${grad('h', 'hor')}${grad('g', 'ground')}`
+    + `<linearGradient id="${u}v" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset=".9" stop-color="#000"/></linearGradient>`
+    + `<mask id="${u}m"><rect width="${W}" height="${HZ + 10}" fill="url(#${u}v)"/></mask>`
+    + `<pattern id="${u}r" width="16" height="16" patternUnits="userSpaceOnUse" patternTransform="rotate(16)"><line x1="0" y1="2" x2="0" y2="11" stroke="#e9f3ff" stroke-width="2.2" stroke-linecap="round" opacity=".8"/></pattern></defs>`);
+  if (art) {
+    // 생성형 그림(개발 중에 tools/diary-art.mjs 지시서로 미리 그린 것). 구도는 규칙 그림과 같다: 길이 왼쪽 7% 출발 → 오른쪽 93% 도착
+    out.push(`<image href="${esc(art)}" width="${W}" height="${H}" preserveAspectRatio="xMidYMid slice"/>`);
+    for (const mk of j.marks.filter(m => m.id === 'start' || m.id === 'end')) {
+      const x = Math.min(W - 84, Math.max(84, PX(mk.x)));
+      out.push(`<text class="lab" x="${f1(x)}" y="${H - 36}" text-anchor="middle">${esc(mk.label)}</text>` + (mk.sub ? `<text class="sub" x="${f1(x)}" y="${H - 15}" text-anchor="middle">${esc(mk.sub)}</text>` : ''));
+    }
+  } else {
+  // 하늘: 지평선 색 위에 머리 위 색을 위에서 아래로 옅게 겹친다(시각 순서대로 왼쪽 → 오른쪽)
+  out.push(`<rect width="${W}" height="${HZ + 10}" fill="url(#${u}h)"/><rect width="${W}" height="${HZ + 10}" fill="url(#${u}z)" mask="url(#${u}m)"/>`);
+  // 별: 밤인 쪽에만
+  for (let i = 0; i < 46; i++) {
+    const sx = 10 + r() * 980, sy = 14 + r() * 230, b = bandAtX((sx - XL) / (XR - XL)).band, sz = 1.2 + r() * 1.6;
+    if (b === 'night' || b === 'glow') out.push(`<circle cx="${f1(sx)}" cy="${f1(sy)}" r="${f1(sz)}" fill="#fff8dc" opacity="${b === 'night' ? 0.9 : 0.45}"/>`);
+  }
+  // 해·달(그림 장식): 낮이 있으면 낮 가운데에 해, 밤이 있으면 밤 가운데에 달
+  const mid = list => (list.length ? (list[0].x + list.at(-1).x) / 2 : null);
+  const sunX = mid(j.sky.filter(s => s.band === 'day' || s.band === 'gold' || s.band === 'dawn'));
+  const moonX = mid(j.sky.filter(s => s.band === 'night'));
+  if (sunX !== null) out.push(`<circle cx="${f1(PX(sunX))}" cy="96" r="50" fill="#fff6c9" opacity=".35"/><circle cx="${f1(PX(sunX))}" cy="96" r="30" fill="#fff1b0"/>`);
+  if (moonX !== null) out.push(`<circle cx="${f1(PX(moonX))}" cy="84" r="25" fill="#f7f0c6"/><circle cx="${f1(PX(moonX) + 11)}" cy="77" r="22" fill="${bandAtX(moonX).zen}"/>`);
+  // 비 온 것 같은 구간(와이퍼): 구름 + 빗줄기 + 이름표
+  for (const s of j.rains) {
+    const a = PX(s.x1), b = PX(s.x2), night = bandAtX((s.x1 + s.x2) / 2).band === 'night';
+    out.push(`<rect x="${f1(a)}" y="40" width="${f1(b - a)}" height="${HZ - 30}" fill="${night ? '#1a2238' : '#8796ab'}" opacity=".28"/><rect x="${f1(a)}" y="70" width="${f1(b - a)}" height="${HZ - 60}" fill="url(#${u}r)"/>`);
+    for (let x = a, k = 0; x <= b; x += 58, k++) out.push(`<ellipse cx="${f1(x)}" cy="${62 + (k % 2) * 14}" rx="52" ry="26" fill="${night ? '#4a5576' : '#e3e8f0'}" opacity=".95"/>`);
+    // 이름표는 아이가 이 장면을 골랐을 때는 빼고(동그라미 이름표와 겹친다) 근거는 위 날씨 단서에 남긴다
+    if (scene !== 'rain') out.push(`<g transform="translate(${f1((a + b) / 2)} 128)"><rect x="-108" y="-17" width="216" height="32" rx="16" fill="#1b2a4a" opacity=".78"/><text class="tag" y="5" text-anchor="middle">와이퍼를 켠 구간</text></g>`);
+  }
+  // 땅: 먼 언덕 + 가까운 들판(시각에 따라 색이 바뀐다)
+  const hill = (base, amp, k) => { let p = `M0 ${H} L0 ${base}`; for (let x = 0; x <= W; x += 25) p += ` L${x} ${f1(base - amp * (0.5 + 0.5 * Math.sin(x / 85 + ph * k)))}`; return `${p} L${W} ${H} Z`; };
+  out.push(`<path d="${hill(HZ + 4, 34, 1)}" fill="url(#${u}g)" opacity=".55"/><path d="${hill(HZ + 34, 16, 2.3)}" fill="url(#${u}g)"/>`);
+  // 터널 언덕(굴)
+  for (const s of j.tunnels) {
+    const cx = PX((s.x1 + s.x2) / 2), w = Math.max(PX(s.x2) - PX(s.x1), 48), y = roadY((s.x1 + s.x2) / 2);
+    out.push(`<ellipse cx="${f1(cx)}" cy="${f1(y - 4)}" rx="${f1(w / 2 + 40)}" ry="70" fill="${mix(bandAtX((s.x1 + s.x2) / 2).ground, '#1d3b2a', 0.35)}"/>`);
+  }
+  // 길
+  let road = '';
+  for (let i = 0; i <= 50; i++) { const x = i / 50; road += `${i ? ' L' : 'M'}${f1(PX(x))} ${f1(roadY(x))}`; }
+  out.push(`<path d="${road}" fill="none" stroke="#f7f2e6" stroke-width="44" stroke-linecap="round"/><path d="${road}" fill="none" stroke="#626b7c" stroke-width="34" stroke-linecap="round"/><path d="${road}" fill="none" stroke="#fdf6dd" stroke-width="3" stroke-dasharray="16 14"/>`);
+  // 터널 입구(길이 굴 속으로 들어간다) + 이름
+  for (const s of j.tunnels) {
+    const cx = PX((s.x1 + s.x2) / 2), w = Math.max(PX(s.x2) - PX(s.x1), 48), y = roadY((s.x1 + s.x2) / 2);
+    out.push(`<path d="M${f1(cx - w / 2)} ${f1(y + 20)} L${f1(cx - w / 2)} ${f1(y - 14)} Q${f1(cx)} ${f1(y - 50)} ${f1(cx + w / 2)} ${f1(y - 14)} L${f1(cx + w / 2)} ${f1(y + 20)} Z" fill="#1d2233"/>`);
+    out.push(`<text class="lab" x="${f1(cx)}" y="${f1(y + 50)}" text-anchor="middle">터널</text>`);
+  }
+  // 우리 차(도착한 자리)
+  const cx = PX(1) - 74, cy = roadY(0.92) - 12;
+  out.push(`<g transform="translate(${f1(cx)} ${f1(cy)})"><rect x="-30" y="-10" width="60" height="20" rx="8" fill="#ff6b4a"/><path d="M-18 -10 L-11 -24 H11 L18 -10 Z" fill="#ff8f73"/><rect x="-9" y="-21" width="8" height="9" rx="2" fill="#e3effd"/><rect x="2" y="-21" width="8" height="9" rx="2" fill="#e3effd"/><circle cx="-17" cy="11" r="7" fill="#1b2a4a"/><circle cx="17" cy="11" r="7" fill="#1b2a4a"/></g>`);
+  // 사건 표지
+  for (const mk of j.marks) {
+    const x = PX(mk.x), y = roadY(mk.x), py = y - 54;
+    out.push(`<line x1="${f1(x)}" y1="${f1(py + 22)}" x2="${f1(x)}" y2="${f1(y - 8)}" stroke="#1b2a4a" stroke-width="2.5" opacity=".5"/>`
+      + `<g transform="translate(${f1(x)} ${f1(py)})"><circle r="23" fill="#fffdf7" stroke="${RING[mk.icon]}" stroke-width="4"/>${GLYPH[mk.icon]}</g>`
+      + `<text class="lab" x="${f1(x)}" y="${f1(y + 50)}" text-anchor="middle">${esc(mk.label)}</text>`
+      + (mk.sub ? `<text class="sub" x="${f1(x)}" y="${f1(y + 72)}" text-anchor="middle">${esc(mk.sub)}</text>` : ''));
+  }
+  }
+  // 아이가 고른 장면: 크레파스 동그라미
+  const sc = scene && j.scenes.find(s => s.id === scene);
+  if (sc) {
+    const x = PX(sc.x), y = sc.sky ? 96 : roadY(sc.x) - 40, ty = y - 74 < 22 ? y + 92 : y - 74;
+    out.push(`<ellipse cx="${f1(x)}" cy="${f1(y)}" rx="66" ry="58" fill="none" stroke="#ff6b4a" stroke-width="5" stroke-dasharray="11 7" stroke-linecap="round" transform="rotate(-8 ${f1(x)} ${f1(y)})"/>`
+      + `<g transform="translate(${f1(Math.min(W - 92, Math.max(92, x)))} ${f1(ty)})"><rect x="-86" y="-17" width="172" height="32" rx="16" fill="#ff6b4a"/><text class="tag" y="5" text-anchor="middle">남기고 싶은 장면</text></g>`);
+  }
+  // 놀이의 흔적: 공룡 스티커(대표 몇 장, 놀이에서 잡은 위치에 대응하는 일기 속 구간) · 도장
+  let prev = -1e9, alt = false;
+  stickers.forEach((s, i) => {
+    const seg = j.segs[s.seg], d = KINDS.get(s.kind);
+    if (!seg || !d) return;
+    const x = PX(seg.xm); alt = Math.abs(x - prev) < 100 ? !alt : false; prev = x;
+    const y = alt ? 196 : 262, rot = ((i * 37) % 17) - 8;
+    out.push(`<g transform="translate(${f1(x)} ${y}) rotate(${rot})"><circle r="47" cy="3" fill="#000" opacity=".16"/><circle r="47" fill="#fff"/><clipPath id="${u}c${i}"><circle r="40"/></clipPath>`
+      + `<image href="./assets/cards/v2/${d.art}.webp" x="-40" y="-40" width="80" height="80" preserveAspectRatio="xMidYMid slice" clip-path="url(#${u}c${i})"/>`
+      + `<circle r="41" fill="none" stroke="${GRADE_RING[s.grade]}" stroke-width="5"/><text class="sub" y="66" text-anchor="middle">${esc(d.short)}</text></g>`);
+  });
+  if (plays > 0) {
+    out.push(`<g transform="translate(902 78) rotate(-12)"><circle r="58" fill="#fffdf7" opacity=".92" stroke="#e04f2f" stroke-width="4"/><circle r="49" fill="none" stroke="#e04f2f" stroke-width="1.5" stroke-dasharray="3 4"/>`
+      + `<text class="stamp" y="-10" text-anchor="middle" style="font-size:16px">놀이 도장</text><text class="stamp" y="14" text-anchor="middle" style="font-size:19px;font-weight:900">지켰어요</text>`
+      + (plays > 1 ? `<text class="stamp" y="34" text-anchor="middle" style="font-size:13px">${plays}번</text>` : '') + '</g>');
+  }
+  out.push('</svg>');
+  return out.join('');
+}

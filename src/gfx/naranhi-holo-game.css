@@ -1,0 +1,55 @@
+/* 잠깐 놀이 판(시작 탑승권 · 멈춤 · 결과 · 실패 · 주행 잠금)을 나란히 다이어리 홀로그램 카드 톤으로 (2026-11-12 대표: "전체 톤앤매너를 맞춰야 한다").
+   card-hud.css(카드 문법 · 종이 티켓)는 그대로 두고 덮는다. 놀이 화면(v2 · ufo play.html)에서 이 파일 한 줄을 빼면 종이 티켓으로 돌아간다.
+   판 구조(탑승권 본문 | 절취선 | 그루터기 · 번호 규칙 타일 · 펀치 홈)는 유지하고, 종이 → 검은 홀로그램 카드 · 청록 → 무지개로 바꾼다. 계속 도는 애니메이션은 쓰지 않는다. */
+:root {
+  --cg-paper: #12141f; --cg-tk: #8fe9ff; --cg-tkline: rgba(242, 238, 227, .22); --cg-dark: #f2eee3;
+  --cg-line: rgba(183, 155, 255, .45);
+  --nh: linear-gradient(110deg, #ff8fd0, #ffe08a 24%, #8fe9ff 48%, #b79bff 72%, #ff8fd0);
+  --nh-text: #b9bfd3; --nh-pink: #ff8fd0;
+}
+.ov, .ov:not([hidden]) { background: rgba(7, 8, 13, .5); }
+/* 판 = 홀로그램 카드: 모서리 괄호(하늘색) · 위 무지개 띠 · 고정된 빛 한 줄 · 보라 가는 테 · 빛무리 */
+.sheet { color: var(--cg-dark); box-shadow: inset 0 0 0 1px rgba(183, 155, 255, .42), 0 0 2.6rem rgba(143, 233, 255, .1), 0 1.2rem 2.6rem rgba(0, 0, 0, .55);
+  background:
+    linear-gradient(var(--cg-tk), var(--cg-tk)) left .6rem top .75rem / 1.1rem 2px no-repeat, linear-gradient(var(--cg-tk), var(--cg-tk)) left .6rem top .75rem / 2px 1.1rem no-repeat,
+    linear-gradient(var(--cg-tk), var(--cg-tk)) right .6rem bottom .6rem / 1.1rem 2px no-repeat, linear-gradient(var(--cg-tk), var(--cg-tk)) right .6rem bottom .6rem / 2px 1.1rem no-repeat,
+    var(--nh) top / 100% .3rem no-repeat,
+    linear-gradient(115deg, transparent 34%, rgba(255, 255, 255, .035) 47%, rgba(143, 233, 255, .04) 51%, transparent 62%),
+    linear-gradient(165deg, #161a2a, #0d0e15 62%); }
+.sheet::before { color: var(--cg-tk); }
+.sheet p, .sheet li { color: var(--nh-text); } .sheet li b, .sheet p b { color: var(--nh-pink); }
+.tk-main h1 { background: var(--nh); -webkit-background-clip: text; background-clip: text; color: transparent; }
+/* 단추: 무지개 면에 검은 글자 / 보조는 무지개 테 */
+.btn, #again, .opt button.on, .picks button.on { background: var(--nh); color: #0d0e13; box-shadow: none; }
+.sheet .back-link, #retrySave, .opt button, .picks button { color: var(--cg-dark); background: linear-gradient(#12141f, #12141f) padding-box, var(--nh) border-box; border: 1.5px solid transparent; box-shadow: none; }
+.opt button.on, .picks button.on { border-color: transparent; }
+#startBack { background: none; border: 0; color: var(--nh-text); }
+/* 탑승권 */
+.rules li { background: linear-gradient(160deg, #181c2d, #10121c); box-shadow: inset 0 0 0 1px rgba(183, 155, 255, .3); }
+.rules b { background: var(--nh); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.rules span { color: var(--nh-text); }
+.tk-stub { background: linear-gradient(170deg, #121522, #0c0d14); }
+.tk-stub::before, .tk-stub::after { background: #0b0c12; box-shadow: inset 0 0 0 1px rgba(183, 155, 255, .35); }
+.reward { border-color: var(--nh-pink); color: var(--cg-dark); background: rgba(255, 143, 208, .06); }
+.reward small { color: var(--nh-pink); }
+.tk-stub .back-link { color: var(--nh-text); }
+/* 결과 · 시연 설정 */
+#resCards { background: linear-gradient(160deg, #151827, #0f111a); box-shadow: inset 0 0 0 1px rgba(183, 155, 255, .3); }
+#resStat, .sheet details { color: var(--nh-text); }
+.sheet details summary { color: #868ca4; }
+#demoGear, #gateDemo { background: #151827; color: var(--cg-dark); }
+/* ── 재질 3차: 탑승권 · 결과 판에 홀로그램 재질(naranhi.css 의 --nr-mat, 놀이 화면에도 불러온다) ── */
+.sheet { background: var(--nr-brk), var(--nh) top / 100% .3rem no-repeat, var(--nr-mat), var(--nr-base); box-shadow: var(--nr-edge); outline: 1px solid rgba(183, 155, 255, .3); outline-offset: -7px; }
+.rules li { background: var(--nr-glit), var(--nr-noise) 0 0 / 180px 180px, var(--nr-film), linear-gradient(160deg, #191d2f, #0f1019); }
+.tk-stub { background: var(--nr-glit), var(--nr-noise) 0 0 / 180px 180px, var(--nr-hatch), var(--nr-film), linear-gradient(170deg, #131624, #0b0c13); }
+#resCards { background: var(--nr-glit), var(--nr-noise) 0 0 / 180px 180px, var(--nr-film), linear-gradient(160deg, #161928, #0e1019); }
+.btn, #again, .opt button.on, .picks button.on { background: var(--nr-noise) 0 0 / 180px 180px, var(--nh); }
+/* ── 놀이 중 글자판(체력 · 길 · 점수 · 알림 · 손패 · 기술 · 멈춤): 같은 재질(반짝이 · 알갱이 · 무지개 막) + 밝은 가는 테. 빛줄은 넣지 않는다(놀이 중 다시 칠하지 않게) ── */
+.pill, #newCard, #pauseGame { background: var(--cg-brk), var(--nr-glit), var(--nr-noise) 0 0 / 180px 180px, var(--nr-film), rgba(12, 13, 20, .9); box-shadow: inset 0 0 0 1px rgba(207, 214, 255, .42), 0 .4rem 1.2rem rgba(0, 0, 0, .35); }
+.sk { background: var(--nr-glit), var(--nr-noise) 0 0 / 180px 180px, var(--nr-film), rgba(12, 13, 20, .9); box-shadow: inset 0 0 0 1px rgba(207, 214, 255, .42), 0 .3rem .9rem rgba(0, 0, 0, .3); }
+.sk .ico, .sk img { border-color: rgba(207, 214, 255, .7); }
+/* 기술이 준비되면: 금박 대신 무지개 박(빛줄이 지나가는 기존 움직임은 그대로) */
+.sk.ready { background: linear-gradient(100deg, transparent 30%, rgba(255, 255, 255, .6) 45%, transparent 60%) 100% 0 / 250% 100% no-repeat, var(--nh); color: #0d0e13;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .7), 0 0 0 .18rem rgba(183, 155, 255, .45), 0 0 1.3rem rgba(143, 233, 255, .45); }
+#progBar { background: var(--nh); }
+

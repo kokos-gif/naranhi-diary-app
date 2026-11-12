@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>나란히 다이어리</title>
+<link rel="icon" href="data:,">
+<!-- 새 첫 화면(2026-11-11): 카드가 주인공인 3D 무대. 화면 전체가 카드 유리 면의 인쇄(틀 · 꺾쇠 · 눈금 · 딱지 · 둥근 글자 도장 · 바코드)를 입는다.
+     옛 화면(index.html)은 그대로 있고, "그날의 기록"과 놀이는 옛 흐름으로 이어진다. 크기 기준은 1280×720(1rem = 16px). -->
+<style>
+  @font-face { font-family: "Pretendard"; font-weight: 400; font-display: swap; src: url("./vendor/fonts/Pretendard-Regular.woff2") format("woff2"); }
+  @font-face { font-family: "Pretendard"; font-weight: 700; font-display: swap; src: url("./vendor/fonts/Pretendard-Bold.woff2") format("woff2"); }
+  @font-face { font-family: "Pretendard"; font-weight: 900; font-display: swap; src: url("./vendor/fonts/Pretendard-Black.woff2") format("woff2"); }
+  html { font-size: min(calc(100vw / 80), calc(100vh / 45)); }
+  :root { --ink: #f2eee3; --ink2: #a9aec2; --line: rgba(242, 238, 227, .22); --gold: #d5bc83; --bg: #07080d; --tap: 3.6rem;
+    --holo: linear-gradient(110deg, #ff8fd0, #ffe08a 22%, #8fe9ff 46%, #b79bff 70%, #ff8fd0);
+    --grad: linear-gradient(100deg, #ff5fa2, #ff8a5c 36%, #ffd166 58%, #35d6c8);
+    --kr: "Pretendard", "Noto Sans KR", "Malgun Gothic", sans-serif; --geo: "Montserrat", "Pretendard", sans-serif; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); color: var(--ink); font-family: var(--kr); -webkit-user-select: none; user-select: none; }
+  button, a { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-decoration: none; touch-action: manipulation; }
+  @keyframes holo { to { background-position: 300% 0; } }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* ── 무대 바닥: 색 빛 두 덩이 + 망점 + 멀어지는 바닥 격자 + 날짜 숫자(윤곽만) */
+  #bg { position: fixed; inset: 0; overflow: hidden; transition: opacity .5s;
+    background: radial-gradient(60% 70% at 22% 62%, var(--glowA), transparent 70%), radial-gradient(50% 60% at 86% 12%, var(--glowB), transparent 70%),
+      radial-gradient(rgba(255, 255, 255, .09) .06rem, transparent .07rem) 0 0 / 1.1rem 1.1rem, radial-gradient(120% 90% at 40% 40%, #171927, #07080d 70%); }
+  body { --glowA: rgba(60, 170, 255, .22); --glowB: rgba(255, 110, 190, .14); }
+  body[data-mood="dusk"] { --glowA: rgba(200, 80, 200, .24); --glowB: rgba(255, 150, 90, .16); }
+  #bg .floor { position: absolute; left: -30%; right: -30%; bottom: -8rem; height: 26rem; transform: perspective(38rem) rotateX(64deg); transform-origin: 50% 100%;
+    background: repeating-linear-gradient(90deg, rgba(255, 255, 255, .1) 0 .06rem, transparent .06rem 4rem), repeating-linear-gradient(0deg, rgba(255, 255, 255, .1) 0 .06rem, transparent .06rem 4rem);
+    -webkit-mask: linear-gradient(transparent, #000 70%); mask: linear-gradient(transparent, #000 70%); }
+  #bgNum { position: absolute; left: 1.2rem; top: 3.2rem; font-size: 25rem; font-weight: 900; line-height: .8; letter-spacing: -.06em; color: transparent; -webkit-text-stroke: .07rem rgba(255, 255, 255, .09); white-space: nowrap; }
+  #stage { position: fixed; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; }
+
+  /* ── 화면 위 인쇄: 가는 틀 · 모서리 꺾쇠 · 눈금 · 세로 글줄 */
+  #hud { position: fixed; inset: 0; pointer-events: none; transition: opacity .45s; }
+  #hud button, #hud a { pointer-events: auto; }
+  body.diving #hud, body.diving #bg { opacity: 0; }
+  .frame { position: absolute; inset: 1rem; border: .06rem solid var(--line); border-radius: 1.1rem; }
+  .frame .c { position: absolute; width: 1.5rem; height: 1.5rem; border: .16rem solid var(--gold); }
+  .frame .tl { left: .7rem; top: .7rem; border-right: 0; border-bottom: 0; } .frame .tr { right: .7rem; top: .7rem; border-left: 0; border-bottom: 0; }
+  .frame .bl { left: .7rem; bottom: .7rem; border-right: 0; border-top: 0; } .frame .br { right: .7rem; bottom: .7rem; border-left: 0; border-top: 0; }
+  .frame .ruler { position: absolute; left: -.06rem; top: 5rem; bottom: 5rem; width: .9rem;
+    background: repeating-linear-gradient(0deg, var(--line) 0 .06rem, transparent .06rem 1rem) left / .45rem 100% no-repeat, repeating-linear-gradient(0deg, var(--ink2) 0 .06rem, transparent .06rem 5rem) left / .9rem 100% no-repeat; }
+  .frame .side { position: absolute; right: .55rem; top: 50%; writing-mode: vertical-rl; transform: translateY(-50%); font-family: var(--geo); font-weight: 700; font-size: .62rem; letter-spacing: .42em; color: var(--ink2); white-space: nowrap; }
+  .pill { display: inline-flex; align-items: center; gap: .5rem; padding: .34rem .9rem .3rem .7rem; border-radius: 999px; border: .07rem solid var(--ink); font-family: var(--geo); font-weight: 800; font-size: .66rem; letter-spacing: .26em; white-space: nowrap; }
+  .star { width: .78rem; height: .78rem; background: var(--holo); background-size: 300% 100%; animation: holo 6s linear infinite; clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%); }
+
+  /* ── 위 줄 */
+  .top { position: absolute; left: 2.9rem; right: 2.9rem; top: 2rem; display: flex; align-items: center; gap: 1.2rem; }
+  .top nav { display: flex; gap: .5rem; margin-left: 1.2rem; }
+  .tab { min-height: var(--tap); padding: 0 1.5rem; display: inline-flex; align-items: center; border-radius: 999px; font-weight: 700; font-size: 1.15rem; color: var(--ink2); border: .09rem solid transparent; }
+  .tab.on { color: var(--ink); font-weight: 900; border-color: transparent; background: linear-gradient(#0d0e13, #0d0e13) padding-box, var(--holo) border-box; background-size: 100% 100%, 300% 100%; animation: holo 8s linear infinite; }
+  .top .note { margin-left: auto; font-size: .68rem; letter-spacing: .12em; color: var(--ink2); padding: .3rem .8rem; border: .06rem solid var(--line); border-radius: 999px; }
+
+  /* ── 둥근 글자 도장(천천히 돈다) */
+  .ring { position: absolute; left: 39.5%; top: 4.9rem; width: 7rem; height: 7rem; }
+  .ring svg { width: 100%; height: 100%; animation: spin 46s linear infinite; }
+  .ring text { font-family: var(--geo); font-weight: 800; font-size: 9.4px; letter-spacing: 3.1px; fill: var(--ink); }
+  .ring circle { fill: none; stroke: var(--line); }
+  .ring .star { position: absolute; left: 50%; top: 50%; width: 1.9rem; height: 1.9rem; margin: -.95rem 0 0 -.95rem; }
+
+  /* ── 오른쪽 정보 판: 상자 없이 글자 · 가는 선 · 인쇄 요소만으로 */
+  .panel { position: absolute; right: 4.4rem; top: 6.3rem; width: 31rem; }
+  .route { margin: .8rem 0 0; font-weight: 800; font-size: 1.2rem; letter-spacing: .06em; color: var(--ink2); }
+  h1 { margin: .1rem 0 0 -.25rem; font-size: 5.6rem; font-weight: 900; line-height: .98; letter-spacing: -.055em; white-space: nowrap;
+    background: var(--holo); background-size: 300% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: holo 10s linear infinite; filter: drop-shadow(0 0 1.4rem rgba(143, 233, 255, .22)); }
+  .lead { margin: .5rem 0 0; font-size: 1.25rem; font-weight: 700; }
+  .upper { margin: .75rem 0 0; font-size: .95rem; font-weight: 800; color: var(--ink2); }
+  .upper.got { color: var(--ink); }
+  .upper.got::before { content: "★ "; color: #d5bc83; }
+  .facts { display: grid; grid-template-columns: repeat(3, 1fr); margin: .9rem 0 0; border-top: .06rem solid var(--line); }
+  .facts div { padding: .55rem .2rem .45rem .9rem; border-bottom: .06rem solid var(--line); border-left: .06rem solid var(--line); }
+  .facts div:nth-child(3n + 1) { border-left: 0; padding-left: 0; }
+  .facts dt { font-family: var(--geo); font-size: .66rem; font-weight: 800; letter-spacing: .26em; color: var(--ink2); }
+  .facts dd { margin: .2rem 0 0; font-size: 1.5rem; font-weight: 900; letter-spacing: -.02em; }
+  /* 오늘의 자리표(11/12) — 그림 · 칩 모양은 naranhi.css. 옆판이 한 화면(세로 45rem)에 들어오게 한 줄로 */
+  .p-seats { margin: .6rem 0 0; color: var(--ink); }
+  .p-seats .seat-map { width: 4.4rem; }
+  .p-seats p { flex-direction: row; align-items: center; flex-wrap: wrap; gap: .2rem .6rem; }
+  .p-seats small { font-size: .78rem; }
+  .strip { display: flex; align-items: center; gap: 1rem; margin-top: .5rem; }
+  .bars { width: 9rem; height: 2.2rem; opacity: .85; background: repeating-linear-gradient(90deg, var(--ink) 0 .1rem, transparent .1rem .24rem, var(--ink) .24rem .46rem, transparent .46rem .56rem, var(--ink) .56rem .62rem, transparent .62rem .86rem); }
+  .stars { display: flex; gap: .3rem; } .stars .star { width: 1.1rem; height: 1.1rem; }
+  .code { font-family: var(--geo); font-weight: 700; font-size: .66rem; letter-spacing: .2em; color: var(--ink2); flex: 1; }
+  .qr { width: 3.2rem; height: 3.2rem; background-size: cover; image-rendering: pixelated; }
+  .perf { margin-top: .5rem; border-top: .12rem dashed var(--line); }
+  .code { white-space: nowrap; }
+  /* 맞춤표(인쇄 정합 표시)와 색 띠 — 꾸밈일 뿐이고, 적힌 글자는 전부 그 여행 기록의 실제 값이다 */
+  .reg { width: 1.1rem; height: 1.1rem; border-radius: 50%; border: .06rem solid var(--ink2); flex: none;
+    background: linear-gradient(var(--ink2), var(--ink2)) center / 100% .06rem no-repeat, linear-gradient(var(--ink2), var(--ink2)) center / .06rem 100% no-repeat; }
+  .frame .reg { position: absolute; left: 50%; margin-left: -.55rem; background-color: var(--bg); } .frame .reg.t { top: -.58rem; } .frame .reg.b { bottom: -.58rem; }
+  .proof { position: absolute; left: 19rem; bottom: 2.3rem; display: flex; align-items: center; gap: .7rem; font-family: var(--geo); font-weight: 700; font-size: .62rem; letter-spacing: .24em; color: var(--ink2); white-space: nowrap; }
+  .proof .sw { display: flex; } .proof .sw i { width: .85rem; height: .85rem; }
+  .acts { display: grid; grid-template-columns: repeat(3, 1fr); gap: .7rem; margin-top: .9rem; }   /* 11/12: 2열 → 3열(옆판이 차량 화면 한 장에 들어오게) */
+  .acts .btn:not(.main) { padding: 0 .6rem; }
+  .btn { min-height: var(--tap); padding: 0 1.2rem; border-radius: .7rem; border: .09rem solid var(--line); font-weight: 800; font-size: 1.1rem; }
+  .btn.main { grid-column: 1 / -1; min-height: 4rem; display: flex; align-items: center; justify-content: center; gap: .9rem; font-size: 1.5rem; font-weight: 900; border: .14rem solid transparent;
+    background: linear-gradient(#0d0e13, #11121a) padding-box, var(--holo) border-box; background-size: 100% 100%, 300% 100%; animation: holo 5s linear infinite; box-shadow: 0 0 2.2rem -.4rem rgba(143, 233, 255, .45), inset 0 0 1.4rem rgba(183, 155, 255, .16); }
+  .btn.main small { font-size: .8rem; font-weight: 700; padding: .2rem .65rem; border-radius: 999px; border: .06rem solid var(--line); color: var(--ink2); }
+  .btn:active { transform: translateY(.06rem); }
+  button:focus-visible, a:focus-visible { outline: .15rem solid #8fe9ff; outline-offset: .2rem; }
+  button:disabled { cursor: default; opacity: .5; }
+
+  /* ── 아래 줄: 카드 넘기기 · 놀이 수집 */
+  .foot { position: absolute; left: 3rem; bottom: 2.1rem; display: flex; align-items: center; gap: .9rem; }
+  .nav { width: var(--tap); height: var(--tap); border-radius: 50%; border: .09rem solid var(--line); font-size: 1.3rem; font-weight: 900; }
+  #count { font-family: var(--geo); font-weight: 700; letter-spacing: .14em; color: var(--ink2); font-size: .9rem; } #count b { font-size: 2rem; font-weight: 900; color: var(--ink); letter-spacing: 0; }
+  .hint { font-size: .78rem; color: var(--ink2); letter-spacing: .04em; margin-left: .4rem; }
+  .dinos { display: flex; align-items: center; gap: .5rem; margin-left: 1.4rem; padding-left: 1.4rem; border-left: .06rem solid var(--line); }
+  .dinos span { font-family: var(--geo); font-weight: 800; font-size: .62rem; letter-spacing: .26em; color: var(--ink2); margin-right: .5rem; }
+  .dinos i { width: 3.1rem; height: 3.1rem; border-radius: 50%; padding: .09rem; background: var(--holo); background-size: 300% 100%; animation: holo 9s linear infinite; }
+  .dinos i b { display: block; width: 100%; height: 100%; border-radius: 50%; background: #11121a center / 84% no-repeat; }
+</style>
+<link rel="stylesheet" href="./src/gfx/naranhi.css">
+</head>
+<body>
+<div id="bg"><b id="bgNum"></b><i class="floor"></i></div>
+<canvas id="stage"></canvas>
+<div id="hud">
+  <div class="frame" aria-hidden="true"><i class="c tl"></i><i class="c tr"></i><i class="c bl"></i><i class="c br"></i><i class="ruler"></i><i class="reg t"></i><i class="reg b"></i><span class="side">나란히 다이어리 · 가족 앨범 · 이동 기록</span></div>
+  <div class="ring" aria-hidden="true"><svg viewBox="0 0 120 120"><defs><path id="rc" d="M60,60 m-45,0 a45,45 0 1,1 90,0 a45,45 0 1,1 -90,0"/></defs><circle cx="60" cy="60" r="56"/><circle cx="60" cy="60" r="34"/><text><textPath href="#rc" textLength="280">나란히 다이어리 · 하루를 한 장씩 · 2026 ·</textPath></text></svg><i class="star"></i></div>
+  <header class="top">
+    <span class="pill"><i class="nr-logo" aria-hidden="true"></i><span class="nr-mark">나란히 다이어리</span></span>
+    <nav aria-label="메뉴"><a class="tab on" href="./home.html" aria-current="page">오늘</a><a id="navDiary" class="tab" href="./index.html?shelf">앨범</a><a class="tab" href="./home/map.html">지도</a></nav>
+    <span class="note">시연용 가상 기록</span>
+  </header>
+  <section class="panel">
+    <span class="pill" id="pNo"></span>
+    <p class="route" id="pRoute"></p>
+    <h1 id="pTitle"></h1>
+    <p class="lead" id="pLead"></p>
+    <dl class="facts" id="pFacts"></dl>
+    <div class="seats-row p-seats" id="pSeats"></div>
+    <p class="upper" id="pUpper"></p>
+    <div class="strip" aria-hidden="true"><i class="bars" id="pBars"></i><span class="code" id="pCode"></span></div>
+    <div class="perf"></div>
+    <div class="acts">
+      <button id="btnDive" class="btn main" type="button">공룡 놀이<small>잠깐 놀이 · 주차 중 · 약 2분</small></button>
+      <button id="btnUfo" class="btn" type="button">UFO 놀이</button>
+      <button id="btnDiary" class="btn" type="button">일기 펼치기</button>
+      <button id="btnFlip" class="btn" type="button">이동 기록 보기</button>
+      <button id="btnReplay" class="btn" type="button" hidden>경로 다시 보기</button>
+      <button id="btnStyle" class="btn" type="button" style="grid-column: span 2" hidden>표지 꾸미기</button>
+    </div>
+  </section>
+  <footer class="foot"><button id="prev" class="nav" type="button" aria-label="이전 일기">〈</button><span id="count"></span><button id="next" class="nav" type="button" aria-label="다음 일기">〉</button>
+  </footer>
+  <div class="proof" aria-hidden="true"><span class="sw"><i style="background:#ff5fa2"></i><i style="background:#ff8a5c"></i><i style="background:#ffd166"></i><i style="background:#35d6c8"></i><i style="background:#8fe9ff"></i><i style="background:#b79bff"></i></span><i class="reg"></i><span id="pSerial"></span></div>
+</div>
+<script type="module" src="./home/home.js"></script>
+</body>
+</html>
