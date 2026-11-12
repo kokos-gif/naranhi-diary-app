@@ -1,7 +1,7 @@
 // 주행 기록 공급. 지금은 시연용 가상 기록 파일을 읽는다.
 // 게임과 화면은 여기서 정리한 기록만 받는다. 실차와 연결할 수 있는지는 아직 확인하지 않았다(V4 기준서 10절).
 // 한 여정 = 1구간(서울→평택) + 2구간(평택→대전). 기록 이름은 여정 글자 + 구간 번호(A1·A2·B1·B2).
-export const LOGS = { A1: './data/drive-log-A1.json', A2: './data/drive-log-A2.json', B1: './data/drive-log-B1.json', B2: './data/drive-log-B2.json' };
+export const LOGS = { A1: './data/drive-log-A1.json', A2: './data/drive-log-A2.json', B1: './data/drive-log-B1.json', B2: './data/drive-log-B2.json', C1: './data/drive-log-C1.json' };
 
 // 파일이 아니라 코드로 만드는 시연 여정. G1 = 서울 → 강릉: 완성 카드 시안(lab/city-card2)의 강릉 가상 구간을 그대로 읽는다.
 // 그래서 카드 뒷면 · 그림일기 · 놀이가 같은 날짜 · 같은 길 · 같은 사건을 본다. 평택 기록에 강릉 그림을 붙이지 않는다.
@@ -44,6 +44,14 @@ async function withPassage(log) {
     log.passage = m.passage(log, regions);
   } catch { regionsP = null; }
   return log;
+}
+// 일기 지도(11/12 대표: 그림 대신 실제로 지나온 길): 지나온 길과 같은 경계 자료(시군구)를 그대로 쓴다. 못 읽으면 null → 일기는 길만 그린다
+export async function koreaRegions() {
+  try {
+    regionsP ??= Promise.all([import('./passage.js'), fetch(new URL('../lab/korea-map/data/kr-municipalities-2018-topo.json', import.meta.url)).then(r => (r.ok ? r.json() : Promise.reject(new Error(r.status))))])
+      .then(([m, topo]) => ({ m, regions: m.decodeRegions(topo) }));
+    return (await regionsP).regions;
+  } catch { regionsP = null; return null; }
 }
 
 // 함께 탄 자리(11/12 대표 D1 승인 · src/proof.js): 좌석 착석 신호로 몇 자리에 앉았는지만 담는다. 누구인지는 담지 않는다.

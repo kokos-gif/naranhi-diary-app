@@ -1,0 +1,50 @@
+/* 일기 한 장(11/12 대표). 앱 기본 룩(어두운 바탕 · 홀로 포인트 · Pretendard)은 그대로 두고,
+   ① 머리의 정보 칩(날씨 단서 · 좌석)을 걷고 ② 그림 대신 실제 길 지도 ③ 줄 나열 대신 일기 글 ④ 놀이 칸을 읽히게 고친다.
+   #diary 안에만 건다. */
+#diary .dy-clues, #diary .dy-seats { display: none !important; }
+
+/* 배치: 왼쪽 = 지도 · 남기고 싶은 장면 · 놀이(지도에서 고르고 이 길로 논다), 오른쪽 = 일기 글 한 편 */
+#diary .dy-body { grid-template-columns: 1.5fr 1fr; gap: 1.6rem; }
+#diary .dy-side { display: contents; }
+#diary .dy-pic { grid-column: 1; grid-row: 1; background: #0b0d14; }
+#diary .dy-kid { grid-column: 1; grid-row: 2; }
+#diary .dy-play { grid-column: 1; grid-row: 3; }
+#diary .dy-note { grid-column: 2; grid-row: 1 / span 3; align-self: start; }
+#diary .dy-pic svg { display: block; width: 100%; height: auto; }
+
+/* 일기 글: 줄 공책 무늬를 빼고 문단으로 */
+#diary .dy-lines { background-image: none !important; font-size: 1.12rem; font-weight: 500; line-height: 1.9; color: var(--ink); }
+#diary .dy-lines p { margin: 0 0 .9rem; }
+#diary .dy-lines p:last-child { margin-bottom: 0; }
+
+/* 도착한 뒤, 이 길로 놀기: 검은 글자가 어두운 바탕에 묻히던 것을 고친다. 한 줄 = 이름 · 이 길과 어떻게 이어지는지 · 시간 */
+#diary .dy-play { margin-top: .4rem; padding: 1rem 0 0 !important; background: none !important; border: 0 !important; border-top: .06rem solid var(--line) !important; border-radius: 0; box-shadow: none !important; color: var(--ink) !important; }
+#diary .dy-play-h { margin: 0 0 .6rem; color: var(--ink) !important; font-size: 1rem; font-weight: 900; }
+#diary .dy-play-h small { display: block; margin: .2rem 0 0; color: var(--ink-2) !important; font-size: .8rem; font-weight: 700; }
+#diary .dy-plays { display: grid; grid-template-columns: 1fr; gap: .5rem; }
+#diary .dy-act { display: grid; grid-template-columns: 1fr auto; align-items: center; column-gap: 1rem; min-height: 0; padding: .75rem 1rem; text-align: left; background: #141726 !important; color: var(--ink) !important; border: .06rem solid rgba(207, 214, 255, .28) !important; border-radius: .8rem; box-shadow: none !important; }
+#diary .dy-act b { font-size: 1.05rem; font-weight: 900; }
+#diary .dy-act span { grid-column: 1; color: var(--ink-2); font-size: .86rem; font-weight: 700; }
+#diary .dy-act small { grid-column: 2; grid-row: 1 / span 2; color: var(--ink-2) !important; font-size: .8rem; font-weight: 700; }
+#diary .dy-act:not(:disabled):hover { border-color: rgba(207, 214, 255, .7) !important; }
+#diary .dy-act:disabled { opacity: .45; }
+
+@media (max-width: 900px) {
+  #diary .dy-body { grid-template-columns: 1fr; }
+  #diary .dy-pic, #diary .dy-kid, #diary .dy-play, #diary .dy-note { grid-column: 1; grid-row: auto; }
+}
+
+/* 차가 찍은 날씨 카드(11/12 대표: 날씨도 수집 요소). 일기 글 아래에 그 여행의 날씨 카드가 저절로 붙는다. 누르면 3D 카드 */
+#diary .dy-wx { margin-top: 1.2rem; padding-top: 1rem; border-top: .06rem solid var(--line); }
+#diary .dy-wx:empty { display: none; }
+#diary .dy-wx-h { display: block; margin-bottom: .7rem; font-size: 1rem; font-weight: 900; color: var(--ink); }
+#diary .dy-wx-h small { display: block; margin-top: .2rem; font-size: .76rem; font-weight: 700; color: var(--ink-2); }
+#diary .dy-wx-row { display: flex; flex-wrap: wrap; gap: .9rem; }
+.wx-card { display: flex; flex-direction: column; gap: .32rem; width: 7.4rem; color: var(--ink); text-decoration: none; }
+.wx-card .wx-img { display: block; aspect-ratio: 93 / 133; border-radius: .6rem; overflow: hidden; background: #141726; border: .2rem solid #dfe2ee; box-shadow: 0 .5rem 1.2rem rgba(0, 0, 0, .45); transition: transform .2s; }
+.wx-card .wx-img[data-sky="sunset"] { border-color: #f4e2d6; } .wx-card .wx-img[data-sky="dawn"] { border-color: #e6e2f4; } .wx-card .wx-img[data-sky="night"] { border-color: #3a4462; }
+.wx-card:hover .wx-img, .wx-card:focus-visible .wx-img { transform: translateY(-.25rem) rotate(-1.5deg); }
+.wx-card img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.wx-card b { font-size: .98rem; font-weight: 900; }
+.wx-card b em { font-style: normal; font-size: .8rem; font-weight: 700; color: var(--ink-2); }
+.wx-card small { font-size: .72rem; font-weight: 700; line-height: 1.35; color: var(--ink-2); }

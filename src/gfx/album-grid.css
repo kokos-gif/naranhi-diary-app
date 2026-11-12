@@ -79,3 +79,16 @@
 #shelf .cv-facts i:first-child { padding-left: 0; border-left: 0; }
 
 @media (prefers-reduced-motion: reduce) { #shelf .tab.on, #shelf h1 { animation: none; } }
+
+/* ── 11/12 대표("AI 느낌 · 글씨가 잘 안 보인다"): 첫 화면과 같은 이름 자리 · 밑줄 탭 · 장식 걷기 · 표지 글자 키우기 */
+#shelf .brand { display: inline-flex; align-items: center; min-height: var(--tap); color: var(--ink); text-decoration: none; }
+#shelf .brand-word { font-size: 1.75rem; font-weight: 900; letter-spacing: -.03em; white-space: nowrap; }
+#shelf .brand-logo { display: block; height: 2.8rem; width: auto; }
+#shelf .al-top nav { margin-left: 2rem; }
+#shelf .tab.on { background: none; animation: none; border: 0; border-radius: 0; box-shadow: inset 0 -.16rem 0 var(--ink); }
+#shelf .al-frame .side, #shelf .al-frame .ruler, #shelf .al-frame .c { display: none !important; }
+#shelf .cv-pic { background: #0b0d14; }
+#shelf .cv-pic::after { background: none; }
+#shelf .cv-code { font-family: inherit; font-size: .95rem; font-weight: 800; letter-spacing: 0; color: #cfd3e1; }
+#shelf .cv-date small { color: #cfd3e1; }
+#shelf .cv-facts i { color: #e6e8f0; }

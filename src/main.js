@@ -1,5 +1,5 @@
 // 화면 흐름(기록 → 게임 → 결과·카드), 입력, 효과음, HUD, 정차 잠금, 개발 확인 표(?qa).
-import { loadLog } from './source.js';
+import { loadLog, koreaRegions, hasLog } from './source.js';
 import { buildLevel, MODES, clockOf } from './level.js';
 import { Game } from './game.js';
 import { Stage } from './scene.js';
@@ -12,9 +12,10 @@ import { loadModels } from './models.js';
 import { sfx, setMusic, stopMusic } from './fx.js';
 import { dinobookHtml, DINOS, GRADES, loadGrades, gradesState } from './dinobook.js';
 import { openActivities, playHref } from './activities.js';   // 잠깐 놀이 목록(구조 지침 6절): 일기 · 이동 상세의 놀이 단추를 여기서 만든다
-import { journalOf, journalSvg, diaryOf, saveScene, compareLine, tripMin, spanKo } from './journal.js';
+import { journalOf, journalSvg, diaryOf, saveScene, compareLine, tripMin, spanKo, diaryStory, routeMapSvg } from './journal.js';
 import { chips, seatsSvg, seatCount } from './proof.js';
 import { tripIds } from './trips.js';   // 근거 칩 · 오늘의 자리표(11/12 "차가 기록한다")
+import { weatherCards, weatherHref, paintWeather } from './weather.js';   // 날씨 카드(11/12 대표): 그 여행에서 차가 겪은 날씨마다 한 장이 일기에 저절로 붙는다
 
 const $ = id => document.getElementById(id);
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -43,6 +44,7 @@ async function openShelf() {
   const sid = session;
   const plays = loadPlays();
   const logs = await Promise.all(SHELF.map(id => loadLog(id).catch(() => null)));
+  const regions = await koreaRegions();   // 표지 = 일기와 같은 실제 길 그림(11/12 대표). 경계를 못 읽으면 길만
   if (sid !== session) return;
   // 11/12 앨범 개편: 일기마다 세로 표지 카드 한 장(모양은 src/gfx/album-grid.css).
   // 표지 그림 = 일기 화면(#dyPic)과 같은 그림(아이가 고른 장면 · 공룡 스티커 포함)을 표지 크기로 잘라 쓴다. 글자는 그림 위가 아니라 아래 검은 띠에만
@@ -57,9 +59,9 @@ async function openShelf() {
     const pick = dy.scene ? j.scenes.find(s => s.id === dy.scene)?.label : null;
     const code = pick ? `<i class="cv-pick">고른 장면 · ${pick}</i>` : `<i>일기 ${String(i + 1).padStart(2, '0')}</i>`;
     const tail = n > 0 ? `<em class="cv-stamp"><i class="cv-star" aria-hidden="true"></i>놀이 도장${n > 1 ? ` ${n}` : ''}</em>` : `<i>${j.dateText.slice(0, 4)}년</i>`;
-    const facts = [`${lg.start} 출발`, `도착까지 ${spanKo(tripMin(lg))}`, `${lg.totalKm.toFixed(0)}km`];
+    const facts = [`${lg.start} 출발`, `${lg.totalKm.toFixed(0)}km`];   // 11/12 대표: 표지 글자를 줄이고 크게(걸린 시간은 일기 안에)
     return `<button type="button" class="cv" data-trip="${id}" aria-label="${j.dateText} ${lg.from}에서 ${lg.to}까지 그림일기 펼치기">
-      <span class="cv-pic">${coverSvg(j, dy)}</span>
+      <span class="cv-pic">${routeMapSvg(lg, j, { scene: dy.scene, stickers: dy.stickers, regions, w: 1000, h: 820, cover: true })}</span>
       <span class="cv-band"><span class="cv-code">${code}${tail}</span>
         <b class="cv-date">${mo} ${d}<small>${dow}</small></b>
         <span class="cv-route">${lg.from} → ${lg.to}</span>
@@ -85,6 +87,13 @@ async function diaryFail(id, err) {
 const tryDiary = id => openDiary(id).catch(err => diaryFail(id, err));
 // 잠깐 놀이 단추(일기 · 이동 상세 공통). 차가 주차(P)가 아니면 누를 수 없다. 2구간(개발 확인)의 공룡은 옛 놀이 그대로
 const playButtons = () => openActivities(QA).map(a => `<button type="button" class="secondary dy-act" data-play="${a.id}"${sig.gear !== 'P' ? ' disabled' : ''}>${a.name}<small>주차 중 · ${a.id === 'dino' && !isNewPlay() ? '3분' : a.time}</small></button>`).join('');
+// 일기의 놀이 칸(11/12 대표: "뜬금없이 왜 있나"): 놀이마다 이 길과 어떻게 이어지는지 한 줄로. 판은 도착한 뒤 오늘 달린 길에서 만들어진다
+const PLAY_WHY = {
+  dino: j => `오늘 달린 ${j.km}km 길 위로 공룡이 나타나요`,
+  ufo: j => `이 길을 따라 날아오는 UFO에게서 차를 지켜요`,
+  mem: j => `${j.to} 여행 카드로 짝을 찾아요`,
+};
+const routePlays = j => openActivities(QA).map(a => `<button type="button" class="dy-act" data-play="${a.id}"${sig.gear !== 'P' ? ' disabled' : ''}><b>${a.name}</b><span>${(PLAY_WHY[a.id] ?? (() => a.desc))(j)}</span><small>${a.id === 'dino' && !isNewPlay() ? '3분' : a.time}</small></button>`).join('');
 // 표지 그림: 일기 그림(journalSvg)을 5:7 표지에 꽉 차게 가운데를 잘라 쓴다. 그림 속 글자는 CSS 로 숨기고,
 // 그림 정의 id(jr…)는 일기 화면 그림과 겹치지 않게 cv… 로 바꾼다(같은 id 가 두 번 있으면 숨은 쪽 정의를 집어 그림이 깨질 수 있다)
 const coverSvg = (j, dy) => journalSvg(j, { scene: dy.scene, stickers: dy.stickers })
@@ -117,15 +126,20 @@ async function renderDiary() {
   $('dyDate').textContent = j.dateText;
   $('shelfHome').href = `./home.html?trip=${id}`;
   $('dyRoute').textContent = `${j.from} → ${j.to} · ${j.km}km`;
-  $('dySeats').innerHTML = j.seats ? `${seatsSvg(j.seats, 'dy')}<p><b>함께 탄 자리 ${seatCount(j.seats)}</b><small>${j.seats.length}자리 중 · 누구인지는 적지 않아요</small>${chips('car')}</p>`
-    : diaryLog.synthetic ? '' : '<p><b>함께 탄 자리</b><small>차에서 받지 못했어요</small></p>';   // 실제 기록의 좌석 누락은 지어 채우지 않는다(코덱스 C4)
-  $('dyClues').innerHTML = j.clues.map(c => `<li><b>${c.text}</b>${chips(c.src)}</li>`).join('');
-  $('dyPic').innerHTML = journalSvg(j, { scene: kid?.id, stickers: dy.stickers, plays });
-  $('dyText').innerHTML = j.lines.map(l => `<p>${l.s}${chips(l.src)}</p>`).join('')
-    + (dy.stickers.length ? `<p class="kid">공룡 스티커 ${dy.stickers.length}장</p>` : '');
+  // 11/12 대표: 정보 나열을 걷어 낸다 — 좌석 · 날씨 단서 칩은 머리에서 빼고 일기 글 속 한 문장으로(근거 칩은 「이동 상세」에 남는다)
+  $('dySeats').innerHTML = ''; $('dyClues').innerHTML = '';
+  const regions = await koreaRegions();   // 실제 지나온 길을 그릴 경계 자료(못 읽으면 길만)
+  if (sid !== session || logId() !== id) return;
+  $('dyPic').innerHTML = routeMapSvg(diaryLog, j, { scene: kid?.id, stickers: dy.stickers, plays, regions });
+  $('dyText').innerHTML = diaryStory(diaryLog, j, { scene: kid?.id, stickers: dy.stickers, plays }).map(p => `<p>${p}</p>`).join('');
+  // 차가 찍은 날씨 카드: 맑다가 비가 오면 두 장. 누르면 3D 카드로(돌아오기 = 이 일기)
+  const wx = weatherCards(diaryLog);
+  $('dyWx').innerHTML = wx.length ? `<b class="dy-wx-h">차가 찍은 날씨 카드 ${wx.length}장<small>와이퍼 · 안개등 · 시각으로 고른 날씨 · 맑음은 비 · 안개 신호가 없던 때</small></b><div class="dy-wx-row">${wx.map(c =>
+    `<a class="wx-card" href="${weatherHref('./', c.w, c.sky, `&from=diary&trip=${encodeURIComponent(id)}`)}" title="3D 날씨 카드로 보기"><span class="wx-img" data-wx="${c.w}" data-sky="${c.sky}"></span><b>${c.ko} <em>${c.skyKo}</em></b><small>${c.at}부터 · ${c.why}</small></a>`).join('')}</div>` : '';
+  paintWeather($('dyWx'), 240);
   $('dyAsk').textContent = '남기고 싶은 장면';
   $('dyScenes').innerHTML = j.scenes.map(s => `<button type="button" class="dy-scene${s.id === kid?.id ? ' on' : ''}" aria-pressed="${s.id === kid?.id}" data-scene="${s.id}">${s.label}</button>`).join('');
-  $('dyPlays').innerHTML = playButtons();
+  $('dyPlays').innerHTML = routePlays(j);
   // 같은 길, 다른 날: 같은 출발지·도착지의 다른 일기(지금 보관함에 있는 것 중)
   const others = (await Promise.all(SHELF.filter(o => o !== id).map(o => loadLog(o).catch(() => null)))).filter(o => o && o.from === diaryLog.from && o.to === diaryLog.to);
   if (sid !== session || logId() !== id) return;   // 그사이 다른 화면을 열었으면 그리지 않는다
@@ -658,7 +672,7 @@ for (const id of ['recBack', 'recToDiary']) $(id).addEventListener('click', () =
 // ?diary=A1: 놀이(v2)에서 "그림일기로 돌아가기"를 누르면 같은 일기로 돌아온다
 const startDiary = new URLSearchParams(location.search).get('diary');
 const startTrip = new URLSearchParams(location.search).get('trip');
-const validTrip = id => /^([AB][12]|G1)$/.test(id ?? '');
+const validTrip = id => hasLog(id ?? '');   // 기록 공급(src/source.js)에 있는 여정이면 연다(11/12: C1 평택 → 구미 추가 — 옛 정규식은 A · B · G 만 받았다)
 const initialTrip = validTrip(startDiary) ? startDiary : validTrip(startTrip) ? startTrip : 'A1';
 journey = initialTrip[0]; leg = Number(initialTrip[1]);
 $('shelfHome').href = `./home.html?trip=${initialTrip}`;

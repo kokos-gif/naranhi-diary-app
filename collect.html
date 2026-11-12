@@ -60,7 +60,7 @@
   .s-head { display: flex; align-items: flex-start; justify-content: space-between; }
   .s-head small { font-family: var(--geo); font-weight: 800; font-size: .64rem; letter-spacing: .28em; color: var(--ink2); }
   .s-head h2 { margin: .25rem 0 0; font-size: 1.6rem; font-weight: 900; letter-spacing: -.02em; }
-  .s-head .no { font-style: normal; font-family: var(--geo); font-weight: 900; font-size: 2.6rem; line-height: .9; color: transparent; -webkit-text-stroke: .06rem rgba(207, 214, 255, .4); }
+  .s-head .no { font-style: normal; font-family: var(--geo); font-weight: 900; font-size: 2.6rem; line-height: .9; color: #10121b; -webkit-text-stroke: .12rem rgba(207, 214, 255, .4); paint-order: stroke fill; }   /* 11/12: 획이 겹치는 글자(5 등)의 안쪽 윤곽이 비치던 것 — 바깥 획만 보이게 속을 채운다 */
   .stage { flex: 1; min-height: 0; display: grid; place-items: center; perspective: 42rem; }
   .s-count { display: flex; align-items: baseline; gap: .45rem; padding-top: .7rem; border-top: .06rem solid var(--line); }
   .s-count b { font-size: 2.6rem; font-weight: 900; letter-spacing: -.03em; line-height: 1; }
@@ -177,19 +177,77 @@
   .hc.na small { text-align: center; padding: 0 .2rem; }
   /* 밝은 카드 그림 위 장수(×N): 흰 글자에 어두운 바탕을 깔아 대비 4.5:1 이상(전역 --ink 는 그대로) */
   .dex-grid .hc .n { padding: 0 .35rem; border-radius: .5rem; background: rgba(13, 14, 19, .86); text-shadow: none; line-height: 1.3; }
+
+  /* ── 카드 전부 펼치기(11/12 대표: "꽉 차 있게 — 금 · 은 · 동 + 3D"). 줄 = 금 · 은 · 동, 칸 = 종류. 아직인 카드는 그림만 옅게 */
+  .deck-stage { display: block; perspective: none; padding: .2rem 0 .6rem; }
+  .deck { display: grid; width: 100%; height: 100%; gap: .4rem .35rem; align-items: center; justify-items: center; grid-template-rows: repeat(3, minmax(0, 1fr)); }
+  .deck.d6 { grid-template-columns: 1.4rem repeat(6, minmax(0, 1fr)); }
+  .deck.d7 { grid-template-columns: 1.4rem repeat(7, minmax(0, 1fr)); }
+  .deck.d2 { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: minmax(0, 1fr); gap: .9rem; }
+  .deck .gl { font-size: .95rem; font-weight: 900; color: var(--ink); }
+  .mc { position: relative; height: 100%; max-width: 100%; aspect-ratio: 5 / 7; border-radius: .5rem; }
+  .mc.dino { overflow: hidden; border: .2rem solid #e2a978; background: #1b1f31; }
+  .mc.dino.gB { border-color: #e4ebf4; } .mc.dino.gA { border-color: #f2c94c; box-shadow: 0 0 .7rem rgba(242, 201, 76, .45); }
+  .mc.dino img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .mc.dino b { position: absolute; left: 0; right: 0; bottom: 0; padding: .05rem 0 .1rem; text-align: center; font-size: .72rem; font-weight: 900; color: #fff; background: rgba(13, 14, 19, .78); }
+  .mc .n { position: absolute; right: .15rem; top: .15rem; z-index: 3; padding: 0 .3rem; border-radius: .4rem; font-size: .78rem; font-weight: 900; line-height: 1.35; color: #fff; background: rgba(13, 14, 19, .86); }
+  .mc.ufo .hc { width: 100%; height: 100%; border-width: .2rem; border-radius: .5rem; }
+  .mc.ufo .hc.none { filter: none; opacity: 1; }
+  .mc.ufo .hc b { font-size: .72rem; padding: .05rem 0 .1rem; }
+  .mc.ufo .hc em { width: 1.05rem; height: 1.05rem; font-size: .66rem; left: .12rem; top: .12rem; }
+  .mc.ufo .hc .n { display: none; }   /* 장수는 바깥 .mc 의 .n 하나로 */
+  .mc.na { border: .08rem dashed rgba(242, 238, 227, .2); }
+  .mc.city { height: 100%; aspect-ratio: 5 / 7; border-radius: .8rem; overflow: hidden; }
+  .mc.city .face.city { position: absolute; inset: 0; border-radius: inherit; }
+  .mc.city .face.city strong { font-size: 2.3rem; }
+  /* 11/12 대표("모두 제 색으로"): 아직인 카드도 옅게 하지 않는다. 모은 카드만 장수(×N) 딱지가 붙는 것으로 가른다 */
+  .mc.yet { opacity: 1; filter: none; }
+  .slot.is-empty .deck-stage { padding-bottom: .3rem; }
+  /* 첫 화면 · 앨범과 같은 위 줄(11/12 대표: AI 느낌 · 이름이 작다) */
+  .brand { display: inline-flex; align-items: center; min-height: var(--tap); color: var(--ink); text-decoration: none; }
+  .brand-word { font-size: 1.75rem; font-weight: 900; letter-spacing: -.03em; white-space: nowrap; }
+  .brand-logo { display: block; height: 2.8rem; width: auto; }
+  .tab.on { background: none; animation: none; border: 0; border-radius: 0; box-shadow: inset 0 -.16rem 0 var(--ink); }
+  .frame .side, .frame .ruler, .frame .reg, .frame .c, .eng { display: none !important; }
+  /* 11/12 대표: 날씨 · 맛집 칸을 더해 다섯 칸. 한 화면에 셋(전과 같은 너비), 나머지는 옆으로 밀어서 */
+  .slots { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: calc((100% - 2.8rem) / 3); overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scrollbar-width: thin; scrollbar-color: rgba(207, 214, 255, .3) transparent; padding-bottom: .4rem; }
+  .slot { scroll-snap-align: start; }
+  .go-row { display: flex; flex-wrap: wrap; gap: .35rem; margin-top: .5rem; }
+  .go-row button { font: inherit; font-size: .82rem; font-weight: 800; color: var(--ink); background: rgba(20, 23, 38, .8); border: .06rem solid rgba(207, 214, 255, .3); border-radius: 999px; padding: .3rem .8rem; cursor: pointer; }
+  .go-row button:hover { border-color: rgba(207, 214, 255, .7); }
+  /* 도시 9 · 관광지 7(11/12): 3 × 3 작은 카드 */
+  .deck.d9 { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: repeat(3, minmax(0, 1fr)); gap: .5rem; }
+  .mc.city.mini { width: 100%; height: 100%; aspect-ratio: auto; display: block; color: var(--ink); text-decoration: none; }
+  .mc.city.mini .face.city { padding: .35rem .4rem; justify-content: center; }
+  .mc.city.mini .face.city::after { inset: .2rem; }
+  .mc.city.mini .face.city strong { margin-top: .15rem; font-size: 1.05rem; }
+  .mc.city.mini .ser { font-size: .42rem; margin: 0; } .mc.city.mini .en { font-size: .42rem; letter-spacing: .18em; margin-top: .15rem; }
+  .mc.city.mini .meta { font-size: .5rem; margin-top: .15rem; }
+  .mc.city.mini:not(.has) { opacity: .62; } .mc.city.mini:hover, .mc.city.mini:focus-visible { outline: .14rem solid #8fe9ff; opacity: 1; }
+  .deck.d4 { grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); gap: .7rem .55rem; }
+  .mc.wx, .mc.food { display: block; overflow: hidden; color: var(--ink); text-decoration: none; background: #141726; border: .16rem solid #dfe2ee; }
+  .mc.food { border-color: #2b2e3d; background: #050609; } .mc.food:hover, .mc.food:focus-visible { border-color: #cdb8ff; }   /* 11/12: 검정 + 홀로 3D 카드 */
+  .mc.wx .wx-img { position: absolute; inset: 0; }
+  .mc.wx img, .mc.food canvas { display: block; width: 100%; height: 100%; object-fit: cover; }
+  /* 맛집 3D 카드: 카드 비율 그대로(자르지 않음) · 이름은 그림 안에 있어 아래 띠는 화면낭독기용으로만 */
+  #foodDeck .mc.food, #festDeck .mc.food { width: 100%; height: auto; max-height: 100%; aspect-ratio: 93 / 133; }
+  #foodDeck .mc.food b, #festDeck .mc.food b { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .mc.wx b, .mc.food b { position: absolute; left: 0; right: 0; bottom: 0; z-index: 2; padding: .08rem 0 .12rem; text-align: center; font-size: .72rem; font-weight: 900; color: #fff; background: rgba(13, 14, 19, .8); }
+  .mc.wx:hover, .mc.wx:focus-visible { border-color: #8fe9ff; }
 </style>
 </head>
 <body>
 <div id="bg"><b id="bgWord">COLLECT</b></div>
 <div class="frame" aria-hidden="true"><i class="c tl"></i><i class="c tr"></i><i class="c bl"></i><i class="c br"></i><i class="ruler"></i><i class="reg t"></i><i class="reg b"></i><span class="side">나란히 다이어리 · 수집함 · 카드 세 종류</span></div>
 <header class="top">
-  <span class="pill"><i class="nr-logo" aria-hidden="true"></i>나란히 다이어리</span>
+  <a class="brand" href="./home.html" data-brand><span class="brand-word">나란히 다이어리</span></a><!-- 첫 화면 · 앨범과 같은 이름 자리(로고 PNG = src/brand.js) -->
   <nav aria-label="메뉴"><a class="tab" href="./home.html">지도</a><a class="tab" href="./index.html?shelf">앨범</a><a class="tab on" aria-current="page">수집함</a></nav>
   <span class="note">시연용 가상 기록</span>
 </header>
 <section class="head">
   <h1>수집함</h1>
-  <p class="lead">놀이로 모은 세 종류의 카드</p>
+  <p class="lead">여행과 놀이로 모은 일곱 종류의 카드 · 옆으로 밀어 보기</p>
+  <nav class="go-row" aria-label="카드 종류로 가기"><button type="button" data-go="place">도시</button><button type="button" data-go="spot">관광지</button><button type="button" data-go="weather">날씨</button><button type="button" data-go="food">맛집</button><button type="button" data-go="fest">축제</button><button type="button" data-go="dino">공룡</button><button type="button" data-go="ufo">UFO</button></nav>
   <p class="eng"><span class="dia" aria-hidden="true"><i></i><i></i><i></i></span>COLLECTION · 03 SETS · CITY / DINO / UFO</p>
 </section>
 <main class="slots" id="slots"></main>
@@ -202,5 +260,6 @@
   </div>
 </div>
 <script type="module" src="./src/collect.js"></script>
+<script type="module">import { applyBrand } from './src/brand.js'; applyBrand();</script>
 </body>
 </html>

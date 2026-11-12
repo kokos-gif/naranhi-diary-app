@@ -137,6 +137,23 @@
   .dinos span { font-family: var(--geo); font-weight: 800; font-size: .62rem; letter-spacing: .26em; color: var(--ink2); margin-right: .5rem; }
   .dinos i { width: 3.1rem; height: 3.1rem; border-radius: 50%; padding: .09rem; background: var(--holo); background-size: 300% 100%; animation: holo 9s linear infinite; }
   .dinos i b { display: block; width: 100%; height: 100%; border-radius: 50%; background: #11121a center / 84% no-repeat; }
+
+  /* ── 11/12 대표("AI 느낌 · 정보량이 많다 · 이름이 너무 작다"): 장식 걷기 · 이름 크게 · 정보 판 줄이기 */
+  .brand { display: inline-flex; align-items: center; min-height: var(--tap); color: var(--ink); text-decoration: none; }
+  .brand-word { font-size: 1.75rem; font-weight: 900; letter-spacing: -.03em; white-space: nowrap; }
+  .brand-logo { display: block; height: 2.8rem; width: auto; }
+  .top nav { margin-left: 2rem; }
+  .tab.on { background: none; animation: none; border: 0; border-radius: 0; box-shadow: inset 0 -.16rem 0 var(--ink); }
+  .frame .side, .frame .ruler, .frame .reg, .frame .c, .proof { display: none !important; }
+  #pNo { padding: 0; border: 0; border-radius: 0; font-family: inherit; font-size: 1rem; font-weight: 700; letter-spacing: 0; color: var(--ink2); }
+  .route { margin-top: .35rem; }
+  .facts { display: block; border-top: 0; margin: .6rem 0 0; }
+  .facts .oneline { padding: 0; border: 0; font-size: 1.15rem; font-weight: 700; color: var(--ink); }
+  .p-seats:empty { display: none; }
+  .kstate { min-height: 0; }
+  .kstate:empty { display: none; }
+  .acts .btn .tag, .acts .btn small { display: none; }
+  .acts .btn.main { grid-column: 1 / -1; }
 </style>
 <link rel="stylesheet" href="./src/gfx/naranhi.css">
 </head>
@@ -147,7 +164,7 @@
 <div id="hud">
   <div class="frame" aria-hidden="true"><i class="c tl"></i><i class="c tr"></i><i class="c bl"></i><i class="c br"></i><i class="ruler"></i><i class="reg t"></i><i class="reg b"></i><span class="side">나란히 다이어리 · 지도 · 수집 카드 3종</span></div>
   <header class="top">
-    <span class="pill"><i class="nr-logo" aria-hidden="true"></i><span class="nr-mark">나란히 다이어리</span></span>
+    <a class="brand" href="./home.html" data-brand><span class="brand-word">나란히 다이어리</span></a><!-- 로고 PNG 는 src/brand.js 의 LOGO 한 줄로 바꿔 끼운다 -->
     <nav aria-label="메뉴"><a class="tab on" href="./home.html" aria-current="page">지도</a><a id="navDiary" class="tab" href="./index.html?shelf">앨범</a><a class="tab" href="./collect.html">수집함</a></nav>
     <span class="note">시연용 가상 기록</span>
   </header>
@@ -167,5 +184,6 @@
   <div class="proof" aria-hidden="true"><span class="sw"><i style="background:#ff5fa2"></i><i style="background:#ff8a5c"></i><i style="background:#ffd166"></i><i style="background:#35d6c8"></i><i style="background:#8fe9ff"></i><i style="background:#b79bff"></i></span><i class="reg"></i><span id="pSerial"></span></div>
 </div>
 <script type="module" src="./home/home.js"></script>
+<script type="module">import { applyBrand } from './src/brand.js'; applyBrand();</script><!-- 로고 PNG 자리(src/brand.js) -->
 </body>
 </html>

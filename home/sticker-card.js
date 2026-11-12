@@ -91,14 +91,14 @@ export function stickerLayers(kind, o) {
   // 5) 스티커(공룡 · UFO). 받기 전에는 실루엣
   L.push({ d: 0.15, ext: [-0.52, 0.52, -0.7, 0.62], ppu: 560, draw: (ctx, X, Y, S) => {
     const img = o.img; if (!img) return;
-    const src = o.locked ? silhouette(img) : img, iw = src.width, ih = src.height;
+    const src = img, iw = src.width, ih = src.height;   // 11/12 대표("비어 있으니 휑하다 · 전수 노출"): 받기 전에도 실루엣 대신 제 그림. 위 「아직 없음」 딱지로 구분
     const tw = kind === 'ufo' ? 0.8 : 0.84, th = tw * ih / iw, cx = 0, foot = kind === 'ufo' ? -0.16 : -0.5;
     const top = kind === 'ufo' ? 0.08 + th / 2 : foot + th;
     if (kind === 'ufo') {                                             // 끌어당김 빛(UFO 아래로 퍼지는 옅은 원뿔)
       const g = ctx.createLinearGradient(0, Y(top - th * 0.6), 0, Y(H0 - 0.15)); g.addColorStop(0, o.locked ? 'rgba(160,170,255,0.12)' : 'rgba(143,233,255,0.34)'); g.addColorStop(1, 'rgba(143,233,255,0)');
       ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(X(-0.1), Y(top - th * 0.62)); ctx.lineTo(X(0.1), Y(top - th * 0.62)); ctx.lineTo(X(0.3), Y(H0 - 0.15)); ctx.lineTo(X(-0.3), Y(H0 - 0.15)); ctx.closePath(); ctx.fill();
     } else { ctx.fillStyle = P.shade; ctx.beginPath(); ctx.ellipse(X(cx), Y(foot + 0.01), S(tw * 0.34), S(0.035), 0, 0, TAU); ctx.fill(); }
-    if (o.locked) { ctx.save(); ctx.shadowColor = 'rgba(207,214,255,0.75)'; ctx.shadowBlur = S(0.03); ctx.globalAlpha = 0.92; }
+    if (o.locked) { ctx.save(); ctx.globalAlpha = 0.9; }
     ctx.drawImage(src, X(cx - tw / 2), Y(top), S(tw), S(th));
     if (o.locked) ctx.restore();
   } });
@@ -113,6 +113,12 @@ export function stickerLayers(kind, o) {
     }
     ctx.textBaseline = 'middle'; ctx.textAlign = 'left'; ctx.fillStyle = 'rgba(255,255,255,0.9)';
     ctx.font = `800 ${S(0.03)}px Pretendard, sans-serif`; ctx.fillText(`${P.en}  ·  ${P.kr}`, X(x0 + 0.06), Y(y0 - 0.055));
+    if (o.locked) {                                                   // 받기 전: 등급 대신 「아직 없음」 딱지(가진 것처럼 보이지 않게)
+      const gw = 0.2, gx = x1 - 0.05 - gw, gy = y0 - 0.055;
+      rr(ctx, X(gx), Y(gy + 0.028), S(gw), S(0.056), S(0.028)); ctx.fillStyle = 'rgba(13,14,19,0.82)'; ctx.fill();
+      ctx.strokeStyle = 'rgba(242,238,227,0.7)'; ctx.lineWidth = S(0.004); ctx.stroke();
+      ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.font = `900 ${S(0.03)}px Pretendard, sans-serif`; ctx.fillText('아직 없음', X(gx + gw / 2), Y(gy)); ctx.textAlign = 'left';
+    }
     if (o.grade && !o.locked) {                                       // 등급 딱지(받은 카드만)
       const gw = 0.16, gx = x1 - 0.05 - gw, gy = y0 - 0.055;
       rr(ctx, X(gx), Y(gy + 0.028), S(gw), S(0.056), S(0.028)); ctx.fillStyle = 'rgba(13,14,19,0.78)'; ctx.fill();
@@ -126,8 +132,8 @@ export function stickerLayers(kind, o) {
     ctx.textAlign = 'center'; ctx.fillStyle = '#fff';
     if (o.locked) {
       // 그림 안 글자는 단추가 아니다 — 상태만 말하고, 시작은 옆 정보 판의 실제 단추로(코덱스 감사 S05)
-      ctx.font = `900 ${S(0.062)}px Pretendard, sans-serif`; ctx.fillText('아직 모으지 않은 카드', X(0), Y(y1 + 0.105));
-      ctx.font = `700 ${S(0.03)}px Pretendard, sans-serif`; ctx.fillStyle = 'rgba(242,238,227,0.8)'; ctx.fillText('이 여행에서 놀이를 하면 생겨요', X(0), Y(y1 + 0.05));
+      ctx.font = `900 ${S(0.062)}px Pretendard, sans-serif`; ctx.fillText(o.name || '아직 모으지 않은 카드', X(0), Y(y1 + 0.105));
+      ctx.font = `700 ${S(0.03)}px Pretendard, sans-serif`; ctx.fillStyle = 'rgba(242,238,227,0.8)'; ctx.fillText('이 여행에서 놀이를 하면 내 카드가 돼요', X(0), Y(y1 + 0.05));
     } else {
       ctx.font = `900 ${S(0.075)}px Pretendard, sans-serif`; ctx.fillText(o.name ?? '', X(0), Y(y1 + 0.11));
       ctx.font = `700 ${S(0.028)}px Pretendard, sans-serif`; ctx.fillStyle = 'rgba(242,238,227,0.8)'; ctx.fillText(o.sub ?? '', X(0), Y(y1 + 0.05));

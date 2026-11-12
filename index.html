@@ -12,6 +12,7 @@
 <link rel="stylesheet" href="./src/gfx/naranhi.css">
 <link rel="stylesheet" href="./src/gfx/naranhi-holo.css">
 <link rel="stylesheet" href="./src/gfx/album-grid.css"><!-- 가족 앨범 표지 격자(11/12). #shelf 안에만 건다 -->
+<link rel="stylesheet" href="./src/gfx/diary-page.css"><!-- 일기 한 장(11/12 대표: 장식을 걷은 종이 일기장). #diary 안에만 건다 -->
 <script type="module" src="./src/gfx/naranhi-sheen.js"></script>
 </head>
 <body>
@@ -23,7 +24,7 @@
   <div class="al-frame" aria-hidden="true"><i class="c tl"></i><i class="c tr"></i><i class="c bl"></i><i class="c br"></i><i class="ruler"></i><span class="side">나란히 다이어리 · 가족 앨범</span></div><!-- 영어 장식 표제는 한 번도 남기지 않는다(코덱스 감사 6절 · V10) -->
   <div class="al-wrap">
     <header class="al-top">
-      <p class="nr-brand nr-paper"><i class="nr-logo" aria-hidden="true"></i><span class="nr-mark">나란히 다이어리</span></p>
+      <a class="brand" href="./home.html" data-brand><span class="brand-word">나란히 다이어리</span></a><!-- 첫 화면과 같은 이름 자리(로고 PNG = src/brand.js) -->
       <nav aria-label="화면 바꾸기"><a id="shelfHome" class="tab" href="./home.html">지도</a><a class="tab on" href="./index.html?shelf" aria-current="page">앨범</a><a class="tab" href="./collect.html">수집함</a></nav>
     </header>
     <div class="al-body">
@@ -49,13 +50,13 @@
       <ul id="dyClues" class="dy-clues" aria-label="날씨 단서"></ul>
     </header>
     <div class="dy-body">
-      <figure class="dy-pic"><div id="dyPic"></div><figcaption>기록을 바탕으로 그린 그림입니다.</figcaption></figure>
+      <figure class="dy-pic"><div id="dyPic"></div><figcaption>위치 기록으로 그린 실제 길 · 시군구 경계는 통계청 공개 자료</figcaption></figure>
       <div class="dy-side">
-        <div class="dy-note"><b class="dy-note-h">이동 기록</b><div id="dyText" class="dy-lines"></div></div>
+        <div class="dy-note"><b class="dy-note-h">그날의 일기</b><div id="dyText" class="dy-lines"></div><div id="dyWx" class="dy-wx"></div></div>
         <div class="dy-kid"><p class="dy-ask" id="dyAsk">남기고 싶은 장면</p><div id="dyScenes" class="dy-scenes"></div></div>
         <!-- 잠깐 놀이: 놀이 목록(src/activities.js)에서 단추를 만든다. 기록보다 크게 외치지 않는다(코덱스 감사 · 구조 지침 6절) -->
         <div class="dy-play">
-          <p class="dy-play-h">잠깐 놀이<small>이번 여행으로 놀고 흔적을 남겨요</small></p>
+          <p class="dy-play-h">도착한 뒤, 이 길로 놀기<small>놀이 판은 오늘 달린 길로 만들어져요 · 주차했을 때만</small></p>
           <div id="dyPlays" class="dy-plays"></div>
         </div>
       </div>
@@ -214,5 +215,6 @@
 <div id="qa" class="qa" hidden></div>
 
 <script type="module" src="./src/main.js"></script>
+<script type="module">import { applyBrand } from './src/brand.js'; applyBrand();</script><!-- 로고 PNG 자리(src/brand.js) -->
 </body>
 </html>

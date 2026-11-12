@@ -107,7 +107,7 @@
   .tabs a.on { background: var(--ink); color: #0d0e13; border-color: transparent; }
   /* 첫 화면 바탕(11/12 재구성 · ?embed): 지도 그림만 남긴다. 판 · 틀 · 글자 장식은 첫 화면(home.html)이 맡고, 기울임은 끈다(누른 자리 계산이 화면 좌표와 같게) */
   body.embed :is(.panel, .frame, .glyph, .hd, .ttl, .ring, .legend, #bgWord, #sheen) { display: none !important; }
-  body.embed #tilt { transform: none !important; }
+  /* 11/12 대표: 바탕일 때도 좌우로 살짝(최대 15도) 기운다 — 누른 자리는 기운 판을 거꾸로 풀어 찾는다(__embed 의 local) */
 </style>
 </head>
 <body data-theme="foil">
@@ -218,7 +218,7 @@ const layer = () => { const c = document.createElement('canvas'); return [c, c.g
 const [baseC, base] = layer(), [maskC, mask] = layer(), [fxC, fx] = layer();
 let snapView = null;   // 화면 캔버스에 마지막으로 다 그렸을 때의 보기
 const view = { cx: MW / 2, cy: MH / 2, k: 1 }, goal = { ...view }, st = { hover: null, sel: null, prov: 0, tx: 0, ty: 0, rx: 0, ry: 0 };
-const MAX_TILT = 15, tiltEl = $('tilt'), sheen = $('sheen');
+const MAX_TILT = 20, tiltEl = $('tilt'), sheen = $('sheen');
 let dirty = true, wasMoving = false, raf = 0;
 function frameBox() {
   // 바탕일 때는 왼쪽(오른쪽은 첫 화면의 카드 3장과 정보 판 자리), 위 메뉴 줄 아래부터
@@ -318,9 +318,9 @@ function frame() {
   else if (wasMoving) { Object.assign(view, goal); dirty = true; }
   wasMoving = moving;
   // 기울임: 손가락 · 포인터 쪽으로 살짝(최대 15도). 가만히 있을 때 저절로 흔들리지 않는다(계속 다시 그리게 되므로)
-  const lim = v => Math.max(-MAX_TILT, Math.min(MAX_TILT, v)), gy = lim(st.tx * 9), gx = lim(4 - st.ty * 7);
-  const tilting = !EMBED && (Math.abs(gy - st.ry) > 0.04 || Math.abs(gx - st.rx) > 0.04);
-  if (!EMBED) {
+  const lim = v => Math.max(-MAX_TILT, Math.min(MAX_TILT, v)), gy = lim(st.tx * 12.2), gx = lim(4 - st.ty * 9.5);   // 11/12 대표: 좌우 35% 더 크게(9 → 12.2, 상한 15 → 20도)
+  const tilting = (Math.abs(gy - st.ry) > 0.04 || Math.abs(gx - st.rx) > 0.04);
+  {
     st.ry += (gy - st.ry) * 0.2; st.rx += (gx - st.rx) * 0.2;
     tiltEl.style.transform = `perspective(70rem) rotateX(${st.rx.toFixed(2)}deg) rotateY(${st.ry.toFixed(2)}deg)`;
     sheen.style.transform = `translate3d(${(st.ry * 2.2).toFixed(1)}%, 0, 0)`;
@@ -379,13 +379,25 @@ window.__map = { step: (n = 40) => { for (let i = 0; i < n; i++) frame(performan
 // 첫 화면 바탕(11/12): 누르기는 위의 3D 무대(home.js)가 받아 같은 화면 좌표로 여기에 넘긴다(같은 출처라 바로 부른다)
 if (EMBED) {
   // 화면 좌표 → 캔버스 안쪽 좌표(코덱스 E1): 확대 · 이동 중에는 캔버스를 CSS 로 늘려 보이므로 그 변형(transform-origin 0 0)을 거꾸로 푼다.
-  // 바탕일 때는 기울임이 없고 캔버스가 (0, 0)에 붙어 있다. 혼자 여는 지도는 이미 offset 좌표라 이 변환을 쓰지 않는다
-  const local = (x, y) => { const t = cv.style.transform; if (!t) return [x, y]; const p = new DOMMatrix(t).inverse().transformPoint(new DOMPoint(x, y)); return [p.x, p.y]; };
+  // 혼자 여는 지도는 이미 offset 좌표(판 안쪽)라 이 변환을 쓰지 않는다
+  // 1) 기운 판(#tilt, 원근 포함)을 거꾸로 푼다: 판 위 점 (u, v, 0) → 화면 (X/W, Y/W) 는 3×3 사영 변환이라 그 역행렬로 되돌린다
+  const untilt = (x, y) => {
+    const cs = getComputedStyle(tiltEl); if (!cs.transform || cs.transform === 'none') return [x, y];
+    const [ox, oy] = cs.transformOrigin.split(' ').map(parseFloat), m = new DOMMatrix().translate(ox, oy).multiply(new DOMMatrix(cs.transform)).translate(-ox, -oy);
+    const a = m.m11, b = m.m21, c = m.m41, d = m.m12, e = m.m22, f = m.m42, g = m.m14, h = m.m24, i = m.m44;   // X = a u + b v + c · Y = d u + e v + f · W = g u + h v + i
+    const A = e * i - f * h, B = c * h - b * i, C = b * f - c * e, D = f * g - d * i, E = a * i - c * g, F = c * d - a * f, G = d * h - e * g, H = b * g - a * h, I = a * e - b * d;
+    const w = G * x + H * y + I; return Math.abs(w) < 1e-9 ? [x, y] : [(A * x + B * y + C) / w, (D * x + E * y + F) / w];
+  };
+  // 2) 확대 · 이동 중 캔버스 CSS 변형을 푼다
+  const local = (x0, y0) => { const [x, y] = untilt(x0, y0), t = cv.style.transform; if (!t) return [x, y]; const p = new DOMMatrix(t).inverse().transformPoint(new DOMPoint(x, y)); return [p.x, p.y]; };
+  // 기울기는 첫 화면(home.js)이 카드와 같은 포인터 값(-1 ~ 1)으로 넘긴다 — 카드 위에 있어도 지도가 같이 기운다(11/12 대표: "따로 논다")
+  const lean = (nx, ny) => { st.tx = nx; st.ty = ny; kick(); };
   const placeAt = r => (r && PLACES.find(p => inPlace(r, p))) || null;
   let focusId = null;   // 첫 화면이 지금 보여 주는 여행(관계없는 곳을 누르면 이 여행 표시로 돌아간다)
   window.__embed = {
+    lean,
     move(x, y) { const h = hit(...local(x, y)); if (h !== st.hover) { st.hover = h; dirty = true; kick(); } return !!placeAt(h); },   // 손가락 모양은 누를 수 있는 곳(머문 곳 · ★)에서만
-    leave() { if (st.hover) { st.hover = null; dirty = true; kick(); } },
+    leave() { if (st.hover) { st.hover = null; dirty = true; } kick(); },
     at(x, y, raw = false) { return hit(...(raw ? [x, y] : local(x, y)))?.name ?? null; },   // 확인용: 그 화면 자리의 지역 이름(raw = 변환 없이 — 고치기 전 방식)
     // 머문 도시면 { place, trip, trips }(trips = 그 도시의 일기 전부). 기록이 없는 상위 카드 도시(예: 구미)는 trip 이 null — 첫 화면이 "열 수 있는 여행 기록은 아직 없어요"로 알린다
     // 11/12 코드리뷰 9: 일기 · ★ 와 관계없는 지역(또는 바다)을 누르면 확대하지 않고, 확대돼 있었으면 지금 여행 표시(전국)로 돌아간다
