@@ -20,7 +20,8 @@ const demoCache = new Map();
 export const hasLog = id => typeof id === 'string' && (Object.hasOwn(LOGS, id) || Object.hasOwn(DEMO, id));
 export async function loadLog(id) {
   if (Object.hasOwn(DEMO, id)) {
-    if (!demoCache.has(id)) demoCache.set(id, DEMO[id]().then(withPassage));
+    // 만들기가 한 번 실패하면 실패를 붙잡아 두지 않고 지운다 → 다시 불러오기 단추 · 다음 화면에서 새로 시도한다(11/12 코드리뷰 낮음)
+    if (!demoCache.has(id)) demoCache.set(id, DEMO[id]().then(withPassage).catch(e => { demoCache.delete(id); throw e; }));
     const log = await demoCache.get(id);
     if (log.passage) return log;
     // 경계 자료를 한 번 못 읽었으면(지나온 길 없음) 그 상태로 굳히지 않고 다음에 다시 붙여 본다(코덱스 7절 9)
@@ -71,7 +72,8 @@ export function normalize(id, raw) {
     vehicle: raw.vehicle, label: raw.label, synthetic: raw.synthetic === true,
     seats: seatsOf(id, raw),
     records, events, totalKm: dist / 1000,
-    durationMin: (records.at(-1).t - records[0].t) / 60,
+    durationMin: (records.at(-1).t - records[0].t) / 60,   // 기록 전체(끝 정차 · 충전 포함)
+    arriveMin: ((endEvent ? endEvent.t : records.at(-1).t) - records[0].t) / 60,   // 출발 → 도착(일기의 도착 시각과 같은 기준. 끝 충전 · 주유는 빼고 따로 적는다 — 11/12 코드리뷰 2)
     endDist: endEvent ? endEvent.dist : dist,
     stop,
     summary: {

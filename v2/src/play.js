@@ -31,7 +31,9 @@ import { pickShield, pickTriple } from '../../src/cardcombo.js';
 
 const $ = id => document.getElementById(id), qs = new URLSearchParams(location.search);
 const requestedLog = qs.get('log');
-const LOG_ID = hasLog(requestedLog) ? requestedLog : 'A1', VEH = qs.get('v') ?? 'kart';
+// 11/12 코드리뷰 5: 모르는 여행 id 를 A1 로 바꿔 놀지 않는다(UFO 와 같게 실패 판 — play.html 이 받는다). 주소에 log 가 없을 때만 개발용 기본 A1
+if (requestedLog != null && !hasLog(requestedLog)) throw Object.assign(new Error(`여행 기록 ${requestedLog} 를 찾지 못했어요`), { code: 'no-log' });
+const LOG_ID = requestedLog ?? 'A1', VEH = qs.get('v') ?? 'kart';
 const sig = makeSignals();
 let paused = false, started = false;
 // 우리 차: family = 도시편(v1) 가족차(기본) · 그 밖 = Kenney 차 이름(suv-luxury 등, 고르는 화면 = cars.html). 시작 화면에서 고르면 기억한다. ?car=이름 이 먼저
@@ -659,7 +661,7 @@ function render(dt, raw) {
   if (G.boss) $('bossBar').style.width = `${Math.max(0, G.boss.hp / G.boss.max) * 100}%`;
 }
 function finish() {
-  G.finished = true; G.on = false; diaryFinish(log, G);
+  G.finished = true; G.on = false; diaryFinish(log, G, { canSave: () => sig.gear === 'P' });
   $('pauseGame').hidden = true;
   const total = G.hand.length;
   $('resTitle').textContent = G.respawns === 0 && G.hp >= 60 ? '우리 차를 완벽하게 지켰어요' : G.respawns <= 1 ? '우리 차를 잘 지켰어요' : '우리 차와 끝까지 함께 왔어요'; $('resLine').textContent = `${log.from} → ${log.to} · 점수 ${G.score.toLocaleString()}`;
@@ -695,7 +697,7 @@ function updatePause() {
 }
 function pauseGame() {
   if (G.finished) return;
-  G.on = false; paused = true; clearControls(); updatePause(); $('pauseMenu').hidden = false;
+  G.on = false; paused = true; clearControls(); snd.halt(); updatePause(); $('pauseMenu').hidden = false;
   (sig.gear === 'P' ? $('resumeGame') : $('leaveGame')).focus();
 }
 function resumeGame() {

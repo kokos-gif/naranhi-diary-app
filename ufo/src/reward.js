@@ -39,7 +39,9 @@ export function grantCity(log, store = 'user') {
   const r = read(KEYS[store].cards); if (!r.ok) return { ok: false, why: r.why, card: { ...c, grade: 'S', n: 0 } };
   const prev = r.v[c.key] ?? {}, visits = Array.isArray(prev.visits) ? prev.visits.slice() : prev.last ? [String(prev.last)] : [];
   const dup = visits.includes(log.id); if (!dup) visits.push(log.id);
-  const entry = { grade: 'S', n: visits.length, visits, last: log.id, at: arrivalISO(log) }, card = { ...c, ...entry };
+  // 도착 시각을 못 만들면(기록 시각 형식이 어긋난 경우) 빈 글자로 두고 지급은 계속한다 — 예외로 결과 판이 안 뜨는 일을 막는다(11/12 코드리뷰 낮음)
+  const isoOr = l => { try { return arrivalISO(l); } catch { return ''; } };
+  const entry = { grade: 'S', n: visits.length, visits, last: log.id, at: isoOr(log) }, card = { ...c, ...entry };
   if (dup && Array.isArray(prev.visits)) return { ok: true, dup: true, card };   // 이미 이 여행으로 받은 카드: 다시 쓰지 않는다
   const w = write(KEYS[store].cards, { ...r.v, [c.key]: entry });
   return w.ok ? { ok: true, dup, card } : { ok: false, why: w.why, card: { ...card, n: Math.max(0, visits.length - (dup ? 0 : 1)) } };
@@ -103,7 +105,7 @@ export const cardHTML = (KIND, kind, grade) => `${ART[kind] ? `<img src="${ART[k
 
 // 결과 화면의 도시 카드(S급). note = 저장 상태 한 줄. 누르면 3D 카드 화면(구미) 또는 지도 위 그 여행의 장소 카드로 간다
 // state(11/12 감사): 'new' = 이번에 받음 · 'have' = 이 여행으로 이미 받음 · 'fail' = 보관 실패 · 'test' = 시험 판(보관 안 함). 새 카드 · 이미 있던 카드 · 실패를 같은 "받았어요"로 합치지 않는다
-const CITY_SAY = { new: n => `끝까지 지켜서 ${n} 상위 카드를 받았어요`, have: n => `${n} 상위 카드는 이 여행으로 이미 받았어요`, fail: n => `${n} 상위 카드를 아직 보관하지 못했어요`, test: n => `시험 판이라 ${n} 상위 카드를 보관하지 않았어요` };
+const CITY_SAY = { new: n => `끝까지 지켜서 ${n} 상위 카드를 받았어요`, have: n => `${n} 상위 카드는 이 여행으로 이미 받았어요`, fail: n => `${n} 상위 카드를 아직 보관하지 못했어요`, test: n => `이번 판은 ${n} 상위 카드를 보관하지 않았어요` };
 export function cityCardHTML(c, log, note, state = 'new') {
   const km = Math.round(log.totalKm);
   return `<div class="city-card"><div class="cc-face"><span class="cc-s">S</span><small>${log.from.replace(/시청$/, '')} → ${c.name} · ${km}km</small><strong>${c.name}</strong><i class="cc-ufo">${ufoSVG('mother', '#a9a3d9')}</i><em>${log.date} 도착${c.n ? ` · ${c.n}번째 여행` : ''}</em></div></div>

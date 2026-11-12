@@ -243,13 +243,14 @@ function glassPrint(ctx, X, Y, S, city, P, g, mask) {
   // 위: 알약 딱지 · 좌표 · 둥근 글자 도장
   const [lon, lat] = city.ll;
   ctx.lineWidth = S(0.003); rr(ctx, X(L + 0.03), Y(0.602), S(0.3), S(0.048), S(0.024)); ctx.stroke();
-  T(ctx, `NO.${city.no} · CITY CARD`, X(L + 0.18), Y(0.57), { family: GEO, weight: 800, size: S(0.019), ls: S(0.004), fill: C });
+  // 11/12 코드리뷰 7: 받기 전에는 카드 인쇄(CITY CARD · 3D CARD · CITY CARD SERIES)를 찍지 않고 "여행 기록" 표지 글자만 남긴다
+  T(ctx, P.owned ? `NO.${city.no} · CITY CARD` : `NO.${city.no} · RECORD`, X(L + 0.18), Y(0.57), { family: GEO, weight: 800, size: S(0.019), ls: S(0.004), fill: C });
   T(ctx, `${lat.toFixed(4)}°N   ${lon.toFixed(4)}°E`, X(L + 0.035), Y(0.525), { family: GEO, weight: 700, size: S(0.016), ls: S(0.003), align: 'left', fill: D });
-  T(ctx, '3D CARD', X(R - 0.03), Y(0.572), { family: GEO, weight: 800, size: S(0.024), ls: S(0.006), align: 'right', fill: C });
+  if (P.owned) T(ctx, '3D CARD', X(R - 0.03), Y(0.572), { family: GEO, weight: 800, size: S(0.024), ls: S(0.006), align: 'right', fill: C });
   ctx.globalAlpha = 0.9; ringText(ctx, g.ring, X(0.32), Y(0.44), S(0.058), S(0.0165), C);
   ctx.globalAlpha = 0.55; ctx.lineWidth = S(0.002); ctx.strokeStyle = C; disc(ctx, X, Y, S, 0.32, 0.44, 0.078); ctx.stroke(); disc(ctx, X, Y, S, 0.32, 0.44, 0.04); ctx.stroke();
   ctx.globalAlpha = 1; ctx.fillStyle = D; spark4(ctx, X(0.32), Y(0.44), S(0.028));
-  T(ctx, `${city.series}  ·  CITY CARD SERIES  ·  ${EN3}`, X(0.432), Y(-0.02), { family: GEO, weight: 700, size: S(0.013), ls: S(0.006), rot: Math.PI / 2, fill: D });
+  T(ctx, P.owned ? `${city.series}  ·  CITY CARD SERIES  ·  ${EN3}` : `${city.series}  ·  ${EN3}`, X(0.432), Y(-0.02), { family: GEO, weight: 700, size: S(0.013), ls: S(0.006), rot: Math.PI / 2, fill: D });
   // 제목
   T(ctx, city.en, X(L + 0.035), Y(-0.185), { family: GEO, weight: 800, size: S(0.04), ls: S(city.en.length > 7 ? 0.01 : 0.016), align: 'left', fill: D });
   block(ctx, city.ko, { x: X(L + 0.03), top: Y(-0.21), h: S(0.2), align: 'left', fill: C });

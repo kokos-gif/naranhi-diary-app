@@ -22,6 +22,7 @@ function noise(dur, freq, q = 1, vol = 0.1, delay = 0, f1 = null) {
 }
 export const snd = {
   unlock: () => ac(),
+  halt: () => { if (ctx && ctx.state === 'running') ctx.suspend(); },   // 잠금 · 멈춤 · 탭 숨김: 예약된 소리까지 멈춘다(UFO 의 snd.halt 와 같게. 다음 소리가 나면 다시 켜진다 — 11/12 코드리뷰 낮음)
   throw: () => { tone(560, 330, 0.08, 'triangle', 0.08); noise(0.05, 2600, 1, 0.035); },                       // 퓻
   big: () => { tone(260, 120, 0.2, 'triangle', 0.16); noise(0.14, 1500, 0.8, 0.07); },                          // 큰 물풍선
   charged: () => { tone(700, 1100, 0.09, 'sine', 0.07); tone(1100, 1500, 0.1, 'sine', 0.06, 0.08); },           // 다 모였다

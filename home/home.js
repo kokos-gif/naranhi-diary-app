@@ -10,7 +10,7 @@ import { loadLog } from '../src/source.js';
 import { chips, seatsSvg, seatCount } from '../src/proof.js';   // 오늘의 자리표(11/12 "차가 기록한다")
 import { DINOS, GRADES } from '../src/dinobook.js';
 import { tripIds } from '../src/trips.js';   // 공개 기록 목록(코덱스 C1) — 지도 · 앨범과 같은 목록
-import { journalOf } from '../src/journal.js';   // 여행 소개 한 줄(출발 · 도착 사실) — 일기와 같은 문장
+import { journalOf, tripMin, spanKo } from '../src/journal.js';   // 여행 소개 한 줄(출발 · 도착 사실) — 일기와 같은 문장
 import { activity, playHref } from '../src/activities.js';   // 잠깐 놀이 목록(이름 · 시간 · 진입 주소)
 import { makeTripWorld } from './trip-world.js';
 import { stickerLayers, stickerBack } from './sticker-card.js';
@@ -22,7 +22,10 @@ const $ = id => document.getElementById(id);
 
 // ───────────────────────── 무대 ─────────────────────────
 const canvas = $('stage');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, stencil: true, alpha: true });
+// 3D 를 그릴 수 없는 화면(WebGL 없음)이면 빈 화면으로 멈추지 않고 앨범으로 가는 길을 남긴다(11/12 코드리뷰 낮음)
+let renderer;
+try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, stencil: true, alpha: true }); }
+catch (e) { document.body.insertAdjacentHTML('beforeend', '<p role="alert" style="position:fixed;inset:auto 1.5rem 1.5rem;margin:0;padding:1rem 1.2rem;border-radius:.8rem;background:#16182a;color:#f4f1ea;font:700 1.05rem/1.5 system-ui,sans-serif;z-index:50">이 화면에서는 3D 카드를 그릴 수 없어요. <a href="./index.html?shelf" style="color:#ffd166">가족 앨범</a>에서 일기를 볼 수 있어요.</p>'); throw e; }
 renderer.setPixelRatio(Math.min(1.5, window.devicePixelRatio || 1));   // 차량 화면 기준(1.5 이하)
 renderer.setClearColor(0x000000, 0);
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(FOV, 16 / 9, 0.01, 60);
@@ -233,12 +236,12 @@ function fill() {
     $('prev').disabled = $('next').disabled = true;
     return;
   }
-  const t = trips[st.trip], lg = t.lg, minutes = Math.round(lg.durationMin), h = Math.floor(minutes / 60), m = minutes % 60;
+  const t = trips[st.trip], lg = t.lg;
   $('pNo').textContent = `${Number(lg.date.slice(5, 7))}월 ${Number(lg.date.slice(8, 10))}일의 일기`;   // 11/12 브랜드: 여행 카드 → 일기 한 장(실제 날짜로 부른다)
   $('navDiary').href = `./index.html?shelf&trip=${t.id}`;
   $('pRoute').textContent = `${lg.from}  →  ${lg.to}`;
   $('pTitle').textContent = lg.to;
-  const facts = [['출발', lg.start], ['걸린 시간', `${h ? h + '시간 ' : ''}${m}분`], ['거리', `${Math.round(lg.totalKm)} km`]];
+  const facts = [['출발', lg.start], ['도착까지', spanKo(tripMin(lg))], ['거리', `${Math.round(lg.totalKm)} km`]];   // 11/12 코드리뷰 2: 아래 사실 줄(출발 → 도착 시각)과 같은 기준. 끝 충전은 그 줄에 따로
   $('pFacts').innerHTML = facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('');
   $('pSeats').innerHTML = lg.seats ? `${seatsSvg(lg.seats, 'home')}<p><b>함께 탄 자리 ${seatCount(lg.seats)} / ${lg.seats.length}</b>${chips('car')}</p>`
     : lg.synthetic ? '' : '<p><b>함께 탄 자리</b><small>차에서 받지 못했어요</small></p>';   // 실제 기록의 좌석 누락은 지어 채우지 않는다(코덱스 C4)
@@ -334,9 +337,14 @@ canvas.addEventListener('click', e => {
   point(e);
   const i = cardAt(e);
   if (i >= 0) { if (i !== st.focus) setFocus(i); return; }
-  const got = M()?.click(e.clientX, e.clientY), k = trips.findIndex(t => t.id === got?.trip);
-  if (k >= 0) { if (k !== st.trip) setTrip(k); }
+  const got = M()?.click(e.clientX, e.clientY);
+  // 같은 도착지의 일기가 여럿이면(예: 평택 = A1 · B1) 지금 보는 일기가 그 도시 것일 때 다음 일기로, 아니면 그 도시의 첫 일기로(11/12 코드리뷰 8)
+  const ids = (got?.trips ?? []).filter(id => trips.some(t => t.id === id)), cur = ids.indexOf(trips[st.trip]?.id);
+  const pick = ids.length ? ids[cur >= 0 ? (cur + 1) % ids.length : 0] : null, k = trips.findIndex(t => t.id === pick);
+  const many = () => { if (ids.length > 1) $('kState').insertAdjacentHTML('beforeend', `<small>${got.place} 일기 ${ids.indexOf(pick) + 1} / ${ids.length} · 지도에서 한 번 더 누르면 다음 일기</small>`); };
+  if (k >= 0) { if (k !== st.trip) setTrip(k).then(many); else many(); }
   else if (got?.place) $('kState').innerHTML = twoLines(got.place, '이 카드에서 열 수 있는 여행 기록은 아직 없어요');   // 예: 상위 카드만 있는 구미(코덱스 C1 · 감사 6절)
+  else if (got) fill();   // 관계없는 곳을 누르면 지도는 지금 여행 표시로 돌아가고(map.html), 정보 판도 그 여행 글로 되돌린다(앞서 띄운 구미 안내 등을 지운다)
 });
 
 // ───────────────────────── 움직임 ─────────────────────────
@@ -389,7 +397,7 @@ function frame(now) {
     c.holo.material.uniforms.uTime.value = t; c.holo.material.uniforms.uTilt.value.set(Math.sin(c.ry), c.rx);
     if (c.frame) c.frame.material.uniforms.uTime.value = t;
     c.glow.material.opacity = front ? 0.9 : 0.25;
-    c.tick?.(t);
+    c.tick?.(t, i);   // 카드 번호도 넘긴다(lab 원본 deep.js 와 같음 — 판마다의 움직임에 쓴다. 11/12 코드리뷰 1)
     const inside = front && dv > 0.5 && camera.position.z < c.z + 0.3 * c.s;
     const fn = inside ? THREE.AlwaysStencilFunc : THREE.EqualStencilFunc;
     for (const m of c.inner) m.stencilFunc = fn;
@@ -406,7 +414,8 @@ function frame(now) {
 }
 const loop = now => { frame(now); requestAnimationFrame(loop); };
 fill();
-if (trips.length) await setTrip(st.trip, st.focus);
+// 첫 여행 카드를 못 만들면(기록 · 그림 자료 실패) 화면이 멈추지 않게 알리고 다시 불러오기를 둔다(11/12 코드리뷰 낮음)
+if (trips.length) { try { await setTrip(st.trip, st.focus); } catch (e) { console.error('첫 여행 카드를 만들지 못했어요', e); $('kState').innerHTML = twoLines('이 여행 카드를 그리지 못했어요', '다시 불러오면 이어서 볼 수 있어요'); $('acts').innerHTML = btn('btnReload', '다시 불러오기', '', true); } }
 requestAnimationFrame(loop);
 // 확인용: 창이 가려져 화면 갱신이 멈췄을 때 손으로 돌린다
 window.__home = { focus: setFocus, trip: setTrip, flip: b => { st.flip = !!b; fill(); }, dive: v => { st.dive = clamp(v); }, pose: (yaw, pitch = 0) => { st.pose = { yaw, pitch }; }, free: () => { st.pose = null; },

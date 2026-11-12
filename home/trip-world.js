@@ -2,6 +2,7 @@
 // 출발 시각 → 하늘 색 · 해/달, 비 기록 → 구름과 빗줄기, 도착지 이름 → 큰 제목, 거리 · 시간 → 정보 줄.
 // 좌표는 "크게 볼 때 카드 위에서 보이는 자리"(카드 가운데 0, 위가 +). X · Y · S 가 픽셀로 바꿔 준다.
 import { block, T, KR, GEO, rngFrom, rr, ringText, sparkPath, spark4, barcode } from '../lab/city-card/draw.js';
+import { tripMin, spanKo } from '../src/journal.js';   // 걸린 시간 = 출발 → 도착(일기 · 첫 화면과 같은 기준, 11/12 코드리뷰 2)
 
 const TAU = Math.PI * 2;
 const MOOD = {
@@ -148,7 +149,7 @@ export function makeTripWorld({ THREE, addLayer, tex, inner, DCAM, HOR, WIN_W, W
 
     // ── 유리 면의 인쇄: 틀 · 딱지 · 도착지 이름 · 아래 띠(바코드 · 등급 별 · 네모 코드)
     const GL = [-WIN_W / 2, WIN_W / 2, -WIN_H / 2, WIN_H / 2], C = P.title, D = P.sub, L = -0.415, R = 0.415;
-    const km = Math.round(lg.totalKm), hh = Math.floor(lg.durationMin / 60), mm = Math.round(lg.durationMin % 60), code = `TRP-${String(trip.no).padStart(3, '0')}`;
+    const km = Math.round(lg.totalKm), span = spanKo(tripMin(lg)), code = `TRP-${String(trip.no).padStart(3, '0')}`;
     const glass = addLayer(card, 0.03, GL, 900, (ctx, X, Y, S) => {
       const g = ctx.createLinearGradient(0, Y(-0.38), 0, Y(-0.665)); g.addColorStop(0, 'rgba(8,6,40,0)'); g.addColorStop(0.4, 'rgba(8,6,40,0.5)'); g.addColorStop(1, 'rgba(8,6,40,0.72)');
       ctx.fillStyle = g; ctx.fillRect(0, Y(-0.38), X(0.465), S(0.29));
@@ -167,7 +168,7 @@ export function makeTripWorld({ THREE, addLayer, tex, inner, DCAM, HOR, WIN_W, W
       const th = Math.min(0.2, 0.76 / ratio), top = -0.43 + th;
       T(ctx, `${lg.from}  →  ${lg.to}`, X(L + 0.035), Y(top + 0.024), { family: KR, weight: 800, size: S(0.026), ls: S(0.006), align: 'left', fill: D });
       block(ctx, lg.to, { x: X(L + 0.03), top: Y(top), h: S(th), align: 'left', fill: C });
-      T(ctx, `${km} KM  ·  ${hh ? hh + '시간 ' : ''}${mm}분  ·  ${lg.title}`, X(L + 0.035), Y(-0.462), { family: KR, weight: 700, size: S(0.021), ls: S(0.003), align: 'left', fill: D });
+      T(ctx, `${km} KM  ·  ${span}  ·  ${lg.title}`, X(L + 0.035), Y(-0.462), { family: KR, weight: 700, size: S(0.021), ls: S(0.003), align: 'left', fill: D });
       ctx.strokeStyle = C; ctx.lineWidth = S(0.0025); ctx.globalAlpha = 0.75; ctx.setLineDash([S(0.012), S(0.01)]); ctx.beginPath(); ctx.moveTo(X(L + 0.03), Y(-0.49)); ctx.lineTo(X(R - 0.03), Y(-0.49)); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1;
       ctx.fillStyle = C; barcode(ctx, X(L + 0.035), Y(-0.515), S(0.25), S(0.062), 900 + trip.no * 31);
       T(ctx, `${code}  ·  ${lg.date.slice(0, 4)}`, X(L + 0.035), Y(-0.607), { family: GEO, weight: 700, size: S(0.014), ls: S(0.004), align: 'left', fill: D });
@@ -205,7 +206,7 @@ export function makeTripWorld({ THREE, addLayer, tex, inner, DCAM, HOR, WIN_W, W
     ctx.strokeStyle = paper; ctx.lineWidth = 2; ctx.setLineDash([10, 12]); ctx.beginPath(); rs.forEach(r => ctx.lineTo(...px(r))); ctx.stroke(); ctx.setLineDash([]);
     for (const [r, name] of [[rs[0], lg.from], [rs.at(-1), lg.to]]) { const [x, y] = px(r); ctx.fillStyle = ink; ctx.beginPath(); ctx.arc(x, y, 16, 0, TAU); ctx.fill(); ctx.fillStyle = paper; ctx.beginPath(); ctx.arc(x, y, 6, 0, TAU); ctx.fill(); T(ctx, name, x + 30, y + 10, { family: KR, weight: 900, size: 30, align: 'left', fill: ink }); }
     ctx.setLineDash([8, 10]); ctx.lineWidth = 2; ctx.strokeStyle = ink; ctx.beginPath(); ctx.moveTo(90, 990); ctx.lineTo(W - 90, 990); ctx.stroke(); ctx.setLineDash([]);
-    const facts = [['거리', `${Math.round(lg.totalKm)} km`], ['걸린 시간', `${Math.floor(lg.durationMin / 60) ? Math.floor(lg.durationMin / 60) + '시간 ' : ''}${Math.round(lg.durationMin % 60)}분`], ['터널 추정', `${lg.summary.tunnels}개`], ['휴게소', `${lg.summary.rests}곳`]];
+    const facts = [['거리', `${Math.round(lg.totalKm)} km`], ['도착까지', spanKo(tripMin(lg))], ['터널 추정', `${lg.summary.tunnels}개`], ['휴게소', `${lg.summary.rests}곳`]];
     facts.forEach(([k, v], i) => { const x = 92 + i * 190; T(ctx, k, x, 1040, { family: KR, weight: 700, size: 20, align: 'left', fill: '#5a5c6a' }); T(ctx, v, x, 1086, { family: KR, weight: 900, size: 34, align: 'left', fill: ink }); });
     ctx.fillStyle = ink; barcode(ctx, 92, 1140, 300, 70, 77 + trip.no);
     T(ctx, '시연용 가상 기록', W - 92, 1196, { family: KR, weight: 600, size: 18, align: 'right', fill: '#5a5c6a' });

@@ -36,6 +36,10 @@ function clock(h) {
 // ───────── 품질(q) — 근거 칩(src = 출처: car · navi · map · calc · family)과 다른 축 (11/12 외부 검토 C3) ─────────
 // 화면의 칩 모양은 그대로 두고 자료에만 붙인다(lines[].q · clues[].q). 출처가 무엇이든 시연 기록이면 합성이다.
 export const QUALITY = { obs: '관측', est: '추정', syn: '합성', none: '미수신' };
+// 걸린 시간(11/12 코드리뷰 2): 화면마다 같은 기준 = 출발 → 도착(일기 첫 줄 · 끝 줄 시각과 맞는다). 끝 충전 · 주유 시간은 넣지 않고 따로 적는다.
+// 분을 먼저 반올림하고 시 · 분으로 나눈다(59.6분이 "60분"으로 나오지 않게)
+export const tripMin = log => Math.max(0, Math.round(Number(log.arriveMin ?? log.durationMin) || 0));
+export const spanKo = min => { const t = Math.max(0, Math.round(min)), h = Math.floor(t / 60); return `${h ? h + '시간 ' : ''}${t % 60}분`; };
 
 // ───────── 기록 → 일기 한 장 ─────────
 export function journalOf(log) {

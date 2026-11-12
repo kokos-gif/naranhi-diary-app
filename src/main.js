@@ -12,7 +12,7 @@ import { loadModels } from './models.js';
 import { sfx, setMusic, stopMusic } from './fx.js';
 import { dinobookHtml, DINOS, GRADES, loadGrades, gradesState } from './dinobook.js';
 import { openActivities, playHref } from './activities.js';   // 잠깐 놀이 목록(구조 지침 6절): 일기 · 이동 상세의 놀이 단추를 여기서 만든다
-import { journalOf, journalSvg, diaryOf, saveScene, compareLine } from './journal.js';
+import { journalOf, journalSvg, diaryOf, saveScene, compareLine, tripMin, spanKo } from './journal.js';
 import { chips, seatsSvg, seatCount } from './proof.js';
 import { tripIds } from './trips.js';   // 근거 칩 · 오늘의 자리표(11/12 "차가 기록한다")
 
@@ -49,7 +49,7 @@ async function openShelf() {
   let stamped = 0, km = 0;
   $('shelfList').innerHTML = logs.map((lg, i) => {
     if (!lg) return '';
-    const id = SHELF[i], h = Math.floor(lg.durationMin / 60), m = Math.round(lg.durationMin % 60), n = playOf(plays, id).n;
+    const id = SHELF[i], n = playOf(plays, id).n;
     const j = journalOf(lg), dy = diaryOf(id), [mo = '', d = '', dow = ''] = j.dateShort.split(' ');
     if (n > 0) stamped++;
     km += lg.totalKm;
@@ -57,7 +57,7 @@ async function openShelf() {
     const pick = dy.scene ? j.scenes.find(s => s.id === dy.scene)?.label : null;
     const code = pick ? `<i class="cv-pick">고른 장면 · ${pick}</i>` : `<i>일기 ${String(i + 1).padStart(2, '0')}</i>`;
     const tail = n > 0 ? `<em class="cv-stamp"><i class="cv-star" aria-hidden="true"></i>놀이 도장${n > 1 ? ` ${n}` : ''}</em>` : `<i>${j.dateText.slice(0, 4)}년</i>`;
-    const facts = [`${lg.start} 출발`, `${h ? h + '시간 ' : ''}${m}분`, `${lg.totalKm.toFixed(0)}km`];
+    const facts = [`${lg.start} 출발`, `도착까지 ${spanKo(tripMin(lg))}`, `${lg.totalKm.toFixed(0)}km`];
     return `<button type="button" class="cv" data-trip="${id}" aria-label="${j.dateText} ${lg.from}에서 ${lg.to}까지 그림일기 펼치기">
       <span class="cv-pic">${coverSvg(j, dy)}</span>
       <span class="cv-band"><span class="cv-code">${code}${tail}</span>
@@ -176,10 +176,10 @@ async function openRecord(j = journey, l = leg, detail = false) {
   document.querySelectorAll('[data-leg]').forEach(b => b.classList.toggle('on', Number(b.dataset.leg) === l));
   $('recTitle').textContent = detail ? `${journalOf(log).dateShort} · ${log.title}` : `${log.date} · ${log.title}`;   // 이동 상세는 일기와 같은 날짜 표기
   makeMap($('recMap'), log, { big: true }).draw(null);
-  const s = log.summary, h = Math.floor(log.durationMin / 60), m = Math.round(log.durationMin % 60);
+  const s = log.summary;
   const stop = { charge: `충전 ${log.stop.from}% → ${log.stop.to}%`, fuel: `주유 ${log.stop.min}분`, park: '도착 주차' }[log.stop.kind];
   $('recSummary').innerHTML = [   // 셋째 칸 = 근거 칩(src/proof.js)
-    [`${log.from} → ${log.to}`, `${log.start} 출발 · ${h ? h + '시간 ' : ''}${m}분 · ${log.totalKm.toFixed(0)}km`, 'navi'],
+    [`${log.from} → ${log.to}`, `${log.start} 출발 · 도착까지 ${spanKo(tripMin(log))} · ${log.totalKm.toFixed(0)}km`, 'navi'],
     ...(log.seats ? [['함께 탄 자리', `${seatCount(log.seats)}자리`, 'car']] : log.synthetic ? [] : [['함께 탄 자리', '받지 못함', 'car']]),
     ['터널 추정', `${s.tunnels}개`, 'map'],
     ['휴게소', `${s.rests}곳`, 'map'],
@@ -466,7 +466,8 @@ function showResult(g) {
   parade.forEach((p, i) => later(2400 + i * 300, () => { $('friends').insertAdjacentHTML('beforeend', `<span>${p}</span>`); sfx.friend(); }));
   const cards = issue(level, g.result());
   const fresh = addToAlbum(cards, `${log.date} ${logId()}`);
-  try { const p = loadPlays(), cur = playOf(p, logId()); cur.n++; cur.cards = [...new Set([...cur.cards, ...cards.map(c => c.id)])]; p[logId()] = cur; localStorage.setItem(playsKey, JSON.stringify(p)); } catch { /* 저장이 막혀도 계속 */ }
+  // 11/12 코드리뷰 3: 이 여정의 다른 항목(UFO 대표 카드 ufo 등)은 그대로 두고 n · cards 만 바꾼다. 저장값이 깨졌거나 막혀 있으면 덮어쓰지 않는다(원문 보존 — JSON.parse 실패는 아래 catch 로)
+  try { const raw = localStorage.getItem(playsKey), p = raw == null ? {} : JSON.parse(raw); if (p && typeof p === 'object' && !Array.isArray(p)) { const old = p[logId()], cur = playOf(p, logId()); p[logId()] = { ...(old && typeof old === 'object' ? old : {}), n: cur.n + 1, cards: [...new Set([...cur.cards, ...cards.map(c => c.id)])] }; localStorage.setItem(playsKey, JSON.stringify(p)); } } catch { /* 깨졌거나 막혀 있으면 쓰지 않고 계속 */ }
   $('cards').innerHTML = cards.length ? cards.map(c => cardHtml(c).replace('tcard', `tcard${fresh.includes(c.id) ? ' new' : ''} facedown`)).join('') : '<p class="hint">이번 판에는 새 카드가 없어요</p>';
   // 새 카드 공개(11/09 레드팀 S3): 가운데 한 장씩 크게 — 뒷면 그림(0.55초) → 앞면. 끝나면 격자의 같은 카드도 앞면. 화면을 누르면 건너뛴다
   const start = 2600 + parade.length * 300;

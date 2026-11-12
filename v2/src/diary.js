@@ -12,9 +12,9 @@ import { arrivedAtEnd } from '../../ufo/src/journey.js';      // 도착 판정�
 const qs = new URLSearchParams(location.search);
 const fromHome = qs.get('from') === 'home';
 const fromDiary = fromHome || qs.get('from') === 'diary';
-const TEST = qs.has('bot'), SAVE = fromDiary && (!TEST || qs.get('savebot') === '1');   // 시험 판은 기본 무저장(A3)
+const TEST = qs.has('bot'), SAVE = fromDiary && hasLog(qs.get('log') ?? 'A1') && (!TEST || qs.get('savebot') === '1');   // 시험 판은 기본 무저장(A3)
 const requestedLog = qs.get('log');
-const KEY = hasLog(requestedLog) ? requestedLog : 'A1'; // play.js와 같은 기록 선택 규칙
+const KEY = requestedLog ?? 'A1'; // play.js 와 같은 기록 선택 규칙(모르는 id 는 A1 로 바꾸지 않는다 — play.js 가 실패 판을 띄운다. 11/12 코드리뷰 5)
 const PLAYS = 'escort-plays', DEX = 'escort-v2-grades', DIARY = 'escort-diary-v1';   // 여정별 놀이 기록(옛 판과 같이 쓴다) · v2 누적 도감(칸별 장수) · 그림일기(스티커 · 고른 장면)
 // 이 판의 결과 id(한 판 한 번). 벽시계는 이 id 에만 쓰고 놀이 규칙에는 쓰지 않는다
 const RESULT_ID = `${KEY}-v2-${Date.now().toString(36)}`;
@@ -88,7 +88,7 @@ export function diaryStart(log) {
 }
 
 // 놀이 끝: 이 여정의 놀이 횟수를 1 올리고, 이번 판에서 얻은 칸을 남기고, 결과 화면에 도장 찍힌 카드를 붙인다. 한 판에 한 번만(다시 저장은 실패한 구성만).
-export function diaryFinish(log, G) {
+export function diaryFinish(log, G, { canSave = () => true } = {}) {   // canSave = 지금 저장해도 되는가(주차 P 일 때만 — play.js 가 넘긴다. 11/12 코드리뷰 낮음)
   if (!fromDiary || finished) return;
   finished = true;
   try {
@@ -113,7 +113,7 @@ export function diaryFinish(log, G) {
       let box = document.getElementById('diaryEnd');
       if (!box) { const line = document.getElementById('resLine'); if (!line) return; line.insertAdjacentHTML('afterend', '<div id="diaryEnd"></div>'); box = document.getElementById('diaryEnd'); }
       box.innerHTML = card + say + fails.join('') + retry;
-      document.getElementById('diaryRetry')?.addEventListener('click', () => { saveParts(run, job); paint(); });
+      document.getElementById('diaryRetry')?.addEventListener('click', () => { if (!canSave()) return; saveParts(run, job); paint(); });
       first = false;
     };
     paint();

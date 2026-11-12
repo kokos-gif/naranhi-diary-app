@@ -33,7 +33,7 @@ export const CAR_THANKS = '이 일기에 놀이 도장이 찍혔어요.';   // �
 export const CAR_ASK = '정차 중에 잠깐 놀이를 할 수 있어요.';
 export function memoryCard(log) {
   const mood = moodOf(log), m = MOOD[mood];
-  const h = Math.floor(log.durationMin / 60), mm = Math.round(log.durationMin % 60);
+  const t = Math.max(0, Math.round(Number(log.arriveMin ?? log.durationMin) || 0)), h = Math.floor(t / 60), mm = t % 60;   // 출발 → 도착(일기와 같은 기준, 11/12 코드리뷰 2)
   return {
     id: `mem-${log.id}`, mood, moodName: m.name, tone: m.tone,
     date: log.date, dow: DOW[new Date(log.date + 'T00:00:00').getDay()], start: log.start,

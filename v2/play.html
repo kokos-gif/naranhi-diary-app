@@ -146,7 +146,7 @@
 <!-- 결과 판(11/12 감사 S02): 주 단추 = 이 여행으로 돌아가기(항상) · 한 번 더 놀기(보조). 저장 결과 · 다시 저장은 diary.js 가 #resLine 뒤에 넣는다 -->
 <div id="result" class="ov" hidden><div class="sheet"><h1 id="resTitle"></h1><p id="resLine"></p><div id="resCards"></div><p id="resStat"></p><div class="actions"><a id="resBack" class="btn" href="../home.html">이 여행으로 돌아가기</a><button id="again" class="btn" type="button">한 번 더 놀기</button></div></div></div>
 <!-- 준비 실패 판(11/12 감사 E01): 기록 · 무대 · 차 모형 불러오기가 실패하면 '불러오는 중…'에 멈추지 않고 이 판을 띄운다. 저장된 기록은 건드리지 않는다 -->
-<div id="fail" class="ov" hidden><div class="sheet"><h1>놀이를 준비하지 못했어요</h1><p>잠깐 문제가 생겼어요. 일기와 이동 기록은 그대로예요.</p><div class="actions"><button id="failRetry" class="btn" type="button">다시 불러오기</button><a id="failBack" class="back-link" href="../home.html">이 여행으로 돌아가기</a></div></div></div>
+<div id="fail" class="ov" hidden><div class="sheet"><h1 id="failTitle">놀이를 준비하지 못했어요</h1><p id="failMsg">잠깐 문제가 생겼어요. 일기와 이동 기록은 그대로예요.</p><div class="actions"><button id="failRetry" class="btn" type="button">다시 불러오기</button><a id="failBack" class="back-link" href="../home.html">이 여행으로 돌아가기</a></div></div></div>
 <script type="module">
   // play.js 는 최상위에서 기록 · 무대 · 차 모형을 기다린다(await). 그중 하나라도 실패하면 모듈 전체가 멈추므로 여기서 받아 실패 판을 띄운다
   document.getElementById('failRetry').addEventListener('click', () => location.reload());
@@ -154,6 +154,10 @@
     console.error('공룡 놀이를 준비하지 못했어요', e);
     const qs = new URLSearchParams(location.search), $ = id => document.getElementById(id);
     try { const { backHref } = await import('../src/activities.js'); $('failBack').href = backHref('dino', qs.get('log'), qs.get('from'), '../'); } catch { /* 주소를 못 만들면 지도 첫 화면(기본 주소)으로 */ }
+    if (e?.code === 'no-log') {   // 모르는 여행(11/12 코드리뷰 5): 다시 불러와도 같으므로 다시 불러오기를 감추고 지도 첫 화면으로
+      $('failTitle').textContent = '이 여행 기록을 찾지 못했어요'; $('failMsg').textContent = '없는 여행이라 놀이를 만들지 않았어요. 지도에서 여행을 다시 골라 주세요.';
+      $('failRetry').hidden = true; $('failBack').href = '../home.html'; $('failBack').textContent = '지도로 돌아가기';
+    }
     $('start').hidden = true; $('pauseMenu').hidden = true; $('fail').hidden = false;
   });
 </script>
