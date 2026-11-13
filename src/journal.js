@@ -323,54 +323,64 @@ export function journalSvg(j, { scene = null, stickers = [], plays = 0, art = nu
 // ───────── 일기 지도 · 서술형 일기 (11/12 대표 지시: "그림이 AI 같다 · 정보 나열은 일기가 아니다") ─────────
 // 그림 칸: 꾸민 하늘 · 휴게소 아이콘 대신 실제로 지나온 길(위치 기록)을 시군구 경계(통계청 경계를 줄인 공개 자료) 위에 그린다.
 //   사건 표지는 기록된 그 자리 · 그 시각에 놓는다. 표지 그림(아이콘)은 쓰지 않고 점과 글자만 쓴다.
-// 글: 시각 · 사건을 한 줄씩 늘어놓지 않고 하루를 이어 쓴다. 기록에 있는 사실만 쓴다 — 느낌 · 날씨 · 누가 탔는지를 지어 넣지 않는다.
-const NUMKO = ['', '한', '두', '세', '네', '다섯', '여섯', '일곱', '여덟', '아홉', '열'];
+// 글: 우리 가족의 시선으로 출발 · 쉬어 감 · 도착을 적는다. 가족은 제품의 화자이며 좌석 신호로 신원을 추정하지 않는다.
+// 시각 · 지명 · 정차는 기록을 따르고, 대화 · 음식 · 표정 · 실제 날씨는 만들지 않는다. 세부 수치는 이동 상세에 남긴다.
 const jong = w => { const c = String(w).trim().slice(-1).charCodeAt(0) - 0xac00; return c >= 0 && c <= 11171 ? c % 28 : 0; };
 const eul = w => `${w}${jong(w) ? '을' : '를'}`;
-const durKo = sec => { const m = Math.max(1, Math.round(sec / 60)), h = Math.floor(m / 60), mm = m % 60; return h ? `${h}시간${mm ? ` ${mm}분` : ''}` : `${mm}분`; };
+const ro = w => `${w}${jong(w) && jong(w) !== 8 ? '으로' : '로'}`;
 const startOf = log => { const [sh, sm] = String(log.start ?? '12:00').split(':').map(Number); return (sh || 0) + (sm || 0) / 60; };
+// 일기에서는 도시 이름을 쓴다. 지도와 이동 상세의 정확한 목적지 이름은 바꾸지 않는다.
+const diaryPlace = name => String(name ?? '').replace(/(.+)(?:시청|군청|구청)$/, '$1');
+const diaryClock = h => { const local = ((h % 24) + 24) % 24; return local >= 5 && local < 6 ? clock(h).replace(/^오전/, '새벽') : clock(h); };
 
-// 서술형 일기: 문단 배열(출발 · 가는 길 · 도착 · 가족이 남긴 것). 같은 기록이면 같은 글
+// 초등학생이 가족 여행을 적듯 짧고 쉬운 존댓말을 쓴다. 모든 여정이 시각 · 정차 종류 · 기록의 끝에 맞춰 문장을 고른다.
 export function diaryStory(log, j, { scene = null, stickers = [], plays = 0 } = {}) {
-  const ev = log.events ?? [], ps = log.passage, tEnd = j.tEnd, h0 = startOf(log), at = t => clock(h0 + t / 3600);
-  const out = [];
-  // 출발
-  const p1 = [`${at(0)}, ${eul(log.from)} 나섰다.`];
-  if (j.startBand === 'night') p1.push(h0 < 12 ? '아직 해가 뜨기 전이었다.' : '이미 해가 진 뒤였다.');
-  else if (j.startBand === 'dawn') p1.push('해가 뜰 무렵이었다.');
-  else if (j.startBand === 'dusk' || j.startBand === 'glow') p1.push('해가 질 무렵이었다.');
-  const seats = j.seats ? j.seats.filter(Boolean).length : 0;
-  if (seats) p1.push(`차에는 ${NUMKO[seats] ?? seats} 자리가 찼다.`);
-  out.push(p1.join(' '));
-  // 가는 길: 기록된 일을 시각 순서대로 이어 쓴다
-  const items = [];
-  const cross = (ps?.crossings ?? []).filter(c => !c.gap && c.t > 60 && c.t < tEnd);
-  cross.forEach((c, i) => items.push({ t: c.t, s: i ? `${durKo(c.t - cross[i - 1].t)}쯤 더 달려 ${c.to}에 들어섰다.` : `출발하고 ${durKo(c.t)}쯤 지나 ${c.to}에 들어섰다.` }));
-  const rests = ev.filter(e => e.event === 'stop' && e.place === 'rest_area' && e.t < tEnd);
-  if (rests.length) items.push({ t: rests[0].t, s: rests.length === 1 ? '휴게소에 들러 한 번 쉬었다.' : `휴게소에서 ${NUMKO[rests.length] ?? rests.length} 번 쉬었다.` });
-  if (j.tunnels.length) {
-    const t1 = j.tunnels[0].t1, left = tEnd - t1;
-    items.push({ t: t1, s: j.tunnels.length > 1 ? `터널을 ${NUMKO[j.tunnels.length] ?? j.tunnels.length} 곳 지났다.` : left < tEnd * 0.4 ? `도착을 ${durKo(left)}쯤 앞두고 터널을 지났다.` : '중간에 터널을 지났다.' });
+  const ev = log.events ?? [], tEnd = j.tEnd, h0 = startOf(log), hEnd = h0 + tEnd / 3600;
+  const endHour = ((hEnd % 24) + 24) % 24, overnight = hEnd >= 24;
+  const from = diaryPlace(log.from), to = diaryPlace(log.to), at = t => diaryClock(h0 + t / 3600);
+  const p1 = [`우리 가족은 오늘 ${ro(to)} 갑니다.`, `${at(0)}에 ${from}에서 출발했습니다.`];
+  const out = [p1.join(' ')];
+
+  // 경계의 분 단위 간격이나 터널 개수를 문장에 나열하지 않는다. 기록된 길과 쉼만 짧게 남긴다.
+  const names = (log.passage?.crossings ?? []).filter(c => !c.gap && c.t > 60 && c.t < tEnd)
+    .map(c => ({ 경기: '경기도', 강원: '강원도' }[c.to] ?? c.to));
+  const p2 = [];
+  if (names.length && names.length <= 4) {
+    const last = names.at(-1), before = names.slice(0, -1);
+    const via = before.length > 1 ? `${before.slice(0, -1).join(', ')}${jong(before.at(-2)) ? '과' : '와'} ${before.at(-1)}` : before[0];
+    p2.push(via ? `${eul(via)} 지나 ${last}에 들어왔습니다.` : `우리는 ${last}에 들어왔습니다.`);
   }
-  if (j.rains.length) items.push({ t: j.rains[0].t1, s: '와이퍼를 켜고 달린 때가 있었다.' });
-  const win = ev.find(e => e.event === 'window_open' && e.t < tEnd);
-  if (win) items.push({ t: win.t, s: '창문을 열었던 때가 있었다.' });
-  items.sort((a, b) => a.t - b.t);
-  const p2 = items.map(x => x.s);
-  if (ps?.sun?.min) p2.push(`가는 동안 약 ${ps.sun.min}분은 해 ${ps.sun.kind === 'rise' ? '뜨는' : '지는'} 쪽을 보고 달렸다.`);
-  out.push(p2.length ? p2.join(' ') : '가는 길에 기록에 남은 일은 따로 없었다.');
-  // 도착
-  const stop = log.stop ?? { kind: 'park' }, tc = at(tEnd), arrived = ev.some(e => e.event === 'arrive');
-  const p3 = [stop.kind === 'charge' ? `${tc}, ${log.to} 근처에 닿아 ${stop.min}분 동안 충전했다.${Number.isFinite(stop.from) && Number.isFinite(stop.to) ? ` 배터리는 ${stop.from}%에서 ${stop.to}%가 됐다.` : ''}`
-    : stop.kind === 'fuel' ? `${tc}, ${log.to} 근처에서 ${stop.min}분 동안 주유했다.`
-    : arrived ? `${tc}, ${log.to}에 도착해 차를 세웠다.` : `기록은 ${tc}에 끝났다.`];
-  p3.push(`모두 ${j.km}km를 ${durKo(tEnd)} 동안 달렸다.`);
-  out.push(p3.join(' '));
-  // 가족이 남긴 것(있을 때만)
+  const rests = ev.filter(e => e.event === 'stop' && e.place === 'rest_area' && e.t < tEnd);
+  if (rests.length) p2.push('휴게소에서 잠깐 쉬고 다시 출발했습니다.');
+  else if (!p2.length && j.tunnels.length) p2.push('가는 길에 터널도 지났습니다.');
+  // 시간의 흐름만 표현한다. 시각으로 햇빛 · 일출 · 맑은 하늘을 관측했다고 쓰지 않는다.
+  if (overnight) p2.push('우리 가족이 함께 길을 오는 동안 날짜가 바뀌었습니다.');
+  else if (h0 < 6 && endHour >= 6 && endHour < 12) p2.push('출발할 때는 새벽이었는데, 어느새 아침이 되었습니다.');
+  else if (h0 >= 12 && h0 < 18 && endHour >= 18) p2.push('우리 가족이 함께 가는 사이 어느새 저녁이 되었습니다.');
+  if (p2.length) out.push(p2.join(' '));
+
+  const stop = log.stop ?? { kind: 'park' }, tc = at(tEnd);
+  const arrived = ev.some(e => e.event === 'arrive' && e.t <= tEnd);
+  const charging = stop.kind === 'charge' && ev.some(e => e.event === 'charge_start' && e.t <= tEnd);
+  const fueling = stop.kind === 'fuel' && ev.some(e => e.event === 'fuel_start' && e.t <= tEnd);
+  if (charging || fueling) {
+    out.push(`${tc}, 우리 가족은 ${to} 근처에서 잠깐 멈췄습니다. ${charging ? '차를 충전하는 동안' : '차에 기름을 넣는 동안'} 우리도 쉬어 갑니다.`);
+  } else if (arrived) {
+    const p3 = [`${tc}, 우리 가족은 ${to}에 도착했습니다.`];
+    if (!overnight && h0 < 6 && endHour >= 6 && endHour < 12) p3.push('먼 길을 왔는데도 아직 아침입니다. 우리 가족이 함께 보낼 시간이 많이 남았습니다.');
+    else if (endHour >= 18 || endHour < 6) p3.push(`도착하고 보니 벌써 ${endHour >= 21 || endHour < 6 ? '밤' : '저녁'}입니다. 우리 가족이 함께 온 길을 일기에 적어 봅니다.`);
+    if (endHour >= 6 && endHour < 18) p3.push('이제 우리 가족은 어디부터 가 볼까요?');
+    out.push(p3.join(' '));
+  } else {
+    // 부분 기록은 목적지 도착이나 주차로 꾸미지 않는다.
+    out.push(`우리 가족이 함께 온 길은 ${tc}까지 남아 있습니다. 그 뒤의 기록은 아직 없습니다.`);
+  }
+
+  // 가족이 직접 고른 장면과 실제 저장된 놀이 흔적만 더한다.
   const sc = scene && j.scenes.find(s => s.id === scene), p4 = [];
-  if (sc) p4.push(`가족은 남기고 싶은 장면으로 ‘${sc.label}’${jong(sc.label) ? '을' : '를'} 골랐다.`);
-  if (stickers.length) p4.push(`공룡 놀이에서 받은 스티커 ${stickers.length}장을 붙였다.`);
-  else if (plays > 0) p4.push(`이 길로 놀이를 ${plays}번 했다.`);
+  if (sc) p4.push(`우리 가족은 ‘${sc.label}’${jong(sc.label) ? '을' : '를'} 일기에 남겼습니다.`);
+  if (stickers.length) p4.push('놀이에서 받은 공룡 스티커도 일기에 붙였습니다.');
+  else if (plays > 0) p4.push('우리가 지나온 길로 놀이도 했습니다.');
   if (p4.length) out.push(p4.join(' '));
   return out;
 }

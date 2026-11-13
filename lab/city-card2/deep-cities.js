@@ -6,6 +6,7 @@ import { rr } from './draw.js';
 import { TAU, HOR, WIDE, G, smooth, vg, trace, fillBelow, poly, disc, pines, hanokRoof, pineTree,
   hazeLayer, ridgeLayer, hillsLayer, sidesLayer, seaBand, seaLayers } from './deep-world.js';
 import { DEEP_SPOTS } from './deep-spots.js';
+import { DEEP_CITIES2 } from './deep-cities2.js';
 
 const NIGHT_BACK = { paper: '#0d0e13', ink: '#c9cddd', dark: true };
 
@@ -401,4 +402,4 @@ const jeonju = {
   },
 };
 
-export const DEEP = { sokcho, gangneung, busan, jeonju, ...DEEP_SPOTS };
+export const DEEP = { sokcho, gangneung, busan, jeonju, ...DEEP_CITIES2, ...DEEP_SPOTS };   // 11/12: 서울 · 제주 · 춘천 · 안동(deep-cities2.js) 추가 → 도시 8 + 관광지 8

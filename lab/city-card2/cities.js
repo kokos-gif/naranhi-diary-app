@@ -3,6 +3,7 @@
 import { PLACES } from './places.js';
 import * as A from './art.js';
 import * as AS from './art-spots.js';
+import * as AC from './art-cities2.js';
 
 const LOOK = {
   sokcho: {
@@ -30,6 +31,27 @@ const LOOK = {
     series: 'NAKDONG RIVER COLLECTION', fact: 'GEUMOSAN 977M', night: AS.gumiNight, band: AS.gumiBand,
     ticket: { tag: 'N-01', pass: 'NAKDONG RIVER PASS*', ring: 'NAKDONG·RIVER', font: 'tall', en: ['GUMI'], seed: 601,
       grad: ['#ff9a8b', '#ff6a88', '#c86dd7', '#7f7fd5', '#86a8e7', '#91eae4'], blobs: ['#ffb199', '#ff5f9e', '#9b7bff', '#7fe0e0'] },
+  },
+  // ───── 도시 4곳 추가(11/12 대표 선택). 선화는 art-cities2.js
+  seoul: {
+    series: 'HAN RIVER COLLECTION', fact: 'HAN RIVER', night: AC.seoulNight, band: AC.seoulBand,
+    ticket: { tag: 'R-01', pass: 'HAN RIVER PASS*', ring: 'HAN·RIVER', font: 'tall', en: ['SEOUL'], seed: 613,
+      grad: ['#ff6f91', '#ff9671', '#ffc75f', '#f9f871', '#7fd8be', '#4b9fff'], blobs: ['#ff7a9a', '#ffb35a', '#5fd0b0', '#5a8fff'] },
+  },
+  jeju: {
+    series: 'ISLAND COLLECTION', fact: 'HALLASAN 1947M', night: AC.jejuNight, band: AC.jejuBand,
+    ticket: { tag: 'J-01', pass: 'ISLAND PASS*', ring: 'JEJU·ISLAND', font: 'tall', en: ['JEJU'], seed: 619,
+      grad: ['#ffe14a', '#ffd23f', '#9be15d', '#3fd0c0', '#1ec9ff', '#3f8bff'], blobs: ['#fff06a', '#8ad85a', '#2fd4d0', '#3f9bff'] },
+  },
+  chuncheon: {
+    series: 'LAKE ROAD COLLECTION', fact: 'UIAM LAKE', night: AC.chuncheonNight, band: AC.chuncheonBand,
+    ticket: { tag: 'L-01', pass: 'LAKE ROAD PASS*', ring: 'LAKE·ROAD', font: 'tall', en: ['CHUN', 'CHEON'], seed: 631,
+      grad: ['#a18cd1', '#fbc2eb', '#e0c3fc', '#8ec5fc', '#6fb0e8', '#4a7ad0'], blobs: ['#b39ce0', '#ffc8e8', '#9ad0ff', '#5a8ae0'] },
+  },
+  andong: {
+    series: 'RIVER BEND COLLECTION', fact: 'HAHOE VILLAGE', night: AC.andongNight, band: AC.andongBand,
+    ticket: { tag: 'B-01', pass: 'RIVER BEND PASS*', ring: 'RIVER·BEND', font: 'tall', en: ['ANDONG'], seed: 641,
+      grad: ['#ff9a40', '#ffc040', '#f6d365', '#d0602a', '#8aa040', '#4a8a8a'], blobs: ['#ffb060', '#ffd860', '#e07a3a', '#7ab060'] },
   },
   // ───── 관광지(11/11): 같은 두 테마 틀에 관광지 장면 · 색 한 벌 · 띠 그림
   hwaseong: {

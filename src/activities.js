@@ -4,6 +4,8 @@
 export const ACTIVITIES = [
   { id: 'dino', name: '공룡 놀이', desc: '길 위에서 공룡을 잡아요', time: '약 2분', path: 'v2/play.html', card: 'dino', state: 'public' },
   { id: 'ufo', name: 'UFO 놀이', desc: 'UFO를 막아 우리 차를 지켜요', time: '2분 · 3분', path: 'ufo/play.html', card: 'ufo', state: 'public' },
+  // 11/12: 관광지 카드에 붙는 놀이(card: 'place' → 끝나면 지도 위 그 여행의 관광지 카드로 돌아온다)
+  { id: 'mem', name: '카드 짝 찾기', desc: '앱과 번갈아 여행 카드 짝을 찾아요', time: '약 2분', path: 'mem/play.html', card: 'place', state: 'public' },
   // 다음 후보(미구현 · 공개하지 않음): 지나온 순서 — 이 여행의 장면 세 개를 시각 순서대로 놓는다(구조 지침 7절)
   { id: 'order', name: '지나온 순서', desc: '이번 여행의 장면을 순서대로 놓아요', time: '짧은 놀이', path: null, card: null, state: 'dev' },
 ];

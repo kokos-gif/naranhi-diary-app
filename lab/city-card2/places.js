@@ -11,6 +11,11 @@ export const PLACES = [
   { id: 'busan', no: '003', ko: '부산', en: 'BUSAN', region: '부산', ll: [129.0750, 35.1798], th: 5, sea: '남해' },
   { id: 'jeonju', no: '004', ko: '전주', en: 'JEONJU', region: '전북', ll: [127.1480, 35.8242], th: 35, sea: '서해' },
   { id: 'gumi', no: '005', ko: '구미', en: 'GUMI', region: '경북', ll: [128.3445, 36.1195], th: 0, sea: null, noMap: true },   // UFO 지키기 판(평택→구미)의 S 보상 카드
+  // 도시 4곳 추가(11/12 대표 선택). 뒷면 지도는 아직 받지 않음(외부 요청이라 대표 승인 뒤) → noMap
+  { id: 'seoul', no: '006', ko: '서울', en: 'SEOUL', region: '서울', ll: [126.9780, 37.5665], th: 0, sea: null, noMap: true },
+  { id: 'jeju', no: '007', ko: '제주', en: 'JEJU', region: '제주', ll: [126.5312, 33.4996], th: 0, sea: '남해', noMap: true },
+  { id: 'chuncheon', no: '008', ko: '춘천', en: 'CHUNCHEON', region: '강원', ll: [127.7298, 37.8813], th: 0, sea: null, noMap: true },
+  { id: 'andong', no: '009', ko: '안동', en: 'ANDONG', region: '경북', ll: [128.7294, 36.5684], th: 0, sea: null, noMap: true },
   // 관광지(11/11 대표 선택). noMap = 뒷면 경로 · 바탕 지도를 아직 받지 않음(받으면 지우고 th 를 맞춘다)
   { id: 'hwaseong', no: '101', kind: 'spot', ko: '수원화성', en: 'HWASEONG', region: '경기', ll: [127.0119, 37.2871], th: 0, noMap: true },
   { id: 'chuam', no: '102', kind: 'spot', ko: '촛대바위', en: 'CHUAM', region: '강원', ll: [129.1626, 37.4806], th: 0, sea: '동해', noMap: true },

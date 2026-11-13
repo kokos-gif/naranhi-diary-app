@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>카드 짝 찾기 · 잠깐 놀이</title>
+<!-- 차량 화면 크기: 모든 크기를 rem 으로 쓰고 화면에 맞춰 rem 을 정한다(1280×720 에서 1rem = 16px). 공룡 · UFO 놀이와 같은 규칙 -->
+<script>(function () { function f() { var s = Math.min(Math.max(Math.min(innerWidth / 1280, innerHeight / 720), 0.62), 1.4); document.documentElement.style.fontSize = (16 * s).toFixed(2) + 'px'; } f(); addEventListener('resize', f); })();</script>
+<link rel="stylesheet" href="../src/gfx/naranhi.css"><!-- 나란히 재질 한 벌(카드 뒷면) -->
+<link rel="stylesheet" href="./mem.css">
+</head>
+<body data-turn="kid">
+<header id="top"><a id="backTop" class="toplink"href="../home.html">← 이 여행으로</a><h1><i class="mark"></i>카드 짝 찾기</h1><span id="route"></span><span id="left"></span></header>
+<main id="stage">
+  <aside class="side kid"><b>나</b><div class="score" id="kidScore">0<small>짝</small></div><span class="tag" id="kidTag">내 차례</span><div class="won" id="kidWon"></div></aside>
+  <div id="board" aria-label="카드 판"></div>
+  <aside class="side app"><b>앱</b><div class="score" id="appScore">0<small>짝</small></div><span class="tag" id="appTag">앱 차례</span><div class="say" id="say" aria-live="polite"></div><div class="won" id="appWon"></div></aside>
+</main>
+<div id="zoom" hidden></div>
+<!-- 카드 뒷면이 같이 쓰는 색(한 번만 정의) -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <linearGradient id="nrHolo" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff8fd0"/><stop offset=".3" stop-color="#ffe08a"/><stop offset=".6" stop-color="#8fe9ff"/><stop offset="1" stop-color="#b79bff"/></linearGradient>
+  <linearGradient id="nrFoil" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#8b90a6"/><stop offset=".5" stop-color="#e6e9f6"/><stop offset="1" stop-color="#8b90a6"/></linearGradient>
+  <path id="nrRing" d="M46.5 46.2 a20.3 20.3 0 1 1 -0.01 0"/>
+</defs></svg>
+<!-- 시작 판: 판 크기 고르기 · 보상 약속 -->
+<div id="start" class="ov"><div class="sheet">
+  <h1>카드 짝 찾기</h1>
+  <p>앱과 번갈아 카드 두 장씩 뒤집어요. 같은 그림이면 내 짝이 되고 <b>한 번 더</b> 해요.</p>
+  <p class="note">카드는 전국 16곳(도시 8 · 관광지 8)의 3D 카드예요. 판마다 섞는 순서가 달라요.</p>
+  <p id="promise" class="promise"></p>
+  <div class="modes" id="modes"></div>
+  <div class="actions"><button id="go" class="btn main" type="button">시작하기</button><a id="startBack" class="btn" href="../home.html">돌아가기</a></div>
+</div></div>
+<div id="prep" class="ov" hidden><div class="sheet"><h1>카드를 섞고 있어요</h1><p id="prepN"></p></div></div>
+<div id="pause" class="ov" hidden><div class="sheet"><h1>잠깐 멈췄어요</h1><p>준비되면 이어서 해요.</p><div class="actions"><button id="resume" class="btn main" type="button">이어 하기</button></div></div></div>
+<div id="result" class="ov" hidden><div class="sheet">
+  <h1 id="resTitle"></h1><p id="resScore" class="res-score"></p>
+  <div id="resReward"></div><div id="resPreview" class="preview"></div>
+  <div class="actions"><a id="resBack" class="btn main" href="../home.html">이 여행으로 돌아가기</a><button id="retrySave" class="btn" type="button" hidden>다시 보관하기</button><button id="again" class="btn" type="button">한 판 더</button></div>
+</div></div>
+<div id="fail" class="ov" hidden><div class="sheet"><h1>카드를 준비하지 못했어요</h1><p id="failMsg"></p><div class="actions"><a class="btn" href="../home.html">첫 화면으로</a><button class="btn" type="button" onclick="location.reload()">다시 불러오기</button></div></div></div>
+<!-- 화면 전체 잠금(주행 중 · 확인 중): 모든 판을 덮는다. 글자는 ufo/src/gate.js 가 상태대로 바꾼다 -->
+<div id="gateLock" class="ov lock" role="alertdialog" aria-modal="true" aria-labelledby="gateMsg" hidden><div class="sheet"><h1 id="gateTitle">잠깐 기다려요</h1><p id="gateMsg">차 상태를 확인하고 있어요.</p><button id="gateDemo" type="button" hidden>PC 시연: 주차(P)로 바꾸기</button></div></div>
+<script type="module" src="./src/play.js"></script>
+</body>
+</html>
