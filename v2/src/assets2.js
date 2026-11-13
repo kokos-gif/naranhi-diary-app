@@ -1,6 +1,6 @@
-// v2 자산 불러오기 (2026-11-10): 저장소에 이미 있는 것만 쓴다 — 공룡 6종(Quaternius, 동작 포함) · 필요한 자연 모델(Kenney) · 차 25(Kenney). 전부 CC0.
+// 공룡 놀이 자산 불러오기: 저장소에 이미 있는 것만 쓴다 — 공룡 6종(Quaternius, 동작 포함) · 필요한 자연 모델(Kenney) · 차 25(Kenney). 전부 CC0.
 // 외곽선·덧씌운 무늬 재질은 쓰지 않는다(모델 재질에 단색만 준다 — 모델 파일에는 색이 없다).
-// 공룡 동작 보정(11/10 2차): ① 달리기·걷기 속도를 동작에서 직접 잰다(발이 땅에 닿아 있는 동안 뒤로 밀리는 속도 = 미끄러지지 않는 이동 속도)
+// 공룡 동작 보정: ① 달리기·걷기 속도를 동작에서 직접 잰다(발이 땅에 닿아 있는 동안 뒤로 밀리는 속도 = 미끄러지지 않는 이동 속도)
 //   ② 동작을 다리(아래)와 몸통·머리(위)로 나눠, 달리면서 무는 동작을 겹친다(달리는 중에 선 자세로 미끄러지지 않게) ③ 발 박자는 0.55~1.6배 안에서만 바꾼다.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -40,7 +40,7 @@ export const DINO = {
   stego: ['Stegosaurus', 3.6, 2.4], trex: ['Trex', 6.4, 3.3], apato: ['Apatosaurus', 9.5, 5.0],
 };
 // 피부색: 공룡 모델의 재질은 이름만 있고 색이 전부 흰색이다 → 재질 이름마다 색을 준다(카드 그림의 색. 무늬·외곽선 없이 단색)
-// 11/11: 새 스티커풍 카드 그림(assets/cards/v2)의 색에 맞췄다. 떨어지는 카드 색(play.js KIND.col)과 손패 바탕색도 같은 값이다.
+// 스티커풍 카드 그림(assets/cards/v2)과 같은 색을 쓴다. 떨어지는 카드 색(play.js KIND.col)과 손패 바탕색도 같은 값이다.
 const SKIN = {
   raptor: { Brown: '#f0582e', LightBrown: '#ffe2b8', Black: '#3a1a2e' },
   alpha: { Brown: '#8f6ad8', LightBrown: '#e6d8ff', Black: '#2e2438' },                                   // 우두머리 랩터(보라)

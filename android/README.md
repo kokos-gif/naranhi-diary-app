@@ -30,9 +30,9 @@ Release는 저장소 밖의 서명키와 다음 환경 변수를 먼저 준비�
 .\gradlew.bat :app:assembleRelease :app:lintRelease
 ```
 
-Release 결과: `app/build/outputs/apk/release/app-release.apk`. 현재 버전은 `1.0.2-demo`(`versionCode 3`)입니다. 서명 설정이 빠지면 release 빌드를 중단합니다. 최종 제출 APK와 실제 설치 검증 결과는 저장소 최상위 README에서 안내합니다. 제출용 `build-release.ps1`은 소스 변경을 먼저 커밋해야 실행할 수 있습니다. 빌드 도중 소스가 바뀌거나 APK의 웹 파일이 소스와 다르면 기존 제출 APK를 교체하지 않고 중단합니다.
+Release 결과: `app/build/outputs/apk/release/app-release.apk`. 현재 버전은 `1.0.3-demo`(`versionCode 4`)입니다. 서명 설정이 빠지면 release 빌드를 중단합니다. 최종 제출 APK와 실제 설치 검증 결과는 저장소 최상위 README에서 안내합니다. 제출용 `build-release.ps1`은 소스 변경을 먼저 커밋해야 실행할 수 있습니다. 빌드 도중 소스가 바뀌거나 APK의 웹 파일이 소스와 다르면 기존 제출 APK를 교체하지 않고 중단합니다.
 
-`syncWebAssets` 작업이 저장소 최상위의 실행용 HTML·CSS·JS·데이터·그림·모델·라이브러리를 빌드 출력 폴더로 복사합니다. 원본 웹 파일을 Android 소스에 중복 보관하지 않습니다. 내부 문서·raw 자료·캡처·영상은 패키징하지 않습니다.
+`syncWebAssets` 작업이 저장소 최상위의 실행용 HTML·CSS·JS·데이터·그림·모델·라이브러리를 빌드 출력 폴더로 복사합니다. 원본 웹 파일을 Android 소스에 중복 보관하지 않습니다. 내부 문서·raw 자료·캡처·영상과 공룡 놀이의 로컬 QA 도구는 패키징하지 않습니다.
 
 ## 실행 범위
 

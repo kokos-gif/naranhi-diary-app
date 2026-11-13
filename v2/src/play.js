@@ -1,4 +1,4 @@
-// 우리 차 지키기 · 쥬라기 시대 — 1차 구현 (v2, 2026-11-10 · 긴장 조정 2차)
+// 우리 차 지키기 · 쥬라기 시대
 // 우리 차가 기록의 길(쥬라기 무대)을 달리고, 아이 탈것이 그 둘레를 사방으로 누비며 지킨다.
 //   쏘기: 톡한 자리로 물풍선(공룡을 톡 하면 그 공룡을 겨눈다). 꾹 눌렀다 떼면 큰 물풍선(범위). 물풍선은 12m 까지만 닿는다 → 다가가야 한다.
 //   막기: 날아오는 진흙은 쏘아 터뜨리거나 공룡과 우리 차 사이에 서서 받아낸다.   줍기: 체력 0 → 거품 → 카드. 다가가면 손패로.
@@ -6,13 +6,15 @@
 //   공룡은 전부 "예고 → 공격"이고, 예고 중에 집중해서 맞히면 취소된다(랩터 2발 · 파라 1발 · 트리케라 5 · 티라노 6).
 // 공룡 움직임은 땅 기준으로 말이 되게 한다: 길가에서 기다리다(땅에 서 있음) 우리 차가 오면 같이 달린다. 차보다 훨씬 빨리 달리는 공룡은 없다.
 // 모든 자리·순서는 기록 id 시드에서 나온다(난수 없음). 좌표: 우리 차 기준 x = 옆(+ 오른쪽 = 화면 오른쪽), z = 앞(+).
-// 방향각 face 도 이 좌표 기준(atan2(옆, 앞))이라 그릴 때는 head − face 다(11/10 실측: + 로 더해서 옆으로 뛰는 공룡·탈것이 거울처럼 거꾸로 보였다).
-// 11/10 2차(대표 실측): 공룡 6종 전부(스테고 = 큰 물풍선만 들어감 · 초거대 = 물풍선 5번 인사하면 카드) · 한 마리에 카드 1~2장 · 등급 C 동/B 은/A 금(시드 난수)
-//   · 스킬(랩터 카드 3장 = 우리 차 체력 +30, 5장 = 물폭탄 소나기) · 판 약 2분 15초(TF) · 우리 차 = 도시편 가족차(시작 화면에서 고름) · WASD 좌우 바로잡음.
+// 방향각 face는 atan2(옆, 앞)이다. 월드 회전은 head − face로 변환한다.
+// 수집 규칙: 공룡 6종 전부(스테고 = 큰 물풍선만 들어감 · 초거대 = 물풍선 5번 인사하면 카드) · 한 마리에 카드 1~2장 · 등급 C 동/B 은/A 금(시드 난수)
+//   · 스킬(랩터 카드 3장 = 우리 차 체력 +30, 5장 = 물폭탄 소나기) · 판 약 2분 15초(TF) · 우리 차 = 도시편 가족차(시작 화면에서 고름) · WASD 이동 지원.
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { Post2 } from './post2.js';
+import { DINO_QUALITY, createDinoQualityController } from './quality.js';
+import { createFrameClock, markNearby, isDinoDevMode } from './runtime.js';
 import { makeSky } from '../../src/gfx/sky.js';
 import { moodTarget, mixMood, newMood } from '../../src/gfx/mood.js';
 import { normalize, loadLog, hasLog } from '../../src/source.js';
@@ -23,7 +25,7 @@ import { makeKidPlane } from './cars.js';
 import { makeFamilyCar } from '../../src/gfx/props.js';
 import { snd } from './sound.js';
 import { diaryStart, diaryFinish } from './diary.js';
-import { backHref } from '../../src/activities.js';   // 놀이 → 같은 여행으로 돌아가는 주소(11/12 감사 S02)
+import { backHref } from '../../src/activities.js';   // 놀이 → 같은 여행으로 돌아가는 주소
 import { makeSignals } from '../../src/signals.js';
 import { makeGate } from '../../src/gate.js';
 import { makeJuice } from '../../src/gfx/juice.js';
@@ -32,10 +34,14 @@ import { pickShield, pickTriple } from '../../src/cardcombo.js';
 
 const $ = id => document.getElementById(id), qs = new URLSearchParams(location.search);
 const requestedLog = qs.get('log');
-// 11/12 코드리뷰 5: 모르는 여행 id 를 A1 로 바꿔 놀지 않는다(UFO 와 같게 실패 판 — play.html 이 받는다). 주소에 log 가 없을 때만 개발용 기본 A1
+// 알 수 없는 여행 ID는 오류 화면으로 보낸다. log가 없는 직접 진입에서만 A1을 사용한다.
 if (requestedLog != null && !hasLog(requestedLog)) throw Object.assign(new Error(`여행 기록 ${requestedLog} 를 찾지 못했어요`), { code: 'no-log' });
 const LOG_ID = requestedLog ?? 'A1', VEH = qs.get('v') ?? 'kart';
 const gate = makeGate(), sig = makeSignals();
+const DEV = isDinoDevMode({
+  search: location.search, protocol: location.protocol, hostname: location.hostname,
+  native: sig.native, demoBridge: window.NaranhiDemo, nativeBridge: window.PleosNative,
+});
 let paused = false, started = false;
 // 우리 차: family = 도시편(v1) 가족차(기본) · 그 밖 = Kenney 차 이름(suv-luxury 등, 고르는 화면 = cars.html). 시작 화면에서 고르면 기억한다. ?car=이름 이 먼저
 let CARNAME = qs.get('car'); if (!CARNAME) { try { CARNAME = localStorage.getItem('v2car'); } catch { /* 저장소를 못 써도 진행 */ } } CARNAME = CARNAME || 'family';
@@ -43,9 +49,9 @@ const KNAME = CARNAME === 'family' ? 'suv-luxury' : CARNAME;   // 함께 불러 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), lerp = (a, b, k) => a + (b - a) * k, wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 const log = await loadLog(LOG_ID), lv = buildLevel(log);   // 기록 읽기는 공통 창구 하나로(강릉 시연 여정 포함)
 // 길을 0.22배로 줄여 초속 8.8m(시속 32km)로 달린다 — 랩터가 제 보폭으로 나란히 뛸 수 있는 속도(13.6m/s 일 때는 다리만 헛돌았다)
-// 판 길이(11/10 대표: 3분은 길다): 길 전체를 TF 배로 줄이고 속도는 그대로 둔다 → 달리는 시간 165초 → 약 119초(끝까지 약 2분 15초). WS = 길 그림 배율
+// 판 길이: 길 전체를 TF 배로 줄이고 속도는 그대로 둔다 → 달리는 시간 165초 → 약 119초(끝까지 약 2분 15초). WS = 길 그림 배율
 const TF = 0.72, KS = 0.22, WS = KS * TF, V = lv.V * KS, T_DRIVE = lv.T_DRIVE * TF, T_END = T_DRIVE + (lv.T_END - lv.T_DRIVE), Lm = V * T_END, RANGE = 12;
-// 출발은 곧은 길에서(11/10 대표: 커브에서 시작하면 초반이 답답하다): 처음 S0 m 는 S0 지점의 방향으로 곧게 편다(그 뒤 길은 그대로, 자리·방향이 이어진다)
+// 출발은 조작에 익숙해지도록 곧은 길에서 한다: 처음 S0 m 는 S0 지점의 방향으로 곧게 편다(그 뒤 길은 그대로, 자리·방향이 이어진다)
 const S0 = 150, c0 = (() => { const c = lv.course.sample(S0 / WS); return { x: c.x, z: c.z, tx: c.tx, tz: c.tz }; })();
 const cs = s => (s >= S0 ? lv.course.sample(s / WS) : { x: c0.x - (c0.tx * (S0 - s)) / WS, z: c0.z - (c0.tz * (S0 - s)) / WS, tx: c0.tx, tz: c0.tz });
 const P = (s, u = 0, y = 0, out = new THREE.Vector3()) => { const c = cs(s); return out.set(c.x * WS - c.tz * u, y, c.z * WS + c.tx * u); };
@@ -59,24 +65,25 @@ if (lv.straight) {
   spans = spans.filter(([x, y]) => y - x > 70).sort((p, q) => (q[1] - q[0]) - (p[1] - p[0]));
   if (spans[0]) lake = [spans[0][0] + 8, Math.min(spans[0][1] - 8, spans[0][0] + 240)];
 }
-// 다리 구간: 물가에서 길이 물에 잠기기 시작하는 데까지(무대의 통나무는 ±28m 더 깔린다 — 11/10 대표: 다리가 끊겨 보였다)
+// 다리 구간: 물가에서 길이 물에 잠기기 시작하는 데까지(연결부가 끊겨 보이지 않도록 통나무는 ±28m 더 깐다)
 const inLake = s => !!lake && s > lake[0] - 24 && s < lake[1] + 24,inTunnel = s => tunnels.some(([a, b]) => s > a && s < b);
 
 // ── 장면 ──
-const canvas = $('view');
+const canvas = $('view'), renderQuality = createDinoQualityController();
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.toneMapping = THREE.NoToneMapping;
-// 그림체 시안: ?look=toon = 3D 툰(빛 3단 · 윤곽선 · 그림자 색 · 종이 결). 재질 컴파일 전에 켠다
-const TOON = new URLSearchParams(location.search).get('look') === 'toon' && enableToonLighting(), post = TOON ? new ToonPost(renderer) : new Post2(renderer), scene = new THREE.Scene();
+// 로컬 QA 그림체 시안: ?qa&look=toon = 3D 툰(빛 3단 · 윤곽선 · 그림자 색 · 종이 결). 재질 컴파일 전에 켠다
+const TOON = DEV && qs.get('look') === 'toon' && enableToonLighting();
+const post = TOON ? new ToonPost(renderer) : new Post2(renderer, DINO_QUALITY.post), scene = new THREE.Scene();
 scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
 const camera = new THREE.PerspectiveCamera(44, 1, 0.5, 2600), sky = makeSky(); scene.add(sky.mesh);
 scene.fog = new THREE.Fog('#dcefff', 260, 1500);
 const hemi = new THREE.HemisphereLight('#e4f3ff', '#7fae62', 1.0), sun = new THREE.DirectionalLight('#fff3dc', 2.5);
-sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -55, right: 55, top: 55, bottom: -55, near: 1, far: 420 }); sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.05;
+sun.castShadow = true; sun.shadow.mapSize.set(DINO_QUALITY.shadowMapSize, DINO_QUALITY.shadowMapSize); Object.assign(sun.shadow.camera, { left: -55, right: 55, top: 55, bottom: -55, near: 1, far: 420 }); sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.05;
 scene.add(hemi, sun, sun.target);
 function resize() {
   const w = canvas.clientWidth || innerWidth, h = canvas.clientHeight || innerHeight;
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5, 1080 / h)); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+  renderer.setPixelRatio(Math.min(devicePixelRatio, DINO_QUALITY.maxPixelRatio, renderQuality.maxRenderHeight / h)); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
   const b = renderer.getDrawingBufferSize(new THREE.Vector2()); post.setSize(b.x, b.y);
 }
 addEventListener('resize', resize); resize();
@@ -91,7 +98,7 @@ function familyCar() {   // 도시편(v1) 가족차를 그대로 빌린다(앞 =
 const cars = { family: familyCar(), kenney };
 let car = CARNAME === 'family' ? cars.family : kenney;   // 지금 보이는 우리 차(시작 화면에서 바꿀 수 있다 — 그림만 바뀌고 규칙은 같다)
 scene.add(stage.group, cars.family.root, kenney.root); cars.family.root.visible = car === cars.family; kenney.root.visible = car === kenney;
-{ // 지붕 짐받이와 여행 가방 3개(다음 단계에서 익룡이 노리는 것). Kenney 차에만 — 가족차는 지붕 짐함이 있다
+{ // 지붕 짐받이와 여행 가방 3개. Kenney 차에만 — 가족차는 지붕 짐함이 있다
   const top = kenney.size.y, rack = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.07, 2.3), new THREE.MeshStandardMaterial({ color: '#2b3040', roughness: 0.7 })); rack.position.set(0, top + 0.04, -0.3); rack.castShadow = true; kenney.root.add(rack);
   [['#e5484d', -0.35, 0.5, 0.9, 0.42, 0.62], ['#ffd23f', 0.36, 0.42, 0.62, 0.36, 0.9], ['#3f7fe0', 0.0, -0.75, 1.25, 0.38, 0.72]].forEach(([c, x, z, w, h, d]) => { const b = new THREE.Mesh(new RoundedBoxGeometry(w, h, d, 3, 0.08), new THREE.MeshStandardMaterial({ color: c, roughness: 0.6 })); b.position.set(x, top + 0.08 + h / 2, z - 0.3); b.castShadow = true; kenney.root.add(b); });
 }
@@ -102,9 +109,9 @@ if (!plane) { // 물풍선 대포와 풍선 통
   ['#ff6b6b', '#5ec8ff', '#7cf08a', '#ff8fb3'].forEach((c, i) => { const b = new THREE.Mesh(new THREE.SphereGeometry(0.2, 12, 10), new THREE.MeshStandardMaterial({ color: c, roughness: 0.3 })); b.position.set(-0.45 + (i % 2) * 0.3, 1.15 + (i > 1 ? 0.22 : 0), -0.75 - (i % 2) * 0.1); kidM.root.add(b); });
 }
 scene.add(kidM.root);
-// 손맛 연출(11/11): 흔들림 · 시야 펀치 · 번쩍임 · 고리 · 카드 날아가기. 그림 · 화면 글자 · 소리만 바꾸고 규칙(점수 · 체력 · 멈춤 시간)은 그대로다
+// 타격 연출: 흔들림 · 시야 펀치 · 번쩍임 · 고리 · 카드 날아가기. 그림 · 화면 글자 · 소리만 바꾸고 규칙(점수 · 체력 · 멈춤 시간)은 그대로다
 const fx = makeJuice({ scene, camera }), SV = new THREE.Vector3(), RV = new THREE.Vector3(), L = (x, z, y) => () => loc(x, z, y, RV), KL = (dy = 0.6) => () => loc(G.kid.x, G.kid.z, 1.5 + FLY + dy, RV);
-// 미리 데우기(11/10 조작 연구): 첫 공룡이 나올 때 뼈대 재질·그림자 셰이더를 처음 컴파일하느라 끊겼다(실측: 첫 랩터 프레임에 셰이더 2개 새로 컴파일).
+// 첫 등장 시 셰이더 컴파일로 끊기지 않도록 뼈대 재질과 그림자를 미리 렌더링한다.
 // 공룡을 땅 밑(안 보이는 곳)에 한 마리씩 두고 시작 화면 뒤에서 두 번 그려 미리 컴파일한 뒤 치운다. 카드 그림도 미리 풀어 둔다
 let warm = ['raptor', 'para', 'trike', 'stego', 'trex'].map(kd => { const d = makeDino(kd); d.root.position.set(0, -40, 0); scene.add(d.root); return d; }), warmN = 0;
 ['raptor', 'para', 'trike', 'stego', 'trex', 'bronto'].forEach(n => { const im = new Image(); im.src = `../assets/cards/v2/${n}.webp`; im.decode?.().catch(() => { /* 못 풀어도 진행 */ }); });
@@ -125,15 +132,15 @@ const COLORS = ['#ff6b6b', '#ffd23f', '#5ec8ff', '#7cf08a', '#ff8fb3', '#b58cff'
 // 공룡 6종(저장소에 있는 모델 전부). 아파토(초거대)는 싸우는 상대가 아니라 호수를 건너는 배경 — 물풍선으로 인사하면 카드를 준다
 const KIND = { raptor: { hp: 4, pts: 100, name: '랩터', short: '랩터', col: '#f0582e' }, para: { hp: 6, pts: 160, name: '파라사우롤로푸스', short: '파라', col: '#a6cc2f' }, trike: { hp: 12, pts: 300, name: '트리케라톱스', short: '트리케라', col: '#f58a1f' },
   stego: { hp: 6, pts: 240, name: '스테고사우루스', short: '스테고', col: '#a97be0' }, trex: { hp: 64, pts: 1500, name: '티라노사우루스', short: '티라노', col: '#d9263a' }, apato: { hp: 0, pts: 600, name: '아파토사우루스', short: '아파토', col: '#8cc23f' } };
-const ART = { raptor: 'raptor', para: 'para', trike: 'trike', stego: 'stego', trex: 'trex', apato: 'bronto' };   // 카드 그림(assets/cards/web). 파라·티라노는 11/10 Codex 생성, 아파토는 브론토 그림을 쓴다
-// 시험·녹화용 자동 조작(?bot=low|mid|pro, 값 없으면 mid · ?bot=idle 은 손을 안 대는 아이): gap = 쏘는 간격(초) · react = 상대를 바꾸는 데 걸리는 시간 · miss = 빗나가는 비율(%)
+const ART = { raptor: 'raptor', para: 'para', trike: 'trike', stego: 'stego', trex: 'trex', apato: 'bronto' };   // 아파토는 브론토 그림을 사용한다. AI 생성 자산의 출처는 assets/generated-assets.json에 기록한다.
+// 로컬 QA 자동 조작(?qa&bot=low|mid|pro, 값 없으면 mid · ?bot=idle 은 손을 안 대는 아이): gap = 쏘는 간격(초) · react = 상대를 바꾸는 데 걸리는 시간 · miss = 빗나가는 비율(%)
 // multi = 움직이면서 쏠 수 있는가(키보드+마우스를 같이 쓰는 숙련만. 손가락 하나로는 끌기와 톡을 번갈아 한다)
 const BOTS = { low: { gap: 0.85, react: 0.9, miss: 28, big: 0, block: 0, dodge: 0, multi: 0 }, mid: { gap: 0.42, react: 0.45, miss: 12, big: 1, block: 1, dodge: 1, multi: 0 }, pro: { gap: 0.22, react: 0.2, miss: 3, big: 1, block: 1, dodge: 1, multi: 1 } };
-// 조정 값(?k=이름:값,이름:값 으로 바꿔 가며 잰다): rise = 안 맞을 때 기세가 오르는 속도(/초) · drop = 체력 1 잃을 때 기세 하락 · add = 랩터 떼에 더하는 수 · mercy = 기세가 바닥일 때 피해 배율
+// 로컬 QA 조정 값(?qa&k=이름:값,이름:값 으로 바꿔 가며 잰다): rise = 안 맞을 때 기세가 오르는 속도(/초) · drop = 체력 1 잃을 때 기세 하락 · add = 랩터 떼에 더하는 수 · mercy = 기세가 바닥일 때 피해 배율
 const T = { rise: 0.08, drop: 0.06, add: 0, mercy: 0.55, latch: 2, drain: 4, mud: 8, trike: 18, bite: 15, tail: 12, bomb: 6 };   // tail = 스테고 꼬리 · bomb = 물폭탄 소나기 피해
-for (const kv of (qs.get('k') ?? '').split(',')) { const [key, val] = kv.split(':'); if (key in T && val !== undefined && !Number.isNaN(Number(val))) T[key] = Number(val); }
-const BOT = !qs.has('bot') || qs.get('bot') === 'idle' ? null : BOTS[qs.get('bot')] ?? BOTS.mid;
-// 쏘기 방식(11/10 조작 연구, 시작 화면에서 고름): 'tap' = 톡 한 자리로 직접 · 'auto' = 가까운 공룡에게 저절로(손은 이동·꾹·스킬만). ?fire=auto 가 먼저
+for (const kv of (DEV ? qs.get('k') ?? '' : '').split(',')) { const [key, val] = kv.split(':'); if (key in T && val !== undefined && !Number.isNaN(Number(val))) T[key] = Number(val); }
+const BOT = !DEV || !qs.has('bot') || qs.get('bot') === 'idle' ? null : BOTS[qs.get('bot')] ?? BOTS.mid;
+// 시작 화면의 쏘기 방식: 'tap' = 톡 한 자리로 직접 · 'auto' = 가까운 공룡에게 저절로(손은 이동·꾹·스킬만). ?fire=auto 가 먼저
 let AUTO = qs.get('fire') === 'auto'; if (!qs.has('fire')) { try { AUTO = localStorage.getItem('v2fire') === 'auto'; } catch { /* 저장소를 못 써도 진행 */ } }
 
 // ── 판 상태 ──
@@ -142,7 +149,7 @@ const G = { t: 0, count: 3.3, sm: 0, v: V, hp: 100, hpLag: 100, minHp: 100, scor
   shieldT: 0, skillN: {}, shots: 0, hits: 0, blocks: 0, hold: 0, holding: false, aim: null, planI: 0, autoT: 0, botT: 0, botSw: 0, botCh: 0, botN: 0, botTgt: null, damageBy: {}, clingT: 0, farT: -9, lastTapT: 0, smokeT: 0, smokeN: 0, bossDone: false, extraT: 0, extraN: 0, taught: {}, heat: 0, hurtT: -9, heatMax: -1, queue: null, cardN: 0, grades: {}, trail: [], skills: 0, botSk: 0, rcShown: -1, stopT: -9, autoShotT: -9, hover: null };
 // 상대가 나오는 순서(기록 시드): 연습 → 파도(랩터 떼 · 진흙 던지는 파라 · 길을 가로지르는 트리케라) → 터널 출구 매복 → 호수에서 초거대 공룡 → 티라노 보스
 const plan = [], rng = rngFrom('v2-foes-' + log.id), BOSS_T = Math.round(T_DRIVE - 38);
-// 파도 무늬 9가지를 돌려 쓴다(11/10 대표: 랩터만 많이 나온다 → 6종이 고루). 랩터는 함께 오는 떼 · 터널 매복 · 보스 부름으로도 나온다(스킬에 쓰는 카드)
+// 여러 공룡이 고루 나오도록 파도 무늬 9가지를 순환한다. 랩터는 함께 오는 떼 · 터널 매복 · 보스 부름으로도 나온다(스킬에 쓰는 카드)
 const WAVES = [['para', 1], ['raptor', 2], ['stego', 1], ['trike', 1], ['raptor', 3, true], ['para', 2], ['stego', 2], ['trike', 2], ['raptor', 3, true]];
 plan.push({ t: 4, kind: 'raptor', side: -1, n: 1, easy: true }, { t: 10, kind: 'raptor', side: 1, n: 2, easy: true });
 for (let t = 15, w = 0, j = 0; t < BOSS_T - 9; j++) {
@@ -154,7 +161,7 @@ for (let t = 15, w = 0, j = 0; t < BOSS_T - 9; j++) {
     plan.push({ t, kind, side, n: n + (ph === 2 && kind === 'raptor' ? 1 : 0), hunter: !!hunter });
     if (kind !== 'raptor' && ph >= 1) plan.push({ t: t + 1.6, kind: 'raptor', side: -side, n: 2 });   // 집중 구간부터는 던지는 공룡·돌진과 함께 랩터가 반대편에서 온다(한꺼번에 둘을 봐야 한다)
   }
-  t += ([5.6, 4.9, 4.3][ph] + rng() * 0.6) / 1.3;   // 11/11 밤 대표 "적이 듬성듬성" → 등장 30% 더(간격 ÷1.3)   // 판이 짧아진 만큼 촘촘히(전 7.2 · 6.2 · 5.4) — 터널·호수가 판의 큰 몫을 차지해도 9가지 무늬가 다 나오게
+  t += ([5.6, 4.9, 4.3][ph] + rng() * 0.6) / 1.3;   // 터널·호수 구간을 제외한 짧은 판에도 여러 무늬가 나오도록 간격을 조정한다.
 }
 tunnels.forEach(([, b], i) => plan.push({ t: b / V + 0.3, kind: 'raptor', side: i % 2 ? -1 : 1, n: 3, ambush: true }));
 if (lake) plan.push({ t: lake[0] / V - 1.5, kind: 'apato' });
@@ -162,6 +169,20 @@ plan.push({ t: BOSS_T, kind: 'trex' });
 plan.sort((a, b) => a.t - b.t);
 
 // ── 화면 글자 ──
+const hudValues = new Map();
+function hudText(id, value, format = String) {
+  let entry = hudValues.get(id);
+  if (!entry) { entry = { element: $(id) }; hudValues.set(id, entry); }
+  if (entry.value === value) return;
+  entry.value = value;
+  entry.element.textContent = format(value);
+}
+function hudWidth(id, value) {
+  const element = $(id), width = `${Math.round(value * 10) / 10}%`;
+  if (element.style.width !== width) element.style.width = width;
+}
+const formatClock = seconds => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+const formatScore = score => score.toLocaleString();
 const loc = (x, z, y = 0, out = v0) => P(G.sm + z, x, y, out);
 function pop(text, cls, x, z, y = 2.2) { const p = loc(x, z, y, v2).project(camera); if (p.z > 1) return; const el = document.createElement('div'); el.className = `pop ${cls}`; el.textContent = text; el.style.left = `${(p.x * 0.5 + 0.5) * innerWidth}px`; el.style.top = `${(-p.y * 0.5 + 0.5) * innerHeight}px`; $('pops').appendChild(el); setTimeout(() => el.remove(), 820); }
 let toastT = 0, bigT = 0;
@@ -170,7 +191,7 @@ const big = (text, ms = 1100) => { $('big').textContent = text; clearTimeout(big
 const blink = id => { const el = $(id); el.classList.remove('on'); void el.offsetWidth; el.classList.add('on'); };
 const jolt = () => { const el = $('hpBox'); el.classList.remove('hit'); void el.offsetWidth; el.classList.add('hit'); };
 const teach = (key, text, ms = 3000) => { if (!G.taught[key]) { G.taught[key] = true; toast(text, ms); } };   // 처음 한 번만 알려 준다
-const hitstop = s => { if (G.star > 0 && s < 0.07) return; if (s < 0.08 && G.t - G.stopT < 0.3) return; G.stopT = G.t; G.stop = Math.max(G.stop, s); };   // 작은 멈춤은 0.3초에 한 번까지(11/10 실측: 보통 한 판에 144번·합 8초 멈췄다). 멈춤 동안에도 탈것은 제 속도로 움직인다(update 의 raw)   // 세 갈래 연사 중에는 작은 멈춤을 뺀다(화면이 계속 끊기고 판이 길어진다)
+const hitstop = s => { if (G.star > 0 && s < 0.07) return; if (s < 0.08 && G.t - G.stopT < 0.3) return; G.stopT = G.t; G.stop = Math.max(G.stop, s); };   // 작은 타격 연출은 0.3초에 한 번까지, 세 갈래 연사 중에는 생략한다. 탈것 조작 속도는 유지한다.
 
 // ── 우리 차 체력 ──
 const dmgK = () => (G.heat <= -0.5 ? T.mercy : G.heat < 0.5 ? (1 + T.mercy) / 2 : 1);   // 기세가 바닥이면(계속 맞는 중) 덜 아프게
@@ -183,7 +204,7 @@ function hurt(n, label, why) {
   pop(text, 'bad', 0, 0, 3.2); fx.punch(0.5); fx.ring(L(0, 0, 0.25), { col: '#ff5a5a', r: 5, life: 0.4, flat: true });
   if (G.hp <= 0) wipe();
 }
-const DMG = 1.2;   // 11/11 밤 대표: 피해 20% 더(모든 공격 공통)
+const DMG = 1.2;   // 모든 공격에 적용하는 피해 배율
 function drain(n, why) { if (G.inv > 0 || G.finished) return; if (G.shieldT > 0) { shieldBlock(true); return; } n *= dmgK() * DMG; G.hp = Math.max(0, G.hp - n); G.heat -= n * T.drop; G.hurtT = G.t; G.damageBy[why] = (G.damageBy[why] ?? 0) + n; if (G.hp <= 0) wipe(); }
 function wipe() {   // 체력 0: 게임오버 없이 점수 −20%, 체력 60 으로 다시 출발. 주변 공룡은 물러난다
   G.respawns++; G.score = Math.floor(G.score * 0.8); G.hp = 60; G.inv = 3.2; G.heat = -1; G.muds.length = 0; snd.wipe(); big('괜찮아! 다시 출발', 1500);
@@ -204,7 +225,7 @@ function spawn(e) {
   if (e.kind === 'apato') { const m = makeDino('apato', 2.5); scene.add(m.root); G.giant = { m, x: 34, z: 80, stepT: 0, v: Math.min(2.6, m.walkV), hits: 0, gave: false }; toast('초거대 공룡이 호수를 건너요! 톡 해서 물풍선으로 인사해요', 3200); return; }
   if (e.kind === 'trex') { const m = makeDino('trex'); scene.add(m.root); G.boss = { kind: 'trex', m, hp: KIND.trex.hp, max: KIND.trex.hp, x: 0, z: -34, y: 0, vx: 0, vz: 0, face: 0, state: 'enter', st: 0, stag: 0, c: 0, cyc: 0, dmgIn: 0, weak: false, side: 0 }; G.foes.push(G.boss); blink('warnB'); snd.growl(); return; }
   // 기세: 잘 막아 내면 더 많이·더 빨리 덤비고, 맞으면 덜 덤빈다 → 잘하는 아이도 체력이 닳고, 서툰 아이도 끝까지 간다(난수 아님: 그때까지의 플레이로 정해진다)
-  const br = inLake(G.sm + 34), h = e.easy ? 0 : heat(), n = e.kind === 'raptor' ? clamp((e.n ?? 1) + (e.easy ? 0 : Math.min(h, 1) + T.add), 1, 7) : e.kind === 'para' ? (e.n ?? 1) + (h >= 2 ? 1 : 0) : (e.n ?? 1);   // 기세 가산은 랩터 +1 까지(11/10: +2 였을 때 카드 85%가 랩터)
+  const br = inLake(G.sm + 34), h = e.easy ? 0 : heat(), n = e.kind === 'raptor' ? clamp((e.n ?? 1) + (e.easy ? 0 : Math.min(h, 1) + T.add), 1, 7) : e.kind === 'para' ? (e.n ?? 1) + (h >= 2 ? 1 : 0) : (e.n ?? 1);   // 카드 종류가 치우치지 않도록 기세 가산은 랩터 +1까지 제한한다.
   for (let i = 0; i < n; i++) {
     const alpha = e.kind === 'raptor' && !e.easy && h >= 1 && i === 0;   // 기세가 오르면 떼 맨 앞에 우두머리(더 크고 튼튼하다. 웅크림도 세 번 맞혀야 취소)
     const m = makeDino(e.kind, alpha ? 1.25 : 1, alpha ? 'alpha' : e.kind), side = ((e.kind === 'raptor' && n > 2) || e.kind === 'stego' || e.kind === 'trike') && i % 2 ? -e.side : e.side, K = KIND[e.kind];   // 스테고·트리케라 두 마리는 양옆에서
@@ -216,14 +237,14 @@ function spawn(e) {
     else { f.x = side * 12.5; f.z = 60 + i * 14; }
     scene.add(m.root); G.foes.push(f);
   }
-  blink(e.side < 0 ? 'warnL' : 'warnR'); snd.growl();   // x+ = 차의 오른쪽 = 화면 오른쪽(11/10 실측: 전에는 화살표가 반대편에 떴다)
+  blink(e.side < 0 ? 'warnL' : 'warnR'); snd.growl();   // x+ = 차의 오른쪽 = 화면 오른쪽
 }
 function hitFoe(f, dmg, big2) {
   if (f.state === 'bubble') return false;
   if (f.kind === 'stego' && !big2) { f.m.flash(0.25); fx.ring(L(f.x, f.z, f.m.height * 0.6), { col: '#bff8ff', r: 1.2, life: 0.18, a: 0.6 }); pop('팅!', 'bad', f.x, f.z, f.m.height + 0.4); teach('stegoTip', '스테고 등판은 단단해요! 꾹 눌러 큰 물풍선으로 맞혀요', 3400); return false; }   // 작은 물풍선은 등판에 튕긴다
   const d = dmg * (f.weak ? 2 : 1); f.hp -= d; f.m.flash(1); f.stag = 0.2; G.hits++; G.combo++; G.comboT = 3; G.score += Math.round(10 * d * (1 + Math.min(G.combo, 30) / 30));
   pop(`−${d}`, 'dmg', f.x, f.z, f.m.height * 0.8 + 0.6); if (big2) hitstop(0.05);
-  fx.ring(L(f.x, f.z, f.m.height * 0.6), { col: big2 ? '#ffe14d' : '#c8ecff', r: big2 ? 3 : 1.5, life: 0.24 }); G.shake = Math.max(G.shake, big2 ? 0.2 : 0.07); if (G.combo >= 10 && G.combo % 10 === 0) comboWow();   // 맞힐 때마다 작은 고리 · 아주 작은 흔들림 · 연속 10마다 큰 글자   // 작은 물풍선 명중은 멈추지 않는다(11/10 2차: 초반에 느려지는 느낌)
+  fx.ring(L(f.x, f.z, f.m.height * 0.6), { col: big2 ? '#ffe14d' : '#c8ecff', r: big2 ? 3 : 1.5, life: 0.24 }); G.shake = Math.max(G.shake, big2 ? 0.2 : 0.07); if (G.combo >= 10 && G.combo % 10 === 0) comboWow();   // 명중마다 고리·흔들림, 연속 10회마다 글자를 표시한다. 작은 물풍선 명중은 시간을 늦추지 않는다.
   if (f.kind === 'trex') { if (f.state === 'windup') { f.dmgIn += d; if (f.dmgIn >= f.need) { setS(f, 'flinch'); snd.block(); pop('움찔! 물기를 막았다', 'good', f.x, f.z, 6); } } }
   else if (f.kind === 'trike') { if (f.state === 'wait' || f.state === 'charge') { f.acc += d; if (f.acc >= 5) { setS(f, 'stun'); f.weak = true; f.line = null; snd.block(); pop('멈칫! 돌진을 막았다', 'good', f.x, f.z, 4); } } }
   else if (f.kind === 'stego') { if (f.state === 'windup') { setS(f, 'pace'); f.cd = 2.0; snd.block(); pop('취소! 꼬리를 막았다', 'good', f.x, f.z, 4); } }
@@ -384,7 +405,7 @@ function collect(c) {
   const kinds = Object.keys(G.caught).length; if (kinds >= 3 && !G.rainbow) { G.rainbow = true; G.star = 10; snd.set(); toast('서로 다른 공룡 3종! 10초 동안 물풍선 세 갈래', 2600); }
 }
 
-// 카드 떨어뜨리기(11/10 대표: 한 마리에 1~2장 · 등급은 운). 등급 C 동 65% · B 은 25% · A 금 10%. 아슬아슬하게 막았거나(우리 차 바로 옆까지 온 공룡) 우두머리·보스면 B 40% · A 25%.
+// 공룡 한 마리에서 카드 1~2장을 떨어뜨린다. 등급 C 동 65% · B 은 25% · A 금 10%. 아슬아슬하게 막았거나(우리 차 바로 옆까지 온 공룡) 우두머리·보스면 B 40% · A 25%.
 // 기록 시드 난수(rngFrom)라 같은 기록·같은 플레이 = 같은 카드
 const cardRng = rngFrom('v2-cards-' + log.id), GORD = { C: 0, B: 1, A: 2 };
 function drop(kind, x, z, y, n, lucky) { for (let i = 0; i < n; i++) { const r = cardRng(), grade = r < (lucky ? 0.25 : 0.1) ? 'A' : r < (lucky ? 0.65 : 0.35) ? 'B' : 'C'; G.cards.push({ kind, x: x + (i - (n - 1) / 2) * 1.2, z, y, age: -i * 0.12, grade }); } }
@@ -409,9 +430,9 @@ function giantHit() {
   if (g.hits >= 5 && !g.gave) { g.gave = true; snd.set(); drop('apato', g.x - 6, g.z, 6, 1, true); toast('초거대 공룡이 카드를 줬어요!', 2200); }
 }
 
-// ── 스킬(11/10 대표): 손패의 랩터 카드를 써서 쓴다. 1 = 랩터 3장 → 우리 차 체력 +30 · 2 = 랩터 5장 → 화면 안 공룡 모두에게 물폭탄 ──
+// ── 손패 조합으로 사용하는 스킬 ──
 // 낮은 등급 카드부터 쓴다(금 카드는 아껴 둔다). 쓴 카드는 손패에서 빠지지만 도감(G.grades)에는 남는다. 세 번째 스킬은 다음에
-// 11/11 밤: 기술 네 가지(UFO 놀이와 같은 규칙) — 1 = 랩터 3장 → 차 고치기 · 2 = 랩터 5장 → 물폭탄 소나기 · 3 = 서로 다른 공룡 1장씩 3장 → 3초 방어막 · 4 = 같은 등급 3장 → 5초 세 갈래
+// 기술 네 가지(UFO 놀이와 같은 규칙) — 1 = 랩터 3장 → 차 고치기 · 2 = 랩터 5장 → 물폭탄 소나기 · 3 = 서로 다른 공룡 1장씩 3장 → 3초 방어막 · 4 = 같은 등급 3장 → 5초 세 갈래
 const SKILLS = [{ key: 'heal', need: 3 }, { key: 'bomb', need: 5 }, { key: 'shield', need: 3 }, { key: 'tri', need: 3 }];
 const raptorCards = () => G.hand.filter(c => c.kind === 'raptor' && !c.used);
 function skillPick(s) {
@@ -451,7 +472,7 @@ function kidStep(dt) {
   const k = G.kid; k.cd = Math.max(0, k.cd - dt);
   if (k.stun > 0) { k.stun -= dt; k.spin += dt * 16; k.vx *= 0.9; k.vz *= 0.9; return; } k.spin = 0;
   const kx = (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) - (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0), kz = (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) - (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0);
-  // 키보드(11/10 2차, 대표: V0 조작이 낫다 → V0 방식): 누르는 동안 "가려는 자리"가 일정 속도로 움직이고 탈것은 그 자리를 부드럽게 따라간다.
+  // 키보드: 누르는 동안 "가려는 자리"가 일정 속도로 움직이고 탈것은 그 자리를 부드럽게 따라간다.
   // 가려는 자리는 탈것보다 2.2m 넘게 앞서지 않는다 → 키를 떼면 2m 남짓 미끄러지듯 선다. 키로 움직일 때는 차를 돌아가는 길 찾기를 하지 않는다(차 옆구리에서 미끄러져 지나간다)
   k.keyed = !!(kx || kz);
   if (k.keyed) {
@@ -472,7 +493,7 @@ function kidStep(dt) {
   k.vx += (dx - k.vx) * Math.min(1, dt * 10); k.vz += (dz - k.vz) * Math.min(1, dt * 10); k.x += k.vx * dt; k.z += k.vz * dt;
   }
   if (!plane && Math.abs(k.x) < 1.9 && Math.abs(k.z) < 3.2) { if (1.9 - Math.abs(k.x) < 3.2 - Math.abs(k.z)) { if (k.keyed && Math.abs(k.vx) > 0.5) k.z += (k.z >= 0 ? 1 : -1) * KEY_V * 0.8 * dt; k.x = k.x >= 0 ? 1.9 : -1.9; k.vx = 0; } else { k.z = k.z >= 0 ? 3.2 : -3.2; k.vz = 0; } }   // 키보드로 차 옆구리를 밀면 가까운 끝(앞·뒤)으로 미끄러져 돌아간다 · 우리 차와 겹치지 않게
-  // 방향(11/10 2차, V0 처럼): 늘 길 방향을 보고 옆으로 움직일 때만 핸들을 살짝 꺾는다(최대 약 25°). 쏠 때 몸을 돌리지 않는다(전: 옆으로 크게 돌거나 쏜 방향이 남아 드리프트 자세로 달렸다)
+  // 방향: 늘 길 방향을 보고 옆으로 움직일 때만 핸들을 살짝 꺾는다(최대 약 25°). 쏠 때 몸을 돌리지 않는다
   { const want = clamp(Math.atan2(k.vx * 0.5, G.v + 6), -0.45, 0.45); k.face += (want - k.face) * Math.min(1, dt * 8); }
 }
 const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
@@ -490,7 +511,7 @@ canvas.addEventListener('pointerdown', e => { if (!G.on) return; snd.unlock(); G
 canvas.addEventListener('pointermove', e => {
   const d = downs.get(e.pointerId); if (!d) { if (e.pointerType === 'mouse' && G.on) G.hover = pointerLocal(e); return; }   // 마우스는 누르지 않아도 겨눔 고리가 따라온다
   const l = pointerLocal(e); if (!l) return;
-  // 마우스는 끌어도 이동하지 않는다(이동 = WASD, 마우스 = 겨누고 쏘기). 손가락만 끌기 = 이동(11/10: 마우스를 조금만 움직여도 끌기가 돼서 쏘기가 씹혔다)
+  // 마우스는 끌어도 이동하지 않는다(이동 = WASD, 마우스 = 겨누고 쏘기). 손가락만 끌기 = 이동
   if (e.pointerType !== 'mouse' && !d.drag && Math.hypot(e.clientX - d.x, e.clientY - d.y) > 12) { d.drag = true; endHold(e.pointerId); }
   if (d.drag) { G.kid.tx = l.x; G.kid.tz = l.z; G.queue = null; } else if (G.holdId === e.pointerId) G.aim = l;
 });
@@ -543,9 +564,9 @@ function botStep(dt) {   // 시험·녹화용 자동 조작: 급한 상대부터
   fire(f.x + (miss ? (G.shots % 2 ? 4 : -4) : 0), f.z - (miss ? 3.5 : 0)); G.botT = B.gap;
 }
 
-// ── 한 프레임 ──
+// ── 규칙 갱신과 화면 표시 ──
 let mood = null; const moodT = newMood(), camPos = new THREE.Vector3(), camLook = new THREE.Vector3(); let camFirst = true, bossK = 0;
-// raw = 멈춤(hitstop)으로 느려지지 않은 시간: 탈것 조작은 늘 제 속도. 출발 3초를 세는 동안에도 탈것은 움직일 수 있다(전에는 입력이 3초 동안 안 먹었다)
+// raw = 멈춤(hitstop)으로 느려지지 않은 시간: 탈것 조작은 늘 제 속도. 출발 3초를 세는 동안에도 탈것은 움직일 수 있다
 function update(dt, raw = dt) {
   if (paused || sig.gear !== 'P' || G.finished) return;
   if (G.count > 0) { if (!G.bot) kidStep(raw); const b = Math.ceil(G.count); G.count -= dt; const n = Math.max(0, Math.ceil(G.count)); if (n !== b) { snd.count(n); big(n ? String(n) : '출발!', n ? 0 : 800); if (!n) snd.horn(); } return; }
@@ -568,7 +589,11 @@ function update(dt, raw = dt) {
   // 도우미: 4초 넘게 손을 안 대고 매달린 공룡이 있으면 대신 한 발(느리다)
   G.autoT -= dt; const cl = G.foes.find(f => f.state === 'cling'); if (cl && G.autoT <= 0 && !G.bot && G.kid.cd <= 0 && G.t - G.lastTapT > 4) { fire(cl.x, cl.z, false, true); G.autoT = 1.6; }
   tele.length = 0;
-  for (const f of G.foes) foeStep(f, dt);
+  for (const f of G.foes) {
+    markNearby(f);
+    foeStep(f, dt);
+    markNearby(f);
+  }
   for (const f of G.foes) if (f.dead) { f.m.dispose(); if (f === G.boss) { G.boss = null; $('bossBox').classList.remove('on'); } }   // 보스가 어떤 길로 사라지든 보스 화면을 걷는다
   G.foes = G.foes.filter(f => !f.dead);
   // 포효 충격파: 고리가 퍼진다. 우리 차 뒤쪽에 있으면 빙글
@@ -618,13 +643,12 @@ function render(dt, raw) {
     const r = f.m.root; r.position.copy(loc(f.x, f.z, f.y, v0)); r.rotation.set(f.state === 'cling' ? -0.5 : 0, head(sm + f.z) - f.fs, 0, 'YXZ');
     const sq = f.state === 'crouch' ? 1 - 0.2 * Math.min(1, f.st / 0.3) : 1, pk = f.stag / 0.2, w = (1 + (1 - sq) * 0.4) * (1 + pk * 0.1); r.scale.set(w, sq * (1 - pk * 0.1), w);
     if (f.state === 'bubble' && bi < 12) { v0.y += f.m.height * 0.5; compose(bubbleIM, bi++, v0, 0, 0, 0, f.m.height * 0.72 * Math.min(1, f.st * 4 + 0.3)); }
-    f.near = f.near || (Math.hypot(f.x, f.z) < 3.4);
   }
   bubbleIM.count = bi; bubbleIM.instanceMatrix.needsUpdate = true;
   if (G.giant) { const g = G.giant; g.m.root.position.copy(loc(g.x, g.z, -1.6, v0)); g.m.root.rotation.y = head(sm + g.z); }
   // 예고 원(테 + 차오르는 속)과 돌진 줄, 충격파
-  if (G.shock) tele.push([G.shock.x, G.shock.z, G.shock.r, -1, '#ffb23c']);
-  let ti = 0, fi = 0; for (const [x, z, r, u, col] of tele) { if (ti >= 24) break; loc(x, z, 0.14, v0); compose(teleIM, ti, v0, 0, 0, 0, r); teleIM.setColorAt(ti++, C4.set(col)); if (u >= 0 && fi < 24) { v0.y = 0.13; compose(fillIM, fi, v0, 0, 0, 0, r * Math.min(1, u)); fillIM.setColorAt(fi++, C4.set(col)); } }
+  const indicators = G.shock ? [...tele, [G.shock.x, G.shock.z, G.shock.r, -1, '#ffb23c']] : tele;
+  let ti = 0, fi = 0; for (const [x, z, r, u, col] of indicators) { if (ti >= 24) break; loc(x, z, 0.14, v0); compose(teleIM, ti, v0, 0, 0, 0, r); teleIM.setColorAt(ti++, C4.set(col)); if (u >= 0 && fi < 24) { v0.y = 0.13; compose(fillIM, fi, v0, 0, 0, 0, r * Math.min(1, u)); fillIM.setColorAt(fi++, C4.set(col)); } }
   teleIM.count = ti; fillIM.count = fi; teleIM.instanceMatrix.needsUpdate = fillIM.instanceMatrix.needsUpdate = true; if (ti) teleIM.instanceColor.needsUpdate = true; if (fi) fillIM.instanceColor.needsUpdate = true;
   let si = 0; for (const f of G.foes) if (f.line && si < 4) { const [x, z, x2, z2] = f.line, len = Math.hypot(x2 - x, z2 - z); loc((x + x2) / 2, (z + z2) / 2, 0.13, v0); compose(stripIM, si++, v0, 0, head(sm + z) + Math.atan2(x2 - x, z2 - z), 0, 2.6, 1, len); }
   stripIM.count = si; stripIM.instanceMatrix.needsUpdate = true; stripIM.material.opacity = 0.3 + Math.abs(Math.sin(t * 12)) * 0.3;
@@ -637,7 +661,7 @@ function render(dt, raw) {
   dropIM.count = di; dropIM.instanceMatrix.needsUpdate = true; if (di) dropIM.instanceColor.needsUpdate = true;
   // 카메라: 우리 차 뒤 위. 보스가 뒤에서 쫓아오면 더 뒤·더 위로 물러나 보스 등 너머로 우리 차를 본다(길 위에 머물러 나무에 가리지 않는다)
   bossK += ((G.boss ? 1 : 0) - bossK) * Math.min(1, raw * 1.6);
-  // 11/10 2차(V0 처럼): 카메라가 탈것을 반쯤 따라간다(앞뒤 절반 · 옆 0.35) → 우리 차에 붙어 가는 느낌 대신 내가 모는 느낌. 보스 때는 우리 차 기준으로 돌아간다
+  // 카메라는 탈것 이동의 앞뒤 절반·좌우 0.35를 따라간다. 보스전에서는 우리 차를 기준으로 잡는다.
   const tn = inTunnel(sm) ? 1 : 0, fk = 1 - bossK, an = sm + k.z * 0.5 * fk, p = P(an - lerp(15.5, 25, bossK), lerp(1.0, 4, bossK) + k.x * 0.35 * fk, lerp(12.8 - tn * 3.5, 19, bossK), v0), l = P(an + lerp(6.5, -2.5, bossK), k.x * 0.2 * fk, 1.2, v1);
   if (camFirst) { camPos.copy(p); camLook.copy(l); camFirst = false; } const a = 1 - Math.exp(-raw * 5); camPos.lerp(p, a); camLook.lerp(l, a);
   fx.shield(P(sm, 0, 0.02, SV), head(sm), Math.min(1, G.shieldT * 4) * (G.shieldT < 0.7 ? 0.55 + 0.45 * Math.sin(performance.now() * 0.03) : 1), raw);   // 방어막(끝나기 0.7초 전부터 깜박)
@@ -645,24 +669,26 @@ function render(dt, raw) {
   // 하늘·빛: 기록 시각에 따라 흐른다(v1 과 같은 규칙). 터널 안은 어둡다
   const sLv = sm / WS, rain = lv.rains.some(r => sLv >= r.s1 && sLv <= r.s2), tg = moodTarget(lv, t / TF, sLv, rain, moodT);
   mood = mood ? mixMood(mood, tg, 1 - Math.exp(-raw * 1.6)) : mixMood(newMood(), tg, 1);
-  const hz = sky.apply(mood); scene.fog.color.copy(hz); scene.background = hz; post.gradeWith(mood); post.final.uniforms.uExposure.value = Math.max(mood.exposure, 0.98);   // 11/11 밤 대표 "화면이 어둡다, 야간에 달리는 것 같다": 밤 기록이어도 아이 눈에 잘 보이는 밝기 아래로는 내려가지 않는다(밤 색은 그대로)
-  sky.update(camera, t);   // 11/12 A4: 위 주석 끝에 묻혀 돌지 않던 하늘 갱신(하늘 위치 · 시간)을 실행문으로 되살렸다
+  const hz = sky.apply(mood); scene.fog.color.copy(hz); scene.background = hz; post.gradeWith(mood); post.final.uniforms.uExposure.value = Math.max(mood.exposure, 0.98);   // 밤의 색조를 유지하면서 공룡과 길을 구분할 수 있는 최소 노출을 보장한다.
+  sky.update(camera, t);   // 하늘 위치와 시간을 갱신한다.
   P(sm, 0, 0, v0); sun.target.position.copy(v0); sun.position.copy(v0).addScaledVector(sky.u.uSunDir.value, 190); sun.intensity = mood.sunI; sun.color.setRGB(mood.sun.x, 0.896 * mood.sun.y / 0.93, 0.716 * mood.sun.z / 0.78); hemi.intensity = Math.max(mood.hemiI, 0.85) * (TOON ? 1.3 : 1); hemi.color.copy(mood.hemi); scene.environmentIntensity = Math.max(mood.env, 0.4) * (TOON ? 0.6 : 1);
   stage.update(sm);
   if (warm && ++warmN > 2) { warm.forEach(d => d.dispose()); warm = null; }   // 미리 데우기 끝
   post.render(scene, camera, t, { focus: camera.position.distanceTo(P(sm, 0, 1, v1)), blur: 0.5 });
   // HUD
   G.hpLag += (G.hp - G.hpLag) * Math.min(1, raw * 2.2);
-  $('hpBar').style.width = `${G.hp}%`; $('hpLag').style.width = `${Math.max(G.hp, G.hpLag)}%`; $('hpNum').textContent = Math.ceil(G.hp); $('hpBox').classList.toggle('low', G.hp < 35);
-  $('clingN').textContent = clings ? `매달린 공룡 ${clings}마리 — 체력이 닳고 있어요!` : G.inv > 0 ? '잠깐 안전해요' : '';
-  const rem = Math.max(0, T_END - t); $('clock').textContent = `${Math.floor(rem / 60)}:${String(Math.floor(rem % 60)).padStart(2, '0')}`; $('progBar').style.width = `${Math.min(1, t / T_DRIVE) * 100}%`;
-  $('score').textContent = G.score.toLocaleString(); $('combo').textContent = G.combo >= 3 ? `연속 ${G.combo}` : G.star > 0 ? '세 갈래!' : G.shieldT > 0 ? '방어막!' : '';
+  hudWidth('hpBar', G.hp); hudWidth('hpLag', Math.max(G.hp, G.hpLag)); hudText('hpNum', Math.ceil(G.hp)); $('hpBox').classList.toggle('low', G.hp < 35);
+  hudText('clingN', clings ? `매달린 공룡 ${clings}마리 — 체력이 닳고 있어요!` : G.inv > 0 ? '잠깐 안전해요' : '');
+  hudText('clock', Math.floor(Math.max(0, T_END - t)), formatClock);
+  hudWidth('progBar', Math.min(1, t / T_DRIVE) * 100);
+  hudText('score', G.score, formatScore);
+  hudText('combo', G.combo >= 3 ? `연속 ${G.combo}` : G.star > 0 ? '세 갈래!' : G.shieldT > 0 ? '방어막!' : '');
   const sig = `${G.hand.length}:${G.skills}`; if (sig !== G.rcShown) { G.rcShown = sig; SKILLS.forEach((s, i) => { const pk = skillPick(s), el = $('sk' + i); el.classList.toggle('ready', !!pk.cards); el.querySelector('u').textContent = `${pk.have}/${pk.need}`; }); }   // 기술 단추: 손패가 바뀔 때만 다시 센다
   $('help').classList.toggle('off', G.t > 14);   // 도움말은 처음 14초만(화면이 붐비지 않게)
-  if (G.boss) $('bossBar').style.width = `${Math.max(0, G.boss.hp / G.boss.max) * 100}%`;
+  if (G.boss) hudWidth('bossBar', Math.max(0, G.boss.hp / G.boss.max) * 100);
 }
 function finish() {
-  G.finished = true; G.on = false; diaryFinish(log, G, { canSave: () => sig.gear === 'P' });
+  G.finished = true; G.on = false; diaryFinish(log, G, { canSave: () => sig.gear === 'P', testRun: DEV && qs.has('bot') });
   $('pauseGame').hidden = true;
   const total = G.hand.length;
   $('resTitle').textContent = G.respawns === 0 && G.hp >= 60 ? '우리 차를 완벽하게 지켰어요' : G.respawns <= 1 ? '우리 차를 잘 지켰어요' : '우리 차와 끝까지 함께 왔어요'; $('resLine').textContent = `${log.from} → ${log.to} · 점수 ${G.score.toLocaleString()}`;
@@ -672,14 +698,22 @@ function finish() {
   $('resStat').textContent = `모은 카드 ${total}장 · 이번 판 도감 ${filled}/18칸`;   // 18 = 공룡 6종 × 금 · 은 · 동(종 수가 아니라 칸 수)
   setTimeout(() => { $('result').hidden = false; }, 1400);
 }
-let last = performance.now();
+const clock = createFrameClock();
+clock.reset(performance.now());
+function stepSimulation(raw) {
+  if (!gate.open || !G.on || paused || sig.gear !== 'P' || G.finished || document.hidden) return null;
+  let dt = raw;
+  // 타격 연출은 규칙만 느리게 하고 탈것 조작에는 원래 시간 간격을 전달한다.
+  if (G.stop > 0) { G.stop = Math.max(0, G.stop - raw); dt *= 0.3; }
+  update(dt, raw);
+  return dt;
+}
 function loop(now) {
   requestAnimationFrame(loop);
-  if (!gate.open) { last = now; return; }
-  const raw = Math.min(0.05, (now - last) / 1000); last = now; let dt = raw;
-  if (G.stop > 0) { G.stop -= raw; dt = raw * 0.3; }   // 맞는 순간 아주 잠깐 느려진다(타격감). 11/10 2차: 멈춤(5%) → 느린 동작(30%) — 화면이 서는 버벅임 대신
-  if (G.on) update(dt, raw);
-  render(G.on ? dt : 0, raw);
+  if (!gate.open) { clock.reset(now); renderQuality.sample(0, false); return; }
+  const frame = clock.advance(now, G.on && !paused && !document.hidden, stepSimulation);
+  if (renderQuality.sample(frame.elapsed, G.on && !paused && !document.hidden && G.count <= 0)) resize();
+  render(frame.dt, frame.raw);
 }
 $('fromTo').textContent = `${log.from.replace('시청', '')} → ${log.to.replace('시청', '')}`;
 $('startSub').textContent = `${log.date} · ${log.from} → ${log.to}`; diaryStart(log);
@@ -700,17 +734,17 @@ function updatePause() {
 }
 function pauseGame() {
   if (G.finished) return;
-  G.on = false; paused = true; clearControls(); snd.halt(); updatePause(); $('pauseMenu').hidden = false;
+  G.on = false; paused = true; clock.reset(performance.now()); clearControls(); snd.halt(); updatePause(); $('pauseMenu').hidden = false;
   (sig.gear === 'P' ? $('resumeGame') : $('leaveGame')).focus();
 }
 function resumeGame() {
   if (sig.gear !== 'P' || G.finished) return;
-  paused = false; $('pauseMenu').hidden = true; G.on = started; last = performance.now();
+  paused = false; $('pauseMenu').hidden = true; G.on = started; clock.reset(performance.now());
   (started ? $('pauseGame') : $('go')).focus();
 }
 function beginGame() {
   if (sig.gear !== 'P') { pauseGame(); return; }
-  snd.unlock(); started = true; paused = false; $('pauseMenu').hidden = true; $('start').hidden = true; G.on = true; last = performance.now();
+  snd.unlock(); started = true; paused = false; $('pauseMenu').hidden = true; $('start').hidden = true; G.on = true; clock.reset(performance.now());
 }
 $('go').addEventListener('click', beginGame);
 $('pauseGame').addEventListener('click', pauseGame);
@@ -720,7 +754,7 @@ sig.on(gear => { updatePause(); if (gear !== 'P') { pauseGame(); snd.halt(); } }
 addEventListener('blur', () => { if (G.on) pauseGame(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden && G.on) pauseGame(); });
 $('again').addEventListener('click', () => location.reload());
-// 돌아갈 곳(11/12 감사 S02): from=diary 면 그 일기, 그 밖에는 지도 위 이 여행의 공룡 카드. 시작 · 멈춤 · 결과가 같은 주소를 쓴다
+// 돌아갈 곳: from=diary 면 그 일기, 그 밖에는 지도 위 이 여행의 공룡 카드. 시작 · 멈춤 · 결과가 같은 주소를 쓴다
 const BACK = backHref('dino', LOG_ID, qs.get('from'), '../');
 const startBack = $('startBack');
 if (startBack) {
@@ -745,15 +779,17 @@ function pickFire(mode) {   // 쏘기 방식: 직접 톡 / 자동(규칙은 같�
 }
 document.querySelectorAll('#firePick button').forEach(b => b.addEventListener('click', () => pickFire(b.dataset.fire)));
 pickFire(AUTO ? 'auto' : 'tap');
-if (qs.has('auto') || qs.has('bot')) beginGame();
-// 확인용 손잡이: 시간 건너뛰기 · 상태 보기
-window.__v2 = { G, sig, pause: pauseGame, resume: resumeGame, plan, lake, tunnels, rests, V, T_DRIVE, T_END, useSkill, pickCar,step(n = 60, d = 1 / 60) { for (let i = 0; i < n; i++) update(d); }, renderer, scene, sun, hemi, post, camera, stage, get mood() { return mood; },
-  // 창이 가려져 화면이 멈췄을 때(캡처용): n 프레임을 직접 돌리고 그린다
-  run(n = 60, d = 1 / 60) { for (let i = 0; i < n; i++) { update(d); render(d, d); } },
-  // 조건이 될 때까지 규칙만 돌린다 · 카메라를 제자리에 붙여 한 장 그린다(장면 확인용)
-  until(fn, maxSec = 60) { for (let i = 0; i < maxSec * 60 && !fn(G); i++) update(1 / 60); return +G.t.toFixed(1); },
-  snap() { camFirst = true; bossK = G.boss ? 1 : 0; render(0, 1 / 60); render(0, 1 / 60); return +G.t.toFixed(1); },
-  stat() { return { t: Math.round(G.t), hp: Math.round(G.hp), minHp: Math.round(G.minHp), heat: +G.heat.toFixed(1), heatMax: +G.heatMax.toFixed(1), respawns: G.respawns, dmg: Object.fromEntries(Object.entries(G.damageBy).map(([key, n]) => [key, Math.round(n)])), clingSec: +G.clingT.toFixed(1), caught: G.caught, grades: G.grades, skills: G.skills, blocks: G.blocks, shots: G.shots, hits: G.hits, score: G.score }; },
-  // 한 판을 끝까지 돌리고 15초마다 체력을 적는다(자동 조작 실측용)
-  sim(total = 186) { const hp = []; for (let s = 0; s < total; s += 10) { this.step(600); hp.push(Math.round(G.hp)); } return { every10s: hp.join(' '), ...this.stat() }; } };
+if (DEV) {
+  const { installDinoDevTools } = await import('./dev-tools.js');
+  installDinoDevTools({
+    state: G, signals: sig,
+    inspect: { plan, lake, tunnels, rests, V, T_DRIVE, T_END, renderer, scene, sun, hemi, post, camera, stage },
+    update: stepSimulation, render,
+    canAdvance: () => gate.open && G.on && !paused && sig.gear === 'P' && !G.finished && !document.hidden,
+    canInspect: () => gate.open && sig.gear === 'P',
+    pause: pauseGame, resume: resumeGame, useSkill, pickCar, getMood: () => mood,
+    resetCamera: () => { camFirst = true; bossK = G.boss ? 1 : 0; },
+  });
+  if (qs.has('auto') || qs.has('bot')) beginGame();
+}
 requestAnimationFrame(loop);

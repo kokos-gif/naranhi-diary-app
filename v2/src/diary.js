@@ -1,20 +1,20 @@
 // 여행 카드·그림일기에서 들어온 판(from=home/diary)은 같은 여행에 놀이 기록과 도장을 남긴다.
 // 개발용 직접 진입(from 없음)은 아무 일도 하지 않는다 → 도장도 남기지 않는다.
-// 11/12 A3: from 은 돌아갈 곳일 뿐 저장 허용 조건이 아니다. 시험 판(?bot=…, idle 포함)은 사용자 저장(도장 · 공룡 도감 · 일기 스티커 · 도시 상위 카드)을 하지 않는다.
+// from 은 돌아갈 곳일 뿐 저장 허용 조건이 아니다. 호출자가 확인한 로컬 QA 시험 판은 사용자 저장(도장 · 공룡 도감 · 일기 스티커 · 도시 상위 카드)을 하지 않는다.
 //   QA 로 꼭 저장해 봐야 할 때만 주소에 &savebot=1 을 명시한다(그때는 사용자 보관함에 쓴다 — 확인 뒤 직접 되돌린다).
 // 화면(play.html)을 고치지 않으려고 필요한 요소와 스타일 링크를 여기서 넣는다. 놀이 규칙·점수에는 손대지 않고, 여기서 오류가 나도 놀이는 계속된다.
 import { memoryCard, memCardHtml } from '../../src/memory.js';
 import { hasLog } from '../../src/source.js';
-import { journalOf, pickStickers, addStickers } from '../../src/journal.js';   // 그림일기 한 장에 붙는 공룡 스티커(11/10 A안)
-import { grantCity, cityOf, readStore, writeStore, WHY } from '../../ufo/src/reward.js';   // 상위 카드(11/12 대표: 잠깐 놀이를 끝까지 하면 도착 도시 상위 카드 — UFO 놀이와 같은 보관함) · 저장값 읽기/쓰기(없음 · 정상 · 손상 · 접근 불가)
-import { arrivedAtEnd } from '../../ufo/src/journey.js';      // 도착 판정은 UFO 놀이와 같은 함수 하나(11/12 코드리뷰)
+import { journalOf, pickStickers, addStickers } from '../../src/journal.js';   // 그림일기 한 장에 붙는 공룡 스티커
+import { grantCity, cityOf, readStore, writeStore, WHY } from '../../ufo/src/reward.js';   // 완주 시 도착 도시 상위 카드를 UFO와 같은 보관함에 저장한다. 읽기/쓰기는 없음 · 정상 · 손상 · 접근 불가를 구분한다.
+import { arrivedAtEnd } from '../../ufo/src/journey.js';      // 도착 판정은 UFO 놀이와 같은 함수를 쓴다.
 
 const qs = new URLSearchParams(location.search);
 const fromHome = qs.get('from') === 'home';
 const fromDiary = fromHome || qs.get('from') === 'diary';
-const TEST = qs.has('bot'), SAVE = fromDiary && hasLog(qs.get('log') ?? 'A1') && (!TEST || qs.get('savebot') === '1');   // 시험 판은 기본 무저장(A3)
+const VALID_JOURNEY = fromDiary && hasLog(qs.get('log') ?? 'A1');
 const requestedLog = qs.get('log');
-const KEY = requestedLog ?? 'A1'; // play.js 와 같은 기록 선택 규칙(모르는 id 는 A1 로 바꾸지 않는다 — play.js 가 실패 판을 띄운다. 11/12 코드리뷰 5)
+const KEY = requestedLog ?? 'A1'; // play.js와 같은 기록 선택 규칙. 모르는 id는 기본 기록으로 바꾸지 않고 실패 화면으로 보낸다.
 const PLAYS = 'escort-plays', DEX = 'escort-v2-grades', DIARY = 'escort-diary-v1';   // 여정별 놀이 기록(옛 판과 같이 쓴다) · v2 누적 도감(칸별 장수) · 그림일기(스티커 · 고른 장면)
 // 이 판의 결과 id(한 판 한 번). 벽시계는 이 id 에만 쓰고 놀이 규칙에는 쓰지 않는다
 const RESULT_ID = `${KEY}-v2-${Date.now().toString(36)}`;
@@ -29,7 +29,7 @@ function css() {
   document.head.appendChild(l);
 }
 
-// ── 한 판의 저장(11/12 A1 · A2) ──
+// ── 한 판의 저장 ──
 // 구성(도장 · 도감 · 일기 스티커 · 상위 카드)마다 결과 { ok, why } 를 run.parts 에 남긴다. 다시 저장하면 실패한 구성만 다시 하고, 성공한 구성은 다시 더하지 않는다.
 // 열쇠 하나 = 쓰기 한 번 = 구성 하나. 여러 열쇠를 한 번에 쓰는 것으로 가정하지 않는다.
 // 읽기가 손상 · 접근 불가면 그 열쇠는 쓰지 않는다(원문 그대로) → 실패로 알린다. 없음만 빈 값으로 시작한다.
@@ -88,9 +88,10 @@ export function diaryStart(log) {
 }
 
 // 놀이 끝: 이 여정의 놀이 횟수를 1 올리고, 이번 판에서 얻은 칸을 남기고, 결과 화면에 도장 찍힌 카드를 붙인다. 한 판에 한 번만(다시 저장은 실패한 구성만).
-export function diaryFinish(log, G, { canSave = () => true } = {}) {   // canSave = 지금 저장해도 되는가(주차 P 일 때만 — play.js 가 넘긴다. 11/12 코드리뷰 낮음)
+export function diaryFinish(log, G, { canSave = () => true, testRun = false } = {}) {   // canSave는 호출자가 전달한 현재 저장 허용 조건이며, 주차 P에서만 허용한다.
   if (!fromDiary || finished) return;
   finished = true;
+  const SAVE = VALID_JOURNEY && (!testRun || qs.get('savebot') === '1');
   try {
     css();
     const got = Object.entries(G?.grades ?? {}).filter(([, v]) => v > 0);   // [칸, 장수] 예: ['raptorA', 2]
@@ -99,7 +100,7 @@ export function diaryFinish(log, G, { canSave = () => true } = {}) {   // canSav
     if (SAVE) saveParts(run, job);
     let first = true;
     // 저장하지 못한 구성은 찍은 척하지 않는다: 카드는 저장돼 있던 상태 그대로 보이고, 못 한 것을 줄마다 알리고(실패 줄) "다시 저장" 단추를 둔다(다시 저장은 실패한 구성만 한다)
-    // 글자 색은 card-hud.css 의 .say(보통) · .say.sub(보조) · .say.fail(실패)을 따른다(11/12 감사 V04). 새로 받은 상위 카드와 이미 받은 카드를 같은 "받았어요"로 합치지 않는다
+    // 글자 색은 card-hud.css의 .say(보통) · .say.sub(보조) · .say.fail(실패)을 따른다. 새로 받은 상위 카드와 이미 받은 카드를 같은 "받았어요"로 합치지 않는다
     const paint = () => {
       const P = run.parts, pl = P.plays, st = P.stickers, up = P.upper;
       let n = pl?.ok ? pl.n : 0;
@@ -117,6 +118,5 @@ export function diaryFinish(log, G, { canSave = () => true } = {}) {   // canSav
       first = false;
     };
     paint();
-    // 돌아가기 단추(11/12 감사 S02): 예전 "일기로 돌아가기"(여기서 만들던 단추)는 결과 판의 「이 여행으로 돌아가기」(play.html #resBack · 주소는 play.js 가 activities.js 의 backHref 로)로 옮겼다 — from 과 관계없이 항상 보인다
   } catch (e) { console.warn('그림일기 연결(결과 화면) 실패', e); }
 }

@@ -13,6 +13,7 @@ def webAssets = tasks.register('syncWebAssets', Sync) {
     include 'src/**', 'home/**', 'lab/**', 'data/**', 'assets/**', 'vendor/**', 'v2/**', 'ufo/**', 'mem/**'
     exclude '**/raw/**', '**/_cap/**', '**/BAK/**', '**/node_modules/**'
     exclude '**/*.md', '**/*.log', '**/*.py', '**/*.ps1', '**/*.mp4'
+    exclude 'v2/src/dev-tools.js' // Local web QA tools are not shipped in the APK.
 }
 
 def verifyReleaseSigning = tasks.register('verifyReleaseSigning') {
@@ -35,8 +36,8 @@ android {
         applicationId 'app.naranhi.diary.demo'
         minSdk 28
         targetSdk 35
-        versionCode 3
-        versionName '1.0.2-demo'
+        versionCode 4
+        versionName '1.0.3-demo'
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
     }
 

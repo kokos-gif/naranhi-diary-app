@@ -1,4 +1,4 @@
-// 쥬라기 무대 (v2, 2026-11-10): 기록의 길을 따라 흙길 · 야자 숲 · 호수 위 통나무 다리 · 거대한 쓰러진 나무 속 터널 · 캠프 · 화산.
+// 쥬라기 무대: 기록의 길을 따라 흙길 · 야자 숲 · 호수 위 통나무 다리 · 거대한 쓰러진 나무 속 터널 · 캠프 · 화산.
 // 나무·덤불·바위·버섯·절벽·천막은 전부 저장소의 자연 키트(Kenney, CC0) 모델이다. 코드로 만드는 것은 땅 · 물 · 통나무 · 나무 속 터널 · 화산뿐.
 // 자리는 기록 id 로 만든 시드 난수 → 같은 기록 = 같은 숲. 240m 덩어리로 나눠 가까운 것만 그린다.
 import * as THREE from 'three';
@@ -55,7 +55,7 @@ export async function buildJurassic({ P, head, Lm, tunnels, rests, lake, seed })
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
     const water = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: '#2fb4c2', roughness: 0.42, metalness: 0, transparent: true, opacity: 0.86, envMapIntensity: 0.6 })); water.receiveShadow = true; group.add(water);
     const logs = [], posts = [], ropes = [], WOOD = ['#8a5a3c', '#7a4e32', '#96643f', '#845636'];
-    // 다리는 길이 물에 잠기기 시작하는 데부터 깐다(lakeK 가 물가 30m 앞부터 땅을 낮춘다 → 전에는 ±6m 만 깔려 다리 앞뒤가 물에 끊겨 보였다. 11/10 대표)
+    // lakeK가 물가 30m 앞부터 지형을 낮추므로, 다리는 길이 물에 잠기기 시작하는 구간까지 덮는다.
     const BP = 28;   // 기둥은 y −0.2 에 세워 꼭대기(1.15)가 밧줄 높이에 닿게(전에는 밧줄이 기둥 위에 떠 있었다)
     for (let s = lake[0] - BP; s <= lake[1] + BP; s += 0.64) logs.push({ s, y: -0.02 + Math.sin(s * 1.7) * 0.03, rz: Math.PI / 2, sc: [1, 1 + Math.sin(s * 3.1) * 0.04, 1], color: WOOD[Math.floor(rng() * 4)] });
     for (let s = lake[0] - BP; s <= lake[1] + BP; s += 5) for (const u of [-5.1, 5.1]) { posts.push({ s, u, y: -0.2, color: WOOD[1] }); ropes.push({ s: s + 2.5, u, y: 1.15 - 0.12, rx: Math.PI / 2, color: '#d9c08a' }); }
@@ -71,7 +71,7 @@ export async function buildJurassic({ P, head, Lm, tunnels, rests, lake, seed })
     inst(tube, new THREE.MeshStandardMaterial({ color: '#6e4a2f', roughness: 0.95 }), segs);
     inst(tube, new THREE.MeshStandardMaterial({ color: '#2e1f15', roughness: 1, side: THREE.BackSide }), segs, false);
     for (const s of [a, b]) for (let k = 0; k < 2; k++) inst(new THREE.TorusGeometry(R + 0.3 - k * 0.9, 0.9, 8, 28), new THREE.MeshStandardMaterial({ color: k ? '#c9a06a' : '#8a623c', roughness: 0.9 }), [{ s: s + (s === a ? -0.3 : 0.3) * (k + 1), y: 3 }]);
-    // 버섯은 땅에 붙인다(11/10 대표: 허공에 뜬 빛 공은 뜻 없는 원으로 보였다) — 줄기 + 빛나는 갓
+    // 버섯은 지면에 붙은 줄기와 빛나는 갓으로 만든다.
     for (let s = a + 4; s < b - 3; s += 5.5) for (const sd of [-1, 1]) for (let j = 0; j < 3; j++) {
       const ss = s + rng() * 3, u = sd * (8.4 + rng() * 3.2), sc = 0.7 + rng() * 0.8;
       glow.push({ s: ss, u, y: heightAt(ss, u) - 0.04, ry: rng() * 6.28, sc: [sc, sc * (0.8 + rng() * 0.6), sc] });

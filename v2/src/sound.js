@@ -1,4 +1,4 @@
-// v2 효과음 (2026-11-10): 전부 그 자리에서 만들어 내는 소리(파일 없음, 오프라인). 긴장·타격을 소리로 먼저 알린다.
+// 공룡 놀이 효과음: 전부 그 자리에서 만들어 내는 소리(파일 없음, 오프라인). 긴장·타격을 소리로 먼저 알린다.
 let ctx = null, master = null;
 const ac = () => {
   if (!ctx) { ctx = new (window.AudioContext || window.webkitAudioContext)(); master = ctx.createGain(); master.gain.value = 0.55; master.connect(ctx.destination); }
@@ -22,7 +22,7 @@ function noise(dur, freq, q = 1, vol = 0.1, delay = 0, f1 = null) {
 }
 export const snd = {
   unlock: () => ac(),
-  halt: () => { if (ctx && ctx.state === 'running') ctx.suspend(); },   // 잠금 · 멈춤 · 탭 숨김: 예약된 소리까지 멈춘다(UFO 의 snd.halt 와 같게. 다음 소리가 나면 다시 켜진다 — 11/12 코드리뷰 낮음)
+  halt: () => { if (ctx && ctx.state === 'running') ctx.suspend(); },   // 잠금 · 멈춤 · 탭 숨김에서는 예약된 소리도 멈춘다. 다음 소리를 재생할 때 다시 켠다.
   throw: () => { tone(560, 330, 0.08, 'triangle', 0.08); noise(0.05, 2600, 1, 0.035); },                       // 퓻
   big: () => { tone(260, 120, 0.2, 'triangle', 0.16); noise(0.14, 1500, 0.8, 0.07); },                          // 큰 물풍선
   charged: () => { tone(700, 1100, 0.09, 'sine', 0.07); tone(1100, 1500, 0.1, 'sine', 0.06, 0.08); },           // 다 모였다
@@ -44,7 +44,7 @@ export const snd = {
   charge: () => { noise(0.5, 200, 0.8, 0.2, 0, 900); tone(90, 150, 0.5, 'sawtooth', 0.1); },                    // 돌진
   bubble: () => { tone(320, 950, 0.24, 'sine', 0.12); tone(950, 1500, 0.16, 'sine', 0.07, 0.12); },             // 뽀로롱(거품에 갇힘)
   card: () => { tone(1040, 1040, 0.08, 'triangle', 0.1); tone(1560, 1560, 0.14, 'triangle', 0.09, 0.07); },     // 카드 들어옴
-  // 11/11 손맛: B · A 카드 · 잡은 순간 · 연속 10마다(그림 연출과 함께 쓴다)
+  // B · A 카드 획득과 연속 10회마다 화면 효과에 맞춰 소리를 재생한다.
   cardB: () => { tone(1040, 1040, 0.07, 'triangle', 0.1); tone(1386, 1386, 0.09, 'triangle', 0.09, 0.06); tone(1760, 1760, 0.18, 'sine', 0.08, 0.12); },
   cardA: () => { [1046, 1318, 1568, 2093].forEach((f, i) => tone(f, f, 0.2, 'triangle', 0.1, i * 0.06)); noise(0.45, 6000, 2, 0.05, 0.1, 9000); },
   shield: () => { tone(300, 900, 0.3, 'sine', 0.1); noise(0.35, 2400, 1.5, 0.05, 0.05, 5200); tone(900, 1200, 0.25, 'triangle', 0.06, 0.12); },   // 방어막
