@@ -1,7 +1,7 @@
 # 여정 JSON 스키마
 
-차가 기록하는 한 구간(출발~도착 주차)의 형식입니다. 차량 쪽(`android/JourneyRecorder.kt`)이 쓰고, WebView 의 PC 시안(`src/source.js` → `normalize()`)이 읽어 추억 카드·놀이판·차의 한 줄을 만듭니다.
-같은 JSON 이면 같은 카드와 같은 판이 나옵니다(`tools/check-determinism.mjs`). 시연용 가상 여정 4개가 `data/drive-log-*.json` 에 있고, 전부 `synthetic: true` 입니다.
+차가 기록하는 한 구간(출발~도착 주차)의 형식입니다. 차량 수신 뼈대(`android/JourneyRecorder.kt`)의 목표 출력 형식이며, PC 시안(`src/source.js` → `normalize()`)은 시연 기록으로 일기·카드·놀이판을 만듭니다. 실제 SDK 수신·저장은 통합 전입니다.
+같은 JSON 이면 같은 카드와 같은 판이 나옵니다(`tools/check-determinism.mjs`). 파일 시연 기록 A1·A2·B1·B2·C1과 코드로 구성하는 G1이 있으며, 시연 기록은 `synthetic: true`입니다.
 
 ## 1. 머리
 
@@ -43,7 +43,7 @@
 | `fuel_start` · `fuel_end` | Vehicle SDK Fuel | 차의 한 줄("주유하고 10분 쉬었어") |
 | `arrive` | NaviHelper 안내 종료 | 구간 끝(`place: parking`). 놀이는 이 뒤 정차 동안 한 판 |
 
-## 3. 기록 간격·크기
+## 3. 기록 간격·크기(실차 수신 설계 목표)
 
 - 위치 표본은 10초 또는 200m 중 먼저 오는 쪽. 3시간 주행이면 약 1,100줄, 100KB 안팎.
 - 사건 줄은 사건이 날 때만. 와이퍼가 10초 안에 껐다 켜지면(간헐) 한 번의 `rain_on`으로 합친다.

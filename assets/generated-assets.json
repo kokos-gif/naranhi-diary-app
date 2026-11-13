@@ -1,0 +1,110 @@
+{
+  "scope": "원본 제작기록으로 확인한 음식 그림 8개와 UFO 그림 7개. 원문 프롬프트·세션 ID·개인 경로는 개발 원본에 보존. 저장소의 모든 그림을 이 목록이 포괄하지는 않음.",
+  "assets": [
+    {
+      "file": "lab/food-card/art/bibimbap.png",
+      "role": "음식 카드",
+      "method": "image_gen 생성 후 알파·크기·여백 정규화",
+      "ai_generated": true,
+      "sha256": "c8f92d2154b765df06992cf972197366b8e033bf09e19cc928465017317d3f74"
+    },
+    {
+      "file": "lab/food-card/art/bread.png",
+      "role": "음식 카드",
+      "method": "image_gen 생성 후 알파·크기·여백 정규화",
+      "ai_generated": true,
+      "sha256": "b54fddda2df9f5b5e378299fa6fc845617cdf6964177ca4acf39c9bdd3259eef"
+    },
+    {
+      "file": "lab/food-card/art/budae.png",
+      "role": "음식 카드",
+      "method": "image_gen 생성 후 알파·크기·여백 정규화",
+      "ai_generated": true,
+      "sha256": "78f6e37477761e6750ce66d937d5699fe51bb70c9069441c01ecd08c46280e58"
+    },
+    {
+      "file": "lab/food-card/art/galbi.png",
+      "role": "음식 카드",
+      "method": "image_gen 생성 후 알파·크기·여백 정규화",
+      "ai_generated": true,
+      "sha256": "b53462ae8dd3c8e857fed5f92a00fdbb5c6361b829a0ff712febd59846af6ba9"
+    },
+    {
+      "file": "lab/food-card/art/gukbap.png",
+      "role": "음식 카드",
+      "method": "image_gen 생성 후 알파·크기·여백 정규화",
+      "ai_generated": true,
+      "sha256": "c293071ef887ecc657900956a3dab7e06bacb23f16035310e4466546c91c31ae"
+    },
+    {
+      "file": "lab/food-card/art/jjajang.png",
+      "role": "음식 카드",
+      "method": "image_gen 생성 후 알파·크기·여백 정규화",
+      "ai_generated": true,
+      "sha256": "26055f36dc3611ff3267ab29af533dbad4e0ef21b6a066572e48ac40e6c12a70"
+    },
+    {
+      "file": "lab/food-card/art/makguksu.png",
+      "role": "음식 카드",
+      "method": "image_gen 생성 후 알파·크기·여백 정규화",
+      "ai_generated": true,
+      "sha256": "7f5a5c2ff79e5f3603a64718a2e8ba78d144b78d49607895f2501d6ea49378c3"
+    },
+    {
+      "file": "lab/food-card/art/mulhoe.png",
+      "role": "음식 카드",
+      "method": "image_gen 생성 후 알파·크기·여백 정규화",
+      "ai_generated": true,
+      "sha256": "fbf0a46ffce68a92f4878349b43b45955ae2784e0afaf5290694e5fe51453614"
+    },
+    {
+      "file": "lab/ufo-card-art/bomber.png",
+      "role": "UFO 카드",
+      "method": "image_gen 생성 후 카드 그림으로 가공",
+      "ai_generated": true,
+      "sha256": "bcc6b8694ee8b1ba94ad12ed19691357a0da41999f7cc64e6f97dd96b49bf50f"
+    },
+    {
+      "file": "lab/ufo-card-art/dasher.png",
+      "role": "UFO 카드",
+      "method": "image_gen 생성 후 카드 그림으로 가공",
+      "ai_generated": true,
+      "sha256": "777ecc6bce272476d79eb1e681dd2548acb0965c59f109256c3b6e40959a6f49"
+    },
+    {
+      "file": "lab/ufo-card-art/mother.png",
+      "role": "UFO 카드",
+      "method": "image_gen 생성 후 카드 그림으로 가공",
+      "ai_generated": true,
+      "sha256": "75ff7af0f5b5fde2f5af466829cdf34bf86ba8fc12da2c0ccee6c62b3da51988"
+    },
+    {
+      "file": "lab/ufo-card-art/scout.png",
+      "role": "UFO 카드",
+      "method": "image_gen 생성 후 카드 그림으로 가공",
+      "ai_generated": true,
+      "sha256": "b3a7ca754653470f26b3db60a371fc887e1518d59584633805dbc3c6f7c5f4cf"
+    },
+    {
+      "file": "lab/ufo-card-art/shield.png",
+      "role": "UFO 카드",
+      "method": "image_gen 생성 후 카드 그림으로 가공",
+      "ai_generated": true,
+      "sha256": "b06cb1cbd5639d4254aac50c13335c6de859e13321b073b3592b79436cc2f515"
+    },
+    {
+      "file": "lab/ufo-card-art/tractor.png",
+      "role": "UFO 카드",
+      "method": "image_gen 생성 후 카드 그림으로 가공",
+      "ai_generated": true,
+      "sha256": "77819482633b4531a682886da47e9f7065fbd0963c0c4034942bdff598980c97"
+    },
+    {
+      "file": "lab/ufo-card-art/whale.png",
+      "role": "UFO 카드",
+      "method": "image_gen 생성 후 카드 그림으로 가공",
+      "ai_generated": true,
+      "sha256": "343c1461b92256e6531263b432f9505d43fc3088a0d8dfa8d3ba3a9078bbe829"
+    }
+  ]
+}

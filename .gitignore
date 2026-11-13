@@ -1,7 +1,29 @@
+# 로컬 개발 환경과 캐시
 node_modules/
 .claude/
+.codex/
+.agents/
 BAK/
-assets/raw/
-
-# 파이썬 실행 부산물
+**/BAK/
 __pycache__/
+*.pyc
+.DS_Store
+Thumbs.db
+
+# 비밀값·서명키·개인 환경
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.jks
+*.keystore
+local.properties
+
+# 생성 원문·중간 캡처·녹화
+assets/raw/
+**/_cap/
+**/codex-log*.txt
+*.log
+*.mp4
+*.wav
