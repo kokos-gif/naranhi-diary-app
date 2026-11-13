@@ -12,7 +12,7 @@ import { hasLog, loadLog } from './source.js';
 import { tripIds } from './trips.js';
 import { activity, playHref } from './activities.js';
 import './gfx/naranhi-sheen.js';   // 포인터를 따라가는 빛줄(--nr-x)
-// 11/12 대표: 날씨 카드(여행하면 차가 겪은 날씨대로 저절로) · 맛집 카드(그 도시에 도착하면) 두 칸을 더한다. 둘 다 저장소를 쓰지 않고 공개 여행 기록에서 센다
+// 11/12 대표: 날씨 그림(차량 신호에서 고른 시연·추정 테마) · 맛집 카드(그 도시에 도착하면) 두 칸을 더한다. 둘 다 저장소를 쓰지 않고 공개 여행 기록에서 센다
 import { weatherCards, weatherHref, paintWeather, fontsReady, WEATHERS } from './weather.js';
 import { FOODS, foodOfPlace } from './food.js';
 import { foodDeepPalette as foodPalette, foodDeepSpecs as foodSpecs, foodGoldGlass as foodPrint, foodArtReady } from '../lab/food-card/deep-food.js';   // 맛집 카드 = 3D 카드(11/13: 블랙 · 골드 + 음식 그림) — 여기는 정면에서 본 평면 그림
@@ -205,10 +205,10 @@ function spotSlot() {
 // ── 날씨 카드 · 맛집 카드(11/12): 8칸씩 모두 깔고, 공개 여행 기록에서 센 장수만 ×N
 function weatherSlot() {
   // 링크 이름은 보이는 글자(날씨 이름 · ×N)로 읽히게 aria-label 을 두지 않는다(11/12 코드리뷰 8)
-  const deck = `<div class="deck d4" id="wxDeck">${WEATHERS.map(w => `<a class="mc wx" data-wxc="${w.id}" href="${weatherHref('./', w.id, 'day', '&from=collect')}" title="${esc(w.ko)} 날씨 카드 3D 로 보기"><span class="wx-img" data-wx="${w.id}" data-sky="day"></span><b>${esc(w.ko)}</b></a>`).join('')}</div>`;
-  const count = `<b id="wxHave">–</b><span>/ ${WEATHERS.length}</span><small>모은 날씨</small>`;
-  // 지금 차 신호로 받을 수 있는 것은 맑음 · 안개 · 보슬비 · 폭우. 눈 · 함박눈 · 번개 · 흐림은 기상청 관측을 붙이면 받는다(11/12 코드리뷰 7)
-  return slotHTML('weather', '03', 'WEATHER CARD', '날씨 카드', 'deck', deck, count, '<p class="s-how">여행하면 차가 겪은 날씨대로 저절로 받아요(와이퍼 · 안개등 · 시각). 눈 · 번개 · 흐림은 기상청 연결 뒤</p>', '', '');
+  const deck = `<div class="deck d4" id="wxDeck">${WEATHERS.map(w => `<a class="mc wx" data-wxc="${w.id}" href="${weatherHref('./', w.id, 'day', '&from=collect')}" title="${esc(w.ko)} · 시연·추정 그림 예시"><span class="wx-img" data-wx="${w.id}" data-sky="day"></span><b>${esc(w.ko)} · 예시</b></a>`).join('')}</div>`;
+  const count = `<b id="wxHave">–</b><span>/ ${WEATHERS.length}</span><small>모은 날씨 그림</small>`;
+  // 그림 종류는 예시 갤러리다. 장수는 weatherCards가 반환한 시연·추정 결과만 센다.
+  return slotHTML('weather', '03', 'WEATHER CARD', '날씨 카드', 'deck', deck, count, '<p class="s-how">차량 신호에서 고른 날씨 그림이에요 · 현재 여행은 시연 기록입니다. 실제 날씨 관측이 아니며, 카드 속 수치는 가상 예시예요.</p>', '', '');
 }
 function foodSlot() {
   const deck = `<div class="deck d4" id="foodDeck">${FOODS.map(f => `<a class="mc food" data-food="${f.id}" href="./lab/food-card/index.html?f=${f.id}&from=collect" title="${esc(f.city)} ${esc(f.dish)} 3D 카드로 보기"><canvas width="250" height="358" aria-hidden="true"></canvas><b>${esc(f.city)} ${esc(f.dish)}</b></a>`).join('')}</div>`;

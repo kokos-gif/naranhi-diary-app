@@ -1,3 +1,7 @@
+import { hostMode } from './signals.js';
+// 홈에서 시작한 네이티브 문맥도 기억하고 놀이 왕복 링크에 명시한다.
+const nativeHost = hostMode() === 'native';
+const hostHref = url => nativeHost ? `${url}${url.includes('?') ? '&' : '?'}host=android` : url;
 // 잠깐 놀이 목록(코덱스 구조 지침 6절 · 13-1, 2026-11-12). 화면(홈 · 일기 · 수집함 · 놀이 결과)은 이름 · 시간 · 진입 주소를 여기서 읽는다.
 // 놀이가 늘어도 홈 카드 3장 · 주 메뉴 3개 · 수집 3종은 자동으로 늘지 않는다. 만들지 않은 놀이는 공개 목록에 넣지 않는다(state: 'dev').
 // state: 'public' = 사용자 화면, 'qa' = ?qa 에서만, 'dev' = 개발 목록에만 보관.
@@ -16,11 +20,11 @@ export const openActivities = (qa = false) => ACTIVITIES.filter(a => a.path && (
 // 수집함에서 들어갈 때도 from=home 으로 보낸다 — 놀이 기록은 from=home/diary 일 때만 그 여행에 남는다(v2/src/diary.js).
 export const playHref = (id, trip, from = 'home', base = './') => {
   const a = activity(id);
-  return a?.path && trip ? `${base}${a.path}?log=${encodeURIComponent(trip)}&from=${from === 'diary' ? 'diary' : 'home'}` : null;
+  return a?.path && trip ? hostHref(`${base}${a.path}?log=${encodeURIComponent(trip)}&from=${from === 'diary' ? 'diary' : 'home'}`) : null;
 };
 // 놀이에서 같은 여행으로 돌아가는 주소: 일기에서 왔으면 그 일기, 그 밖에는 지도 위 그 여행의 같은 카드
 export const backHref = (id, trip, from, base = '../') => {
-  if (!trip) return `${base}home.html`;
+  if (!trip) return hostHref(`${base}home.html`);
   const t = encodeURIComponent(trip);
-  return from === 'diary' ? `${base}index.html?diary=${t}` : `${base}home.html?trip=${t}&card=${activity(id)?.card ?? 'place'}`;
+  return hostHref(from === 'diary' ? `${base}index.html?diary=${t}` : `${base}home.html?trip=${t}&card=${activity(id)?.card ?? 'place'}`);
 };

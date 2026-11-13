@@ -1,10 +1,6 @@
-// 날씨 카드(11/12 대표: "날씨도 수집 요소로 · 앱에 넣는다").
-// 여행 기록의 차 신호와 시각으로 날씨 구간을 나누고, 그 여행에서 처음 겪은 날씨마다 카드 한 장이 그 일기에 저절로 붙는다.
-//   예: 서울 → 강릉이 맑다가 비가 오면 「맑음」 「보슬비」 두 장(찍으러 갈 필요 없다 — 차가 찍어 준다).
-// 근거: 비 = 와이퍼(차 실측, 단계 3 이상이면 폭우) · 안개 = 안개등(차 실측) · 그 밖 = 맑음.
-//   맑음 · 흐림의 구분은 기상청 하늘 상태로 해야 한다. 아직 받지 않아서, 비 · 안개 신호가 없는 구간을 맑음으로 둔다(추정).
-// 하늘(새벽 · 낮 · 노을 · 밤)은 그 날씨가 가장 길게 이어진 구간의 가운데 시각으로, 일기 하늘 띠(skyAt)와 같은 식으로 고른다.
-// 카드 그림 = 3D 날씨 카드(lab/weather-card)를 정면에서 본 평면 그림. 누르면 3D 카드로 연다.
+// 날씨 그림은 차량 신호에서 고른 추정 테마다. 기상 관측 결과가 아니다.
+// 시연 기록은 합성으로 표시하며, 실제 기록에서 신호가 없거나 불확실하면 맑음을 지어내지 않는다.
+// 와이퍼 단계는 그림의 빗줄기 연출만 고른다. 실제 강수량·강수 강도를 판정하지 않는다.
 import { journalOf, skyAt, clock } from './journal.js';
 import { flatCard, weatherById, WEATHERS, SKIES } from '../lab/weather-card/flat.js';
 
@@ -12,34 +8,55 @@ export { WEATHERS, SKIES };
 const BAND_SKY = { night: 'night', dawn: 'dawn', day: 'day', gold: 'day', dusk: 'sunset', glow: 'sunset' };
 const MIN_SEG = 120;                                                         // 2분보다 짧은 날씨는 카드로 만들지 않는다
 const clockOf = clock;                                                       // 일기 글과 같은 시각 표기(새벽 · 오전 · 오후 · 저녁 · 밤)
-export const skyKo = (wId, skyId) => (skyId === 'day' && wId === 'clear' ? '청명한 낮' : SKIES.find(s => s.id === skyId)?.ko ?? '');
+export const skyKo = (wId, skyId) => SKIES.find(s => s.id === skyId)?.ko ?? '';
+
+// 아직 SDK 수신 계약이 고정되지 않은 시안에서도 명시적으로 불확실한 값은 사용하지 않는다.
+const UNKNOWN = new Set(['unknown', 'stale', 'unsupported', 'none', 'missing', 'unavailable', 'invalid']);
+const unknownValue = v => v === null || (typeof v === 'string' && UNKNOWN.has(v.toLowerCase()));
+const unknownQuality = o => !!o && (o.supported === false || o.available === false || o.valid === false || o.stale === true
+  || ['q', 'quality', 'status'].some(k => Object.hasOwn(o, k) && (unknownValue(o[k]) || unknownValue(o[k]?.state) || unknownValue(o[k]?.status))));
+const signalKnown = e => !unknownQuality(e) && !['value', 'level'].some(k => Object.hasOwn(e, k) && (unknownValue(e[k]) || e[k] === false || (typeof e[k] === 'number' && !Number.isFinite(e[k]))));
+const capabilityKnown = (log, keys) => keys.every(k => !Object.hasOwn(log.capabilities ?? {}, k) || (log.capabilities[k] !== false && !unknownValue(log.capabilities[k]) && !unknownQuality(log.capabilities[k])));
 
 export function weatherCards(log) {
-  const ev = log?.events ?? []; if (!log?.records?.length) return [];
+  if (!log?.records?.length || unknownQuality(log)) return [];
+  const synthetic = log.synthetic === true;
+  const ev = (log.events ?? []).filter(e => Number.isFinite(e.t)).slice().sort((a, b) => a.t - b.t);
   const j = journalOf(log), tEnd = j.tEnd;
   const [sh, sm] = String(log.start ?? '12:00').split(':').map(Number), h0 = (sh || 0) + (sm || 0) / 60;
-  const lv = e => Number(e.value ?? e.level) || 1;
-  const spans = (a, b) => {
+  const lv = e => Math.max(1, Number(e.value ?? e.level) || 1);
+  const spans = (a, b, enabled) => {
+    if (!enabled) return [];
     const out = []; let open = null;
     for (const e of ev) {
-      if (e.event === a && !open) open = e;
-      else if (e.event === a && lv(e) !== lv(open)) { out.push({ t1: open.t, t2: e.t, v: lv(open) }); open = e; }   // 켜진 채 단계가 바뀌면 끊고 새 단계로(와이퍼 빠름 = 폭우)
-      else if (e.event === b && open) { out.push({ t1: open.t, t2: e.t, v: lv(open) }); open = null; }
+      if (e.event !== a && e.event !== b) continue;
+      const t = Math.max(0, Math.min(tEnd, e.t));
+      // 미수신·오래된 값이 오면 이전 켜짐 구간도 여기서 끝낸다. 불확실한 값을 이어 붙이지 않는다.
+      if (!signalKnown(e) || e.event === b) {
+        if (open) out.push({ t1: open.t, t2: t, v: lv(open) });
+        open = null;
+      } else if (!open) open = { ...e, t };
+      else if (lv(e) !== lv(open)) { out.push({ t1: open.t, t2: t, v: lv(open) }); open = { ...e, t }; }
     }
     if (open) out.push({ t1: open.t, t2: tEnd, v: lv(open) });
-    return out.filter(s => s.t1 < tEnd);
+    return out.filter(s => s.t1 < s.t2);
   };
-  const rain = spans('rain_on', 'rain_off'), fog = spans('fog_on', 'fog_off');
-  const cuts = [...new Set([0, tEnd, ...[...rain, ...fog].flatMap(s => [s.t1, Math.min(s.t2, tEnd)])])].filter(t => t >= 0 && t <= tEnd).sort((a, b) => a - b);
+  const rainOk = capabilityKnown(log, ['wiper', 'rain']);
+  const fogOk = capabilityKnown(log, ['fog', 'fogLight', 'frontFogLight']);
+  const rain = spans('rain_on', 'rain_off', rainOk), fog = spans('fog_on', 'fog_off', fogOk);
+  const weatherEvents = ev.filter(e => ['rain_on', 'rain_off', 'fog_on', 'fog_off'].includes(e.event));
+  // 시연 데이터의 기본 하늘만 맑음 그림을 허용한다. 실제 기록의 무신호는 날씨 미확인이다.
+  const demoClear = synthetic && rainOk && fogOk && weatherEvents.every(signalKnown);
+  const cuts = [...new Set([0, tEnd, ...[...rain, ...fog].flatMap(s => [s.t1, s.t2])])].filter(t => t >= 0 && t <= tEnd).sort((a, b) => a - b);
   const segs = [];
   for (let i = 0; i < cuts.length - 1; i++) {
     const a = cuts[i], b = cuts[i + 1], m = (a + b) / 2; if (b - a < 1) continue;
     const r = rain.find(s => s.t1 <= m && m < s.t2), f = fog.find(s => s.t1 <= m && m < s.t2);
-    const w = r ? (r.v >= 3 ? 'downpour' : 'drizzle') : f ? 'fog' : 'clear';
+    const w = r ? (r.v >= 3 ? 'downpour' : 'drizzle') : f ? 'fog' : demoClear ? 'clear' : null;
+    if (!w) continue;
     const last = segs.at(-1);
-    if (last && last.w === w) last.t2 = b; else segs.push({ w, t1: a, t2: b });
+    if (last && last.w === w && last.t2 === a) last.t2 = b; else segs.push({ w, t1: a, t2: b });
   }
-  // 짧은 구간도 같은 날씨끼리 더한다 → 합계가 2분을 넘는 날씨만 카드(간헐 와이퍼가 짧게 여러 번 켜져도 비 카드가 나온다 — 11/12 코드리뷰 2)
   const cards = [];
   for (const sg of segs) {
     const len = sg.t2 - sg.t1, have = cards.find(c => c.w === sg.w);
@@ -48,8 +65,11 @@ export function weatherCards(log) {
   }
   return cards.filter(c => c.sec >= MIN_SEG).map(c => {
     const W = weatherById(c.w), sky = BAND_SKY[skyAt(h0 + c.mid / 3600).band] ?? 'day';
-    const why = c.w === 'clear' ? '비 · 안개 신호 없음' : c.w === 'fog' ? '안개등 켜짐' : c.w === 'downpour' ? '와이퍼 빠름' : '와이퍼 작동';
-    return { w: c.w, sky, no: W.no, ko: W.ko, en: W.en, skyKo: skyKo(c.w, sky), at: clockOf(h0 + c.t1 / 3600), min: Math.max(1, Math.round(c.sec / 60)), why, src: c.w === 'clear' ? 'est' : 'car' };
+    const why = c.w === 'clear' ? '시연 기본 그림 · 실제 맑음 관측 아님' : c.w === 'fog' ? '안개등 켜짐 · 실제 안개 여부 미확인' : c.w === 'downpour' ? '와이퍼 빠름 · 강수량 미확인' : '와이퍼 작동 · 비 여부 추정';
+    const q = synthetic ? 'syn' : 'est';
+    return { w: c.w, sky, no: W.no, ko: synthetic ? W.ko : c.w === 'fog' ? '안개 테마' : '비 테마', en: W.en, theme: W.ko,
+      skyKo: skyKo(c.w, sky), at: clockOf(h0 + c.t1 / 3600), min: Math.max(1, Math.round(c.sec / 60)), why,
+      src: q, q, qualityLabel: synthetic ? '시연' : '추정', evidenceSrc: c.w === 'clear' ? 'demo' : 'car', observedWeather: false };
   });
 }
 

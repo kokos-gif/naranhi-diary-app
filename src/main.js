@@ -132,10 +132,10 @@ async function renderDiary() {
   if (sid !== session || logId() !== id) return;
   $('dyPic').innerHTML = routeMapSvg(diaryLog, j, { scene: kid?.id, stickers: dy.stickers, plays, regions });
   $('dyText').innerHTML = diaryStory(diaryLog, j, { scene: kid?.id, stickers: dy.stickers, plays }).map(p => `<p>${p}</p>`).join('');
-  // 차가 찍은 날씨 카드: 맑다가 비가 오면 두 장. 누르면 3D 카드로(돌아오기 = 이 일기)
+  // 차량 신호로 만든 날씨 테마 카드: 맑다가 비가 오면 두 장. 누르면 3D 카드로(돌아오기 = 이 일기)
   const wx = weatherCards(diaryLog);
-  $('dyWx').innerHTML = wx.length ? `<b class="dy-wx-h">차가 찍은 날씨 카드 ${wx.length}장<small>와이퍼 · 안개등 · 시각으로 고른 날씨 · 맑음은 비 · 안개 신호가 없던 때</small></b><div class="dy-wx-row">${wx.map(c =>
-    `<a class="wx-card" href="${weatherHref('./', c.w, c.sky, `&from=diary&trip=${encodeURIComponent(id)}`)}" title="3D 날씨 카드로 보기"><span class="wx-img" data-wx="${c.w}" data-sky="${c.sky}"></span><b>${c.ko} <em>${c.skyKo}</em></b><small>${c.at}부터 · ${c.why}</small></a>`).join('')}</div>` : '';
+  $('dyWx').innerHTML = wx.length ? `<b class="dy-wx-h">날씨 그림 ${wx.length}장 · 시연/추정<small>차량 신호에서 고른 그림 · 실제 기상 관측이 아닙니다</small></b><div class="dy-wx-row">${wx.map(c =>
+    `<a class="wx-card" href="${weatherHref('./', c.w, c.sky, `&from=diary&trip=${encodeURIComponent(id)}`)}" title="3D 날씨 카드로 보기"><span class="wx-img" data-wx="${c.w}" data-sky="${c.sky}"></span><b>${c.ko} · ${c.qualityLabel} <em>${c.skyKo}</em></b><small>${c.at}부터 · ${c.why}</small></a>`).join('')}</div>` : '<p class="dy-wx-h">날씨 미확인<small>사용할 수 있는 날씨 근거가 없어요.</small></p>';
   paintWeather($('dyWx'), 240);
   $('dyAsk').textContent = '남기고 싶은 장면';
   $('dyScenes').innerHTML = j.scenes.map(s => `<button type="button" class="dy-scene${s.id === kid?.id ? ' on' : ''}" aria-pressed="${s.id === kid?.id}" data-scene="${s.id}">${s.label}</button>`).join('');
@@ -538,13 +538,14 @@ function openAlbum() {
 }
 
 // 정차 잠금: D가 되면 게임을 멈추고(상태는 그대로 둔다) 잠금 화면을 띄운다
-function lock() { $('lock').hidden = false; $('lockMsg').textContent = '놀이는 주차한 뒤에 이용할 수 있어요'; $('resume').hidden = true; $('lockPark').hidden = sig.gear === 'P'; }
+function lock() { $('lock').hidden = false; $('lockMsg').textContent = sig.gear === '?' ? '차량 상태를 확인하고 있어요. 이용 허용 전에는 놀이가 잠겨요.' : '놀이는 주차한 뒤에 이용할 수 있어요'; $('resume').hidden = true; $('lockPark').hidden = sig.native || sig.gear === 'P'; }
 sig.on(gear => {
   $('gear').textContent = gear;
+  $('gearBtn').hidden = sig.native;
   $('gear').classList.toggle('d', gear === 'D');
   $('play').disabled = gear !== 'P';
   document.querySelectorAll('[data-play]').forEach(b => { b.disabled = gear !== 'P'; });
-  if (gear === 'D') {
+  if (gear !== 'P') {
     lockAt = performance.now();
     if (game && !game.finished && !$('game').hidden) { locked = true; stopMusic(); }
     lock();
@@ -556,7 +557,7 @@ sig.on(gear => {
     if ($('resume').hidden) $('lock').hidden = true;
   }
 });
-$('resume').addEventListener('click', () => { $('lock').hidden = true; locked = false; last = performance.now(); if (game && !paused) setMusic(game.boss ? 'rush' : PHASES_MUSIC()); });
+$('resume').addEventListener('click', () => { if (sig.gear !== 'P') return; $('lock').hidden = true; locked = false; last = performance.now(); if (game && !paused) setMusic(game.boss ? 'rush' : PHASES_MUSIC()); });
 $('gearBtn').addEventListener('click', () => sig.toggle());
 $('lockPark').addEventListener('click', () => sig.set('P'));
 setInterval(() => { if (log && !$('record').hidden) $('panelText').textContent = panelText(sig, log); }, 500);

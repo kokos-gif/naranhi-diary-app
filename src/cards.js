@@ -36,7 +36,7 @@ const STOP_WORD = { charge: '충전', fuel: '주유', park: '주차' };
 const RULES = [
   ['ev-tunnel', (lv, r) => lv.tunnels.length > 0 && r.goldHit.tunnel > 0, lv => `우리 차가 ${clockOf(lv.log, lv.tunnels[0].t)}에 터널에 들어가서 나온 카드`],
   ['ev-rest', (lv, r) => lv.rests.length > 0 && r.supplies > 0, lv => `우리 차가 휴게소에서 ${lv.rests[0].min}분 쉬어서 나온 카드`],
-  ['ev-rain', (lv, r) => lv.rains.length > 0 && r.finished, lv => `우리 차가 ${clockOf(lv.log, lv.rains[0].t)}에 비를 만나서 나온 카드`],
+  ['ev-rain', (lv, r) => lv.rains.length > 0 && r.finished, lv => `우리 차가 ${clockOf(lv.log, lv.rains[0].t)}에 와이퍼를 사용한 구간에서 나온 카드`],
   ['ev-night', (lv, r) => lv.daypart === 'night' && r.finished, lv => `우리 차가 ${lv.log.start}, 해 진 뒤에 출발해서 나온 카드`],
   ...['bronto', 'trike', 'stego'].map(kind => [
     `boss-${kind}`,
@@ -57,8 +57,8 @@ const RULES = [
   ['city-sejong', (lv, r) => lv.log.leg === 2 && lv.log.from.includes('평택') && (r.ringsByPart[2] ?? 0) >= 0.5, lv => `우리 차가 ${clockOf(lv.log, tAt(lv.log, 5 / 6))}쯤 세종 곁을 지나서 나온 카드`],
   ['city-daejeon', (lv, r) => lv.log.to.includes('대전') && r.finished, lv => `우리 차가 ${clockOf(lv.log, arriveT(lv.log))}에 대전에 도착해서 나온 카드`],
 ];
-// 카드 뒷면 "내 기록" 한 줄: 날짜·날씨(기록에서)
-const recOf = lv => `${lv.log.date} · ${lv.rains.length ? '비' : lv.daypart === 'night' ? '맑은 밤' : lv.daypart === 'dusk' ? '노을' : '맑음'}`;
+// 카드 뒷면은 기록된 단서만 표시한다. 와이퍼가 없다고 맑음을 단정하지 않는다.
+const recOf = lv => `${lv.log.date} · ${lv.log.synthetic ? '시연 · ' : ''}${lv.rains.length ? '와이퍼 사용 · 날씨 미확인' : '날씨 미확인'}`;
 
 // 판 결과에서 카드 발급. 같은 입력이면 같은 출력(순서 포함).
 export function issue(lv, r) {

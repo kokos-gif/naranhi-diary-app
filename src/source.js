@@ -78,6 +78,8 @@ export function normalize(id, raw) {
   return {
     id, journey: raw.journey, leg: raw.leg, title: raw.title, date: raw.date, start: raw.start, from: raw.from, to: raw.to, road: raw.road ?? null,
     vehicle: raw.vehicle, label: raw.label, synthetic: raw.synthetic === true,
+    // 수신 단계의 지원 여부·품질을 보존해 소비자가 미수신을 정상 신호로 오인하지 않게 한다.
+    ...Object.fromEntries(['capabilities', 'q', 'quality', 'status', 'supported', 'available', 'valid', 'stale'].filter(k => Object.hasOwn(raw, k)).map(k => [k, raw[k]])),
     seats: seatsOf(id, raw),
     records, events, totalKm: dist / 1000,
     durationMin: (records.at(-1).t - records[0].t) / 60,   // 기록 전체(끝 정차 · 충전 포함)

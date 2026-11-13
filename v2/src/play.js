@@ -25,6 +25,7 @@ import { snd } from './sound.js';
 import { diaryStart, diaryFinish } from './diary.js';
 import { backHref } from '../../src/activities.js';   // 놀이 → 같은 여행으로 돌아가는 주소(11/12 감사 S02)
 import { makeSignals } from '../../src/signals.js';
+import { makeGate } from '../../src/gate.js';
 import { makeJuice } from '../../src/gfx/juice.js';
 import { enableToonLighting, ToonPost } from '../../src/gfx/toon.js';
 import { pickShield, pickTriple } from '../../src/cardcombo.js';
@@ -34,7 +35,7 @@ const requestedLog = qs.get('log');
 // 11/12 코드리뷰 5: 모르는 여행 id 를 A1 로 바꿔 놀지 않는다(UFO 와 같게 실패 판 — play.html 이 받는다). 주소에 log 가 없을 때만 개발용 기본 A1
 if (requestedLog != null && !hasLog(requestedLog)) throw Object.assign(new Error(`여행 기록 ${requestedLog} 를 찾지 못했어요`), { code: 'no-log' });
 const LOG_ID = requestedLog ?? 'A1', VEH = qs.get('v') ?? 'kart';
-const sig = makeSignals();
+const gate = makeGate(), sig = makeSignals();
 let paused = false, started = false;
 // 우리 차: family = 도시편(v1) 가족차(기본) · 그 밖 = Kenney 차 이름(suv-luxury 등, 고르는 화면 = cars.html). 시작 화면에서 고르면 기억한다. ?car=이름 이 먼저
 let CARNAME = qs.get('car'); if (!CARNAME) { try { CARNAME = localStorage.getItem('v2car'); } catch { /* 저장소를 못 써도 진행 */ } } CARNAME = CARNAME || 'family';
@@ -674,6 +675,7 @@ function finish() {
 let last = performance.now();
 function loop(now) {
   requestAnimationFrame(loop);
+  if (!gate.open) { last = now; return; }
   const raw = Math.min(0.05, (now - last) / 1000); last = now; let dt = raw;
   if (G.stop > 0) { G.stop -= raw; dt = raw * 0.3; }   // 맞는 순간 아주 잠깐 느려진다(타격감). 11/10 2차: 멈춤(5%) → 느린 동작(30%) — 화면이 서는 버벅임 대신
   if (G.on) update(dt, raw);
@@ -690,9 +692,10 @@ function updatePause() {
   $('go').disabled = driving;
   $('resumeGame').disabled = driving;
   $('resumeGame').textContent = started ? '이어서 하기' : '시작 화면으로';
-  $('pauseTitle').textContent = driving ? '주행 중' : '일시정지';
-  $('pauseHint').textContent = driving ? '주차한 뒤에 이어서 할 수 있어요.' : '놀이를 끝내기 전에 나가면 이번 카드는 저장되지 않아요.';
+  $('pauseTitle').textContent = sig.gear === '?' ? '차량 상태 확인 중' : driving ? '주행 중' : '일시정지';
+  $('pauseHint').textContent = sig.gear === '?' ? '이용 허용을 확인하면 이어서 할 수 있어요.' : driving ? '주차한 뒤에 이어서 할 수 있어요.' : '놀이를 끝내기 전에 나가면 이번 카드는 저장되지 않아요.';
   $('pauseHint').hidden = !driving && !started;
+  $('demoGear').hidden = sig.native;
   $('demoGear').textContent = `${driving ? '주행 중 (D)' : '주차 중 (P)'} · 바꾸기`;
 }
 function pauseGame() {
@@ -713,7 +716,7 @@ $('go').addEventListener('click', beginGame);
 $('pauseGame').addEventListener('click', pauseGame);
 $('resumeGame').addEventListener('click', resumeGame);
 $('demoGear').addEventListener('click', () => sig.toggle());
-sig.on(gear => { updatePause(); if (gear === 'D') pauseGame(); });
+sig.on(gear => { updatePause(); if (gear !== 'P') { pauseGame(); snd.halt(); } });
 addEventListener('blur', () => { if (G.on) pauseGame(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden && G.on) pauseGame(); });
 $('again').addEventListener('click', () => location.reload());

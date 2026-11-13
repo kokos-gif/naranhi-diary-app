@@ -16,7 +16,7 @@ export function frontStats(P) {
   else if (r.rain) out.push(`${r.rain[0]} ${r.rain[1]}`);
   else if (w.id === 'fog') out.push(`보이는 거리 ${r.vis}`);
   else out.push(`바람 ${r.wind[1]}m/s`);
-  return out;
+  return out.map(v => `예시 ${v}`);
 }
 
 // 도장 속 날씨 기호(빛살 없이)
@@ -84,7 +84,7 @@ export function glassPrint(ctx, X, Y, S, P, mask) {
   ctx.fillStyle = C;
   for (let i = 0; i < 4; i++) { sparkPath(ctx, X(-0.1 + i * 0.045), Y(-0.545), S(0.018)); ctx.fill(); }
   T(ctx, 'GRADE S', X(-0.0325), Y(-0.6), { family: GEO, weight: 800, size: S(0.016), ls: S(0.005), fill: C });
-  T(ctx, 'WEATHER', X(0.185), Y(-0.545), { family: GEO, weight: 800, size: S(0.016), ls: S(0.004), fill: D });
+  T(ctx, 'DEMO', X(0.185), Y(-0.545), { family: GEO, weight: 800, size: S(0.016), ls: S(0.004), fill: D });
   T(ctx, 'COLLECTION', X(0.185), Y(-0.575), { family: GEO, weight: 700, size: S(0.013), ls: S(0.004), fill: D });
   const n = 17, sz = 0.092, qx = R - 0.03 - sz, qy = -0.515, u = sz / n, qr = rngFrom(905 + Number(w.no) * 7 + P.s.id.length);
   const corner = (cx, cy) => (cx < 5 && cy < 5) || (cx >= n - 5 && cy < 5) || (cx < 5 && cy >= n - 5);
@@ -103,13 +103,13 @@ export function makeBack(P) {
   c.fillStyle = paper; c.fillRect(0, 0, W, H);
   const g = c.createLinearGradient(0, 0, 0, 330); P.sky.forEach(([o, col]) => g.addColorStop(o * 0.85, col)); c.fillStyle = g; c.fillRect(0, 0, W, 330);
   c.save(); c.shadowColor = 'rgba(0,0,30,0.5)'; c.shadowBlur = 10;
-  T(c, 'WEATHER LOG', 64, 78, { family: GEO, weight: 800, size: 26, ls: 6, align: 'left', fill: 'rgba(255,255,255,0.92)' });
+  T(c, 'WEATHER DEMO', 64, 78, { family: GEO, weight: 800, size: 26, ls: 6, align: 'left', fill: 'rgba(255,255,255,0.92)' });
   T(c, `NO.W${w.no}-S`, W - 64, 78, { family: GEO, weight: 800, size: 26, ls: 4, align: 'right', fill: 'rgba(255,255,255,0.92)' });
   block(c, w.ko, { x: 64, top: 118, h: 104, align: 'left', fill: '#ffffff' });
   T(c, `${P.skyName} · ${w.en}`, 64, 290, { family: KR, weight: 800, size: 34, ls: 1, align: 'left', fill: '#ffffff' });
   c.restore();
   // 하늘색 칩
-  T(c, '이 카드의 하늘색', 64, 392, { family: KR, weight: 700, size: 26, align: 'left', fill: soft });
+  T(c, '날씨 그림 예시 · 실제 관측 아님', 64, 392, { family: KR, weight: 700, size: 26, align: 'left', fill: soft });
   for (let k = 0; k < 5; k++) {
     const col = P.skyAt(k / 4), x = 64 + k * 200, hex = '#' + col.map(v => Math.round(v).toString(16).padStart(2, '0')).join('');
     c.fillStyle = `rgb(${col.map(Math.round).join(',')})`; c.beginPath(); c.roundRect(x, 414, 172, 70, 12); c.fill();
@@ -118,17 +118,17 @@ export function makeBack(P) {
   }
   // 기록 표
   const rows = [
-    ['날짜 · 시각', `${dp.y}년 ${dp.m}월 ${dp.d}일 (${KDOW[dp.dow]}) ${P.time}`, '차 기록'],
-    ['곳', r.place, '내비'],
-    ['날씨', `${w.ko} · ${P.skyName}`, '기상청'],
-    ['기온 · 습도', `${signed(P.temp)}°C · ${r.hum}%`, '기상청'],
-    ['바람', r.wind[0] === '고요' ? `고요 ${r.wind[1]} m/s` : `${r.wind[0]}풍 ${r.wind[1]} m/s`, '기상청'],
-    ['비 · 눈', r.rain ? `${r.rain[0]} ${r.rain[1]}` : '없음', '기상청'],
-    ['보이는 거리', r.vis, '기상청'],
-    ...(r.lightning ? [['낙뢰', r.lightning, '기상청']] : []),
-    ['해 뜸 · 해 짐', `${P.sun.rise} · ${P.sun.set}`, '앱 계산'],
-    ['와이퍼', w.wiper, '차 실측'],
-    ['전조등', P.lightsOn ? '켜짐' : '꺼짐', '차 실측'],
+    ['날짜 · 시각', `${dp.y}년 ${dp.m}월 ${dp.d}일 (${KDOW[dp.dow]}) ${P.time}`, '가상 예시'],
+    ['곳', r.place, '가상 예시'],
+    ['날씨', `${w.ko} · ${P.skyName}`, '가상 예시'],
+    ['기온 · 습도', `${signed(P.temp)}°C · ${r.hum}%`, '가상 예시'],
+    ['바람', r.wind[0] === '고요' ? `고요 ${r.wind[1]} m/s` : `${r.wind[0]}풍 ${r.wind[1]} m/s`, '가상 예시'],
+    ['비 · 눈', r.rain ? `${r.rain[0]} ${r.rain[1]}` : '없음', '가상 예시'],
+    ['보이는 거리', r.vis, '가상 예시'],
+    ...(r.lightning ? [['낙뢰', r.lightning, '가상 예시']] : []),
+    ['해 뜸 · 해 짐', `${P.sun.rise} · ${P.sun.set}`, '예시 계산'],
+    ['와이퍼', w.wiper, '가상 예시'],
+    ['전조등', P.lightsOn ? '켜짐' : '꺼짐', '가상 예시'],
   ];
   let y = 590;
   for (const [k, v, src] of rows) {
@@ -141,7 +141,7 @@ export function makeBack(P) {
     y += 74;
   }
   c.fillStyle = line; c.fillRect(64, y - 46, W - 128, 2);
-  T(c, '기상청 = 그 시각 · 그 곳의 관측값    차 실측 = 이 차가 잰 값    앱 계산 = 날짜 · 좌표로 계산', 64, H - 116, { family: KR, weight: 600, size: 21, align: 'left', fill: soft });
-  T(c, '시안 — 이 카드의 날짜 · 곳 · 관측 수치는 예시값입니다', 64, H - 78, { family: KR, weight: 600, size: 21, align: 'left', fill: soft });
+  T(c, '모든 날짜 · 장소 · 차량 상태 · 기상 수치는 가상 예시입니다', 64, H - 116, { family: KR, weight: 600, size: 21, align: 'left', fill: soft });
+  T(c, '실제 여행 관측 아님 · 해 뜸과 해 짐은 예시 좌표로 계산', 64, H - 78, { family: KR, weight: 600, size: 21, align: 'left', fill: soft });
   return cv;
 }

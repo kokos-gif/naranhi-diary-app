@@ -68,7 +68,7 @@ const SEASON = {
 };
 
 // ── 날씨 8종(대표가 고른 7종 + 흐림). cover = 구름 양, fog = 안개, heavy = 하늘이 어두운 정도.
-// rec = 예시 기록(날짜 · 곳 · 기상청 관측값 자리). 실제 앱에서는 그 여행의 시각 · 위치로 기상청 값을 받아 채운다.
+// rec = 예시 기록(날짜 · 곳 · 가상 기상 수치). 현재 외부 기상 API는 연결하지 않았다. 실제 관측값으로 사용하지 않는다.
 export const WEATHERS = [
   { id: 'clear', no: '01', ko: '맑음', en: 'CLEAR SKY', season: 'autumn', cover: 0.06, fog: 0, heavy: 0, clouds: 'fair', lights: false, wiper: '꺼짐',
     rec: { date: '2026-10-03', place: '강원 평창군', en: 'PYEONGCHANG', ll: [128.3903, 37.3705], temp: 17, hum: 41, wind: ['북서', 2.1], rain: null, vis: '20km 넘음' } },

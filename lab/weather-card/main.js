@@ -113,7 +113,7 @@ btnFlip.addEventListener('click', () => { st.flip = !st.flip; st.dive = 0; sync(
 btnAll.addEventListener('click', () => { st.focus = -1; st.dive = 0; st.flip = false; sync(); });
 addEventListener('keydown', e => { if (e.key === 'Escape') { st.focus = -1; st.dive = 0; st.flip = false; sync(); } });
 // 11/13 대표: 휴대폰 배경화면 저장 — 보고 있는 하늘(없으면 첫 하늘)의 카드를 정면 평면 그림으로 크게 그려 세로 화면 그림으로
-const wallOf = i => { if (!weather) return null; const s = SKIES[Math.max(0, i)] ?? SKIES[0], face = flatCard(weather.id, s.id, { width: 1302 }); return face && makeWallpaper(face, { title: `${weather.ko} · ${palette(weather, s).skyName}`, sub: '날씨 카드 · 나란히 다이어리' }); };
+const wallOf = i => { if (!weather) return null; const s = SKIES[Math.max(0, i)] ?? SKIES[0], face = flatCard(weather.id, s.id, { width: 1302 }); return face && makeWallpaper(face, { title: `${weather.ko} · ${palette(weather, s).skyName}`, sub: '날씨 그림 예시 · 나란히 다이어리' }); };
 $('wall')?.addEventListener('click', () => { const cv = wallOf(st.focus); if (cv) saveWallpaper(cv, `나란히-다이어리-weather-${weather.id}-${(SKIES[Math.max(0, st.focus)] ?? SKIES[0]).id}`); });
 window.__wall = i => wallOf(i)?.toDataURL('image/jpeg', 0.92) ?? null;   // 확인 · 영상용
 
@@ -133,9 +133,9 @@ async function setWeather(id) {
   for (const b of wBox.querySelectorAll('button')) b.classList.toggle('on', b.dataset.id === w.id);
   const pals = SKIES.map(s => palette(w, s));
   sBox.querySelectorAll('button').forEach((b, i) => { b.textContent = pals[i].skyName; });
-  $('title').textContent = `날씨 카드 ${w.no} · ${w.ko} — 하늘 넷`;
-  $('hint').textContent = '카드를 누르면 크게 · 휠을 올리면 카드 안으로 · 카드 속 날짜 · 곳 · 관측 수치는 시안용 예시값';
-  document.title = `날씨 카드 — ${w.ko}`;
+  $('title').textContent = `날씨 그림 예시 ${w.no} · ${w.ko} — 하늘 넷`;
+  $('hint').textContent = '실제 여행 관측 아님 · 카드 속 날짜·장소·수치는 가상 예시 · 누르면 크게, 휠로 카드 안으로';
+  document.title = `날씨 그림 예시 — ${w.ko}`;
   try { const nq = new URLSearchParams(location.search); nq.set('w', w.id); nq.delete('sky'); history.replaceState(null, '', `?${nq}`); } catch { /* 주소 바꾸기 실패는 무시 */ }   // 돌아갈 곳(from · trip)은 남긴다
   await Promise.race([new Promise(r => requestAnimationFrame(() => r())), new Promise(r => setTimeout(r, 60))]);   // "그리는 중" 을 먼저 보이게
   for (let i = 0; i < pals.length; i++) {
