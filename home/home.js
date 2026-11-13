@@ -231,9 +231,11 @@ const tripIdx = Math.max(0, trips.findIndex(t => t.id === (q.get('trip') ?? memo
 const cardIdx = Math.max(0, KINDS.findIndex(([k]) => k === (q.get('card') ?? (memo?.trip === trips[tripIdx]?.id ? memo?.card : null))));
 const st = { trip: tripIdx, focus: cardIdx, dive: 0, flip: false, px: 0, py: 0, pose: null, go: null };
 let set = null, cards = [], ticket = 0, diveTimer = 0;
+let homePaused = false, homeRaf = 0;
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)'), heldPointers = new Set();
 const mapEl = $('mapBg');
 const M = () => { try { return mapEl?.contentWindow?.__embed ?? null; } catch { return null; } };   // 같은 출처라 지도 창의 손잡이를 바로 부른다
-addEventListener('message', e => { if (e.source === mapEl?.contentWindow && e.data?.type === 'map-ready' && trips[st.trip]) M()?.focus(trips[st.trip].id); });
+addEventListener('message', e => { if (e.source === mapEl?.contentWindow && e.data?.type === 'map-ready') { if (trips[st.trip]) M()?.focus(trips[st.trip].id); M()?.suspend?.(homePaused || document.hidden); } });
 
 function enterGame() {
   if (!st.go) return;
@@ -382,7 +384,13 @@ function cardAt(e) {
 const point = e => { st.px = e.clientX / innerWidth * 2 - 1; st.py = -(e.clientY / innerHeight * 2 - 1); };
 // 지도와 카드가 한 판처럼 같이 기운다: 같은 포인터 값을 지도에도 넘긴다(11/12 대표)
 addEventListener('pointermove', e => { if (!st.dive) { point(e); M()?.lean?.(st.px, -st.py); } });
-document.documentElement.addEventListener('pointerleave', () => { st.px = st.py = 0; M()?.lean?.(0, 0); });
+addEventListener('pointerdown', e => { heldPointers.add(e.pointerId); M()?.hold?.(true); if (!st.dive) { point(e); M()?.lean?.(st.px, -st.py); } });
+const releasePointer = e => {
+  heldPointers.delete(e.pointerId); M()?.hold?.(heldPointers.size > 0);
+  if (e.pointerType !== 'mouse' && !heldPointers.size) { st.px = st.py = 0; M()?.lean?.(0, 0); }
+};
+addEventListener('pointerup', releasePointer); addEventListener('pointercancel', releasePointer);
+document.documentElement.addEventListener('pointerleave', () => { heldPointers.clear(); M()?.hold?.(false); st.px = st.py = 0; M()?.lean?.(0, 0); });
 canvas.addEventListener('pointermove', e => {
   if (st.dive) return;
   const onCard = cardAt(e) >= 0, onMap = !onCard && !!M()?.move(e.clientX, e.clientY);
@@ -392,8 +400,7 @@ canvas.addEventListener('pointermove', e => {
 canvas.addEventListener('pointerleave', () => M()?.leave());
 canvas.addEventListener('click', e => {
   if (!cards.length || st.dive) return;
-  point(e);
-  const i = cardAt(e);
+  const i = cardAt(e);   // 좌표 판정은 이벤트 위치로 한다. touchup에서 초기화한 기울기를 되살리지 않는다.
   if (i >= 0) { if (i !== st.focus) setFocus(i); return; }
   const got = M()?.click(e.clientX, e.clientY);
   // 같은 도착지의 일기가 여럿이면(예: 평택 = A1 · B1) 지금 보는 일기가 그 도시 것일 때 다음 일기로, 아니면 그 도시의 첫 일기로(11/12 코드리뷰 8)
@@ -432,27 +439,41 @@ function resize() {
 addEventListener('resize', resize); resize();
 const cam = { x: 0, y: 0, z: CAMZ, dive: 0 };
 let last = performance.now();
-addEventListener('pageshow', e => {                                    // 브라우저 뒤로가기로 돌아와도 처음 시점으로 복구한다.
+function resetHomeView() {
   clearTimeout(diveTimer); diveTimer = 0;
   st.dive = 0; st.go = null; cam.dive = 0; cam.x = cam.y = 0; cam.z = CAMZ;
   camera.position.set(0, 0, CAMZ); camera.fov = baseFov; camera.updateProjectionMatrix();
   $('hud').inert = false; document.body.classList.remove('diving'); last = performance.now();
+}
+function refreshMotion() {
+  const blocked = homePaused || document.hidden;
+  M()?.suspend?.(blocked);
+  if (blocked) { if (homeRaf) cancelAnimationFrame(homeRaf); homeRaf = 0; resetHomeView(); }
+  else { heldPointers.clear(); st.px = st.py = 0; last = performance.now(); kickHome(); }
+}
+addEventListener('naranhi:pause', () => { homePaused = true; refreshMotion(); });
+addEventListener('naranhi:resume', () => { homePaused = false; refreshMotion(); });
+document.addEventListener('visibilitychange', refreshMotion);
+addEventListener('pageshow', e => {                                    // 브라우저 뒤로가기로 돌아와도 처음 시점으로 복구한다.
+  resetHomeView(); refreshMotion();
   if (e.persisted && trips.length && !set?.city) setTrip(st.trip, st.focus);           // 놀이에서 받은 카드를 다시 읽는다
 });
 function frame(now) {
-  if (!cards.length) return;
+  if (!cards.length || homePaused || document.hidden) return;
   const dt = Math.min(0.1, (now - last) / 1000), t = now / 1000, k = 1 - Math.exp(-dt * 6); last = now;
   const fc = cards[st.focus];
   cam.dive += (st.dive - cam.dive) * (1 - Math.exp(-dt * 2.6));
   const dv = cam.dive, calm = 1 - smooth(0, 0.3, dv);
+  const idleYaw = reducedMotion.matches ? 0 : (M()?.idleYaw?.() ?? 0) * Math.PI / 180;
+  const sway = reducedMotion.matches ? 0 : 1;
   cards.forEach((c, i) => {
     const sl = SLOT[(i - st.focus + 3) % 3], front = i === st.focus;
     c.x += (sl.x + shiftX - c.x) * k; c.y += (sl.y - c.y) * k; c.z += (sl.z - c.z) * k; c.s += (sl.s - c.s) * k;
     // 11/12 대표: 뒤 카드도 지도와 같이 포인터를 따라 기운다(따로 놀지 않게) · 좌우 폭 35% 크게(0.42 → 0.57)
-    const ty = (front ? (st.pose ? st.pose.yaw : sl.ry + st.px * 0.57 + Math.sin(t * 0.6) * 0.1) * calm + (st.flip ? Math.PI : 0) : sl.ry + st.px * 0.57 * calm + Math.sin(t * 0.5 + i) * 0.06);
-    const tx = front ? (st.pose ? st.pose.pitch : -st.py * 0.22 + Math.sin(t * 0.45) * 0.04) * calm : 0.02 - st.py * 0.22 * calm;
+    const ty = (front ? (st.pose ? st.pose.yaw : sl.ry + st.px * 0.57 + idleYaw) * calm + (st.flip ? Math.PI : 0) : sl.ry + (st.px * 0.57 + idleYaw) * calm);
+    const tx = front ? (st.pose ? st.pose.pitch : -st.py * 0.22 + Math.sin(t * 0.45) * 0.04 * sway) * calm : 0.02 - st.py * 0.22 * calm;
     c.ry += (ty - c.ry) * k; c.rx += (tx - c.rx) * k;
-    c.group.position.set(c.x, c.y + (front ? Math.sin(t * 0.8) * 0.012 * calm : 0), c.z); c.group.scale.setScalar(c.s); c.group.rotation.set(c.rx, c.ry, 0);
+    c.group.position.set(c.x, c.y + (front ? Math.sin(t * 0.8) * 0.012 * calm * sway : 0), c.z); c.group.scale.setScalar(c.s); c.group.rotation.set(c.rx, c.ry, 0);
     c.holo.material.uniforms.uTime.value = t; c.holo.material.uniforms.uTilt.value.set(Math.sin(c.ry), c.rx);
     if (c.frame) c.frame.material.uniforms.uTime.value = t;
     c.glow.material.opacity = front ? 0.9 : 0.25;
@@ -471,7 +492,8 @@ function frame(now) {
   renderer.render(scene, camera);
   if (st.go && dv > 0.97) enterGame();
 }
-const loop = now => { frame(now); requestAnimationFrame(loop); };
+const loop = now => { homeRaf = 0; if (homePaused || document.hidden) return; frame(now); kickHome(); };
+function kickHome() { if (!homeRaf && !homePaused && !document.hidden) homeRaf = requestAnimationFrame(loop); }
 fill();
 // 첫 여행 카드를 못 만들면(기록 · 그림 자료 실패) 화면이 멈추지 않게 알리고 다시 불러오기를 둔다(11/12 코드리뷰 낮음)
 try {
@@ -480,7 +502,7 @@ try {
   else cs.cards.forEach(dropCard);
 } catch (e) { console.error('도시 카드를 만들지 못했어요', e); }
 if (!set?.city && trips.length) { try { await setTrip(st.trip, st.focus); } catch (e) { console.error('첫 여행 카드를 만들지 못했어요', e); $('kState').innerHTML = twoLines('이 여행 카드를 그리지 못했어요', '다시 불러오면 이어서 볼 수 있어요'); $('acts').innerHTML = btn('btnReload', '다시 불러오기', '', true); } }
-requestAnimationFrame(loop);
+kickHome();
 // 확인용: 창이 가려져 화면 갱신이 멈췄을 때 손으로 돌린다
 window.__home = { focus: setFocus, trip: setTrip, flip: b => { st.flip = !!b; fill(); }, dive: v => { st.dive = clamp(v); }, pose: (yaw, pitch = 0) => { st.pose = { yaw, pitch }; }, free: () => { st.pose = null; },
   step: (n = 60) => { for (let i = 0; i < n; i++) { last = performance.now() - 33; frame(performance.now()); } }, slot: (i, o) => Object.assign(SLOT[i], o),

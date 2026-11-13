@@ -220,6 +220,23 @@ let snapView = null;   // 화면 캔버스에 마지막으로 다 그렸을 때�
 const view = { cx: MW / 2, cy: MH / 2, k: 1 }, goal = { ...view }, st = { hover: null, sel: null, prov: 0, tx: 0, ty: 0, rx: 0, ry: 0 };
 const MAX_TILT = 20, tiltEl = $('tilt'), sheen = $('sheen');
 let dirty = true, wasMoving = false, raf = 0;
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)'), heldPointers = new Set();
+const motion = { held: false, lastInput: performance.now() - 1600, idleYaw: 0, suspended: false };
+// 입력이 멈춘 뒤 1.6초 쉬고 12초 주기로 좌우 최대 3도. 지도·뒤 카드가 같은 각도를 쓴다.
+function idleYawAt(now, lastInput, held, reduced, suspended) {
+  if (held || reduced || suspended) return 0;
+  const age = Math.max(0, now - lastInput - 1600) / 1000;
+  const phase = age < 1 ? age * age / 2 : age - 0.5;   // 처음 1초는 속도를 서서히 올린다.
+  return 3 * Math.sin(phase * Math.PI * 2 / 12);
+}
+function noteInput() { motion.lastInput = performance.now(); motion.idleYaw = 0; }
+function resetInput() { heldPointers.clear(); motion.held = false; st.tx = st.ty = 0; noteInput(); }
+function stopFrames() { if (raf) cancelAnimationFrame(raf); raf = 0; }
+function suspend(paused) { motion.suspended = paused; if (paused) stopFrames(); else { resetInput(); kick(); } }
+reducedMotion.addEventListener('change', () => { motion.idleYaw = 0; kick(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) stopFrames(); else { resetInput(); kick(); } });
+addEventListener('naranhi:pause', () => suspend(true));
+addEventListener('naranhi:resume', () => suspend(false));
 function frameBox() {
   // 바탕일 때는 왼쪽(오른쪽은 첫 화면의 카드 3장과 정보 판 자리), 위 메뉴 줄 아래부터
   const rem = parseFloat(getComputedStyle(document.documentElement).fontSize), l = 2.6 * rem, r = innerWidth - (EMBED ? 44 : 29.5) * rem, t = (EMBED ? 6 : 2.4) * rem, b = innerHeight - 2.4 * rem;
@@ -295,7 +312,7 @@ function renderStatic() {                                             // 바뀔 
   for (const r of regions) if (r.got) { mask.fillStyle = 'rgba(255,255,255,0.2)'; mask.fill(r.path, 'evenodd'); mask.strokeStyle = '#fff'; mask.lineWidth = px(1.4); mask.stroke(r.path); }
   if (st.prov) { mask.globalCompositeOperation = 'destination-out'; mask.fillStyle = 'rgba(0,0,0,0.6)'; for (const r of regions) if (r.prov !== st.prov) mask.fill(r.path, 'evenodd'); mask.globalCompositeOperation = 'source-over'; }
 }
-// 앱 지도(11/12 최적화): 가만히 있으면 아무것도 그리지 않는다(화면 갱신 요청도 멈춘다).
+// 지도 경계는 바뀔 때만 그린다. 대기 중 좌우 기울기는 기존 프레임에서 CSS 변형만 갱신한다.
 // 그림이 바뀔 때만 한 번 그리고 무지개 빛도 그때 한 번 얹는다. 확대 · 이동 중에는 그 캔버스를 CSS 변형으로 늘려 보여 주고, 멈춘 뒤 한 번 다시 그린다.
 // 기울기와 빛줄(sheen)은 CSS 변형만 바꾼다(합성기 일 — 그림을 다시 칠하지 않는다).
 function compose() {
@@ -311,14 +328,16 @@ function blit() {   // 확대 · 이동 중: 화면 캔버스(마지막 그림)�
   const b = frameBox(), s = scaleOf(b), a = s / scaleOf(b, snapView.k);
   cv.style.transform = `matrix(${a}, 0, 0, ${a}, ${(b.x * (1 - a) + (snapView.cx - view.cx) * s).toFixed(1)}, ${(b.y * (1 - a) + (snapView.cy - view.cy) * s).toFixed(1)})`;
 }
-function frame() {
+function frame(now = performance.now()) {
   raf = 0;
+  if (document.hidden || motion.suspended) return;
   const moving = Math.abs(goal.k - view.k) > 0.003 || Math.abs(goal.cx - view.cx) > 0.0008 || Math.abs(goal.cy - view.cy) > 0.0008;
   if (moving) for (const k of ['cx', 'cy', 'k']) view[k] += (goal[k] - view[k]) * 0.26;
   else if (wasMoving) { Object.assign(view, goal); dirty = true; }
   wasMoving = moving;
-  // 기울임: 손가락 · 포인터 쪽으로 살짝(최대 15도). 가만히 있을 때 저절로 흔들리지 않는다(계속 다시 그리게 되므로)
-  const lim = v => Math.max(-MAX_TILT, Math.min(MAX_TILT, v)), gy = lim(st.tx * 12.2), gx = lim(4 - st.ty * 9.5);   // 11/12 대표: 좌우 35% 더 크게(9 → 12.2, 상한 15 → 20도)
+  // 조작 중에는 포인터가 우선이다. 자동 기울기는 canvas의 dirty 상태를 바꾸지 않는다.
+  motion.idleYaw = idleYawAt(now, motion.lastInput, motion.held, reducedMotion.matches, false);
+  const lim = v => Math.max(-MAX_TILT, Math.min(MAX_TILT, v)), gy = lim(st.tx * 12.2 + motion.idleYaw), gx = lim(4 - st.ty * 9.5);   // 11/12 대표: 좌우 35% 더 크게(9 → 12.2, 상한 15 → 20도)
   const tilting = (Math.abs(gy - st.ry) > 0.04 || Math.abs(gx - st.rx) > 0.04);
   {
     st.ry += (gy - st.ry) * 0.2; st.rx += (gx - st.rx) * 0.2;
@@ -329,9 +348,9 @@ function frame() {
   // 창 크기가 0이면(가려진 창 · 나누기 전환 중) 그리지 않고 기다린다 — 크기가 생기면 resize 가 다시 부른다(11/12 코드리뷰)
   if (dirty && !moving && cv.width && cv.height) { renderStatic(); compose(); dirty = false; changed = false; }
   if (changed) blit();
-  if (moving || tilting) kick();
+  if (moving || tilting || !reducedMotion.matches) kick();
 }
-function kick() { if (!raf) raf = requestAnimationFrame(frame); }
+function kick() { if (!raf && !document.hidden && !motion.suspended) raf = requestAnimationFrame(frame); }
 // 누른 자리 찾기. 확대 · 이동 중에는 화면 캔버스가 마지막 그림(snapView)을 CSS 로 늘린 것이라, offset 도 그 그림 위 좌표다
 // → 그 그림의 보기로 찾는다(11/12 코드리뷰: 지금 보기로 찾으면 제주 확대 중 46~63% 가 엉뚱한 칸이었다)
 function hit(x, y) {
@@ -366,14 +385,17 @@ function select(r) { st.sel = r; zoomProv(r ? r.prov : 0); fill(); }
 $('chips').addEventListener('click', e => { const c = e.target.closest('[data-prov]'); if (!c) return; st.sel = null; zoomProv(+c.dataset.prov === st.prov ? 0 : +c.dataset.prov); fill(); });
 $('btnAll').addEventListener('click', () => select(null));
 // 기운 판 위에서는 판 안쪽 좌표(offset)로 찾는다
-cv.addEventListener('pointermove', e => { st.tx = e.clientX / innerWidth * 2 - 1; st.ty = e.clientY / innerHeight * 2 - 1; const h = hit(e.offsetX, e.offsetY); if (h !== st.hover) { st.hover = h; dirty = true; cv.style.cursor = h ? 'pointer' : 'default'; } kick(); });
-cv.addEventListener('pointerleave', () => { if (st.hover) { st.hover = null; dirty = true; } st.tx = st.ty = 0; kick(); });
+cv.addEventListener('pointerdown', e => { heldPointers.add(e.pointerId); motion.held = true; noteInput(); st.tx = e.clientX / innerWidth * 2 - 1; st.ty = e.clientY / innerHeight * 2 - 1; kick(); });
+const releasePointer = e => { heldPointers.delete(e.pointerId); motion.held = heldPointers.size > 0; if (e.pointerType !== 'mouse' && !motion.held) st.tx = st.ty = 0; noteInput(); kick(); };
+addEventListener('pointerup', releasePointer); addEventListener('pointercancel', releasePointer);
+cv.addEventListener('pointermove', e => { noteInput(); st.tx = e.clientX / innerWidth * 2 - 1; st.ty = e.clientY / innerHeight * 2 - 1; const h = hit(e.offsetX, e.offsetY); if (h !== st.hover) { st.hover = h; dirty = true; cv.style.cursor = h ? 'pointer' : 'default'; } kick(); });
+cv.addEventListener('pointerleave', e => { heldPointers.delete(e.pointerId); motion.held = heldPointers.size > 0; noteInput(); if (st.hover) { st.hover = null; dirty = true; } st.tx = st.ty = 0; kick(); });
 cv.addEventListener('click', e => select(hit(e.offsetX, e.offsetY)));
 fill();
-kick();   // 처음 한 번 그린다. 그 뒤로는 바뀔 때만
+kick();   // 지도 그림은 바뀔 때만, 대기 기울기는 CSS만 갱신
 // 확인용: 창이 가려져 화면 갱신이 멈췄을 때 손으로 돌린다
-window.__tilt = (x, y) => { st.tx = x; st.ty = y; kick(); };
-window.__map = { step: (n = 40) => { for (let i = 0; i < n; i++) frame(performance.now() / 1000); }, select: code => select(regions.find(r => r.code === code) ?? null), prov: p => { st.sel = null; zoomProv(p); fill(); },
+window.__tilt = (x, y) => { noteInput(); st.tx = x; st.ty = y; kick(); };
+window.__map = { step: (n = 40) => { for (let i = 0; i < n; i++) frame(performance.now()); }, select: code => select(regions.find(r => r.code === code) ?? null), prov: p => { st.sel = null; zoomProv(p); fill(); },
   time: (n = 10) => { const t0 = performance.now(); for (let i = 0; i < n; i++) { dirty = true; frame(); } ctx.getImageData(0, 0, 1, 1); return Math.round((performance.now() - t0) / n * 100) / 100; },
   info: () => ({ regions: regions.length, arcs: arcs.length, points: arcs.reduce((a, b) => a + b.length, 0), got: gotOf(regions) }) };
 // 첫 화면 바탕(11/12): 누르기는 위의 3D 무대(home.js)가 받아 같은 화면 좌표로 여기에 넘긴다(같은 출처라 바로 부른다)
@@ -391,11 +413,13 @@ if (EMBED) {
   // 2) 확대 · 이동 중 캔버스 CSS 변형을 푼다
   const local = (x0, y0) => { const [x, y] = untilt(x0, y0), t = cv.style.transform; if (!t) return [x, y]; const p = new DOMMatrix(t).inverse().transformPoint(new DOMPoint(x, y)); return [p.x, p.y]; };
   // 기울기는 첫 화면(home.js)이 카드와 같은 포인터 값(-1 ~ 1)으로 넘긴다 — 카드 위에 있어도 지도가 같이 기운다(11/12 대표: "따로 논다")
-  const lean = (nx, ny) => { st.tx = nx; st.ty = ny; kick(); };
+  const lean = (nx, ny) => { noteInput(); st.tx = nx; st.ty = ny; kick(); };
   const placeAt = r => (r && PLACES.find(p => inPlace(r, p))) || null;
   let focusId = null;   // 첫 화면이 지금 보여 주는 여행(관계없는 곳을 누르면 이 여행 표시로 돌아간다)
   window.__embed = {
-    lean,
+    lean, suspend,
+    hold(active) { motion.held = active; noteInput(); kick(); },
+    idleYaw: () => motion.idleYaw,
     move(x, y) { const h = hit(...local(x, y)); if (h !== st.hover) { st.hover = h; dirty = true; kick(); } return !!placeAt(h); },   // 손가락 모양은 누를 수 있는 곳(머문 곳 · ★)에서만
     leave() { if (st.hover) { st.hover = null; dirty = true; } kick(); },
     at(x, y, raw = false) { return hit(...(raw ? [x, y] : local(x, y)))?.name ?? null; },   // 확인용: 그 화면 자리의 지역 이름(raw = 변환 없이 — 고치기 전 방식)

@@ -250,6 +250,9 @@
   .mc.food { border-color: #2b2e3d; background: #050609; } .mc.food:hover, .mc.food:focus-visible { border-color: #cdb8ff; }   /* 11/12: 검정 + 홀로 3D 카드 */
   .mc.wx .wx-img { position: absolute; inset: 0; }
   .mc.wx img, .mc.food canvas { display: block; width: 100%; height: 100%; object-fit: cover; }
+  /* 날씨는 원본 카드 비율을 유지해 표제와 예시 수치를 자르지 않는다. */
+  .mc.wx { width: 100%; height: auto; max-height: 100%; aspect-ratio: 93 / 133; }
+  .mc.wx img { object-fit: contain; }
   /* 맛집 3D 카드: 카드 비율 그대로(자르지 않음) · 이름은 그림 안에 있어 아래 띠는 화면낭독기용으로만 */
   #foodDeck .mc.food, #festDeck .mc.food { width: 100%; height: auto; max-height: 100%; aspect-ratio: 93 / 133; }
   #foodDeck .mc.food b, #festDeck .mc.food b { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

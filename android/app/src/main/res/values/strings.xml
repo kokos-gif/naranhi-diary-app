@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">나란히 다이어리 · 시연</string>
+    <string name="demo_notice">시연용 · 가상 여행 기록 · 차량 연결 없음</string>
+    <string name="load_error">화면을 불러오지 못했어요. 앱을 다시 열어 주세요.</string>
+    <string name="external_blocked">시연 앱에서는 포함된 화면만 열 수 있어요.</string>
+    <string name="back">‹ 뒤로</string>
+    <string name="back_description">이전 화면으로</string>
+    <string name="save_gallery_success">Pictures/NaranhiDiary에 배경화면을 저장했어요.</string>
+    <string name="save_success">배경화면을 저장했어요.</string>
+    <string name="save_failed">그림을 저장하지 못했어요. 다시 시도해 주세요.</string>
+    <string name="save_invalid">저장할 PNG 그림을 확인하지 못했어요.</string>
+    <string name="save_busy">열려 있는 저장 화면을 먼저 완료해 주세요.</string>
+    <string name="save_interrupted">저장이 중단됐어요. 저장 버튼을 다시 눌러 주세요.</string>
+</resources>

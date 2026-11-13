@@ -27,3 +27,8 @@ assets/raw/
 *.log
 *.mp4
 *.wav
+
+# Android local builds
+android/.gradle/
+android/**/build/
+android/local.properties

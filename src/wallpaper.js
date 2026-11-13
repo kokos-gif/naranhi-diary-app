@@ -23,11 +23,42 @@ export function makeWallpaper(src, { title = '', sub = '' } = {}) {
   return cv;
 }
 
-// 내려받기(파일 이름 = name.png). 브라우저가 막으면 조용히 실패한다(화면은 그대로)
-export function saveWallpaper(cv, name) {
-  cv.toBlob(b => {
-    if (!b) return;
-    const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = `${name}.png`;
-    document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-  }, 'image/png');
+// PNG를 만드는 동안 저장 단추를 잠근다. Android 시연 앱은 시스템 파일 선택기로 넘긴다.
+// true는 저장 요청 접수이며, 네이티브에서 사용자가 취소하거나 저장에 실패할 수 있다.
+const pngBlob = cv => new Promise((resolve, reject) => {
+  try { cv.toBlob(blob => blob ? resolve(blob) : reject(new Error('PNG 생성 실패')), 'image/png'); }
+  catch (error) { reject(error); }
+});
+const pngBase64 = blob => new Promise((resolve, reject) => {
+  const reader = new FileReader();
+  reader.onload = () => {
+    const match = /^data:image\/png;base64,([A-Za-z0-9+/]+={0,2})$/.exec(String(reader.result));
+    if (match) resolve(match[1]); else reject(new Error('PNG 읽기 실패'));
+  };
+  reader.onerror = () => reject(reader.error ?? new Error('PNG 읽기 실패'));
+  reader.onabort = () => reject(new Error('PNG 읽기 취소'));
+  reader.readAsDataURL(blob);
+});
+export async function saveWallpaper(cv, name, { button = globalThis.document?.getElementById('wall') } = {}) {
+  const before = button && { disabled: button.disabled, html: button.innerHTML };
+  if (button) { button.disabled = true; button.textContent = '이미지 만드는 중…'; }
+  try {
+    const blob = await pngBlob(cv), filename = `${name}.png`;
+    const bridge = globalThis.NaranhiDemo;
+    if (typeof bridge?.savePng === 'function') {
+      const base64 = await pngBase64(blob);
+      if (bridge.savePng(filename, base64) === false) throw new Error('PNG 저장 요청 거절');
+    } else {
+      const url = URL.createObjectURL(blob), a = document.createElement('a');
+      try { a.href = url; a.download = filename; document.body.append(a); a.click(); }
+      finally { a.remove(); setTimeout(() => URL.revokeObjectURL(url), 5000); }
+    }
+    return true;
+  } catch (error) {
+    console.warn('이미지 저장 요청 실패', error);
+    globalThis.alert?.('이미지를 저장하지 못했어요. 다시 눌러 주세요.');
+    return false;
+  } finally {
+    if (button) { button.disabled = before.disabled; button.innerHTML = before.html; }
+  }
 }

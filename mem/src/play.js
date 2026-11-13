@@ -19,7 +19,7 @@ const NAME = Object.fromEntries(PLACES.map(p => [p.id, p.ko]));
 // 기록의 도착지 이름 → 3D 카드 이름표(예: '강릉시청' → gangneung). 없으면 null(오늘의 짝 없음)
 const placeOf = log => { const n = String(log?.to ?? '').replace(/(시청|군청|구청)$/, ''); return PLACES.find(p => p.ko === n)?.id ?? null; };
 
-let log = null, game = null, timer = 0, paused = false, zoomBusy = false, round = 0, modeKey = MODES[q.get('mode')] ? q.get('mode') : 'normal', kidBot = BOT, saveRetry = null;
+let log = null, game = null, timer = 0, paused = false, suspended = false, zoomBusy = false, zoomEnd = null, round = 0, modeKey = MODES[q.get('mode')] ? q.get('mode') : 'normal', kidBot = BOT, saveRetry = null;
 const faces = new Map();                                                    // `${곳}|${밤}` → 그림 주소(같은 판 안에서 두 장이 같은 그림)
 const faceUrl = (kind, night) => faces.get(`${kind}|${night ? 1 : 0}`);
 
@@ -27,11 +27,26 @@ const faceUrl = (kind, night) => faces.get(`${kind}|${night ? 1 : 0}`);
 const gate = makeGate();
 gate.on(s => {
   if (s !== 'allowed') { paused = true; clearTimeout(timer); }
-  else if (paused && game && !game.done && $('start').hidden && $('prep').hidden) $('pause').hidden = false;
+  else if (paused && game && (!game.done || zoomBusy) && $('start').hidden && $('prep').hidden) $('pause').hidden = false;
   else paused = false;
 });
 paused = !gate.open;
-$('resume').addEventListener('click', () => { if (!gate.open) return; paused = false; $('pause').hidden = true; next(); });
+$('resume').addEventListener('click', () => { if (!gate.open || suspended || document.hidden) return; paused = false; $('pause').hidden = true; if (zoomBusy && zoomEnd) zoomEnd(); else next(); });
+function suspendPlay() {
+  suspended = true;
+  if (!game || (game.done && !zoomBusy)) return;
+  paused = true; clearTimeout(timer);
+  if ($('start').hidden && $('prep').hidden) $('pause').hidden = false;
+}
+function restorePlay() {
+  suspended = false;
+  if (paused && game && (!game.done || zoomBusy) && $('start').hidden && $('prep').hidden) $('pause').hidden = false;
+}
+addEventListener('naranhi:pause', suspendPlay);
+addEventListener('naranhi:resume', restorePlay);
+addEventListener('blur', suspendPlay);
+addEventListener('focus', restorePlay);
+document.addEventListener('visibilitychange', () => document.hidden ? suspendPlay() : restorePlay());
 
 // ── 말풍선(규칙에서 나온 사실만 말한다)
 const say = t => { $('say').textContent = t; };
@@ -65,7 +80,7 @@ async function begin() {
   $('prep').hidden = true;
   buildBoard(); render();
   say(game.must ? `오늘 다녀온 ${nm(game.must)}도 숨어 있어요. 먼저 뒤집어 보세요!` : '먼저 뒤집어 보세요. 저는 잘 보고 있을게요!');
-  if (!gate.open) { paused = true; return; }
+  if (!gate.open || suspended || document.hidden) { paused = true; $('pause').hidden = false; return; }
   paused = false; next();
 }
 
@@ -169,9 +184,9 @@ function showZoom(kind, who, done) {
   z.hidden = false;
   [...$('board').children].filter(el => game.cards[+el.dataset.i].kind === kind).forEach(el => { el.classList.remove('hit'); void el.offsetWidth; el.classList.add('hit'); });
   let left = false;
-  const end = () => { if (left) return; left = true; z.hidden = true; z.onclick = null; zoomBusy = false; done(); };
-  z.onclick = end;
-  setTimeout(end, T(1500));
+  const end = () => { if (left || paused || !gate.open) return; left = true; clearTimeout(timer); z.hidden = true; z.onclick = null; zoomBusy = false; zoomEnd = null; done(); };
+  zoomEnd = end; z.onclick = end;
+  timer = setTimeout(end, T(1500));
 }
 
 // ── 끝: 결과 · 보상(상위 카드) · 놀이 도장

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <item name="demo_toolbar" type="id" />
+    <item name="demo_back" type="id" />
+    <item name="demo_notice" type="id" />
+    <item name="demo_web" type="id" />
+</resources>

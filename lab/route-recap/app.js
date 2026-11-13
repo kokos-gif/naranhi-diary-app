@@ -1,3 +1,4 @@
+import { saveWallpaper } from '../../src/wallpaper.js';
 // 경로 다시 보기(서울 → 강릉 시연 기록). 모델 · 그리기는 아래 try 안에서 불러온다 — 못 불러오면 "경로를 불러오지 못했어요" + 다시 불러오기 + 돌아가기
 let DATA,DURATION,clamp,phaseAt,snapshot,render,renderCard,setPassage;
 
@@ -80,13 +81,11 @@ document.querySelector('#fullscreen').addEventListener('click',async()=>{
   catch{status.textContent='이 화면에서는 전체 화면을 열 수 없어요. 지금 화면에서 그대로 볼 수 있어요.';}
 });
 download.addEventListener('click',async()=>{
-  let blob=null;
-  try{const exported=renderCard(document.createElement('canvas'));blob=await new Promise(resolve=>exported.toBlob(resolve,'image/png'));}
-  catch(e){console.warn('이미지 만들기 실패',e);}
-  if(!blob){status.textContent='이미지를 만들지 못했어요. 「이미지로 저장」을 다시 눌러 주세요.';return;}
-  const url=URL.createObjectURL(blob),a=document.createElement('a');
-  a.href=url;a.download='서울-강릉_2026-11-15_시연-이동기록.png';a.click();
-  setTimeout(()=>URL.revokeObjectURL(url),1500);status.textContent='이미지 저장을 시작했어요. 내려받은 파일을 확인해 주세요.';
+  try {
+    const exported=renderCard(document.createElement('canvas'));
+    const accepted=await saveWallpaper(exported,'서울-강릉_2026-11-15_시연-이동기록',{button:download});
+    status.textContent=accepted?'이미지 저장을 요청했어요. 저장 위치와 결과를 확인해 주세요.':'이미지를 저장하지 못했어요. 다시 눌러 주세요.';
+  } catch(e) { console.warn('이미지 만들기 실패',e);status.textContent='이미지를 만들지 못했어요. 다시 눌러 주세요.'; }
 });
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&playing)pause();});
 document.addEventListener('keydown',e=>{

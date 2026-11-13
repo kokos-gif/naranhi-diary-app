@@ -1,0 +1,86 @@
+plugins {
+    id 'com.android.application'
+}
+
+def signingValues = ['NARANHI_STORE_FILE', 'NARANHI_STORE_PASSWORD', 'NARANHI_KEY_ALIAS', 'NARANHI_KEY_PASSWORD']
+        .collectEntries { name -> [(name): providers.environmentVariable(name).orNull] }
+def hasReleaseSigning = signingValues.values().every { it != null && !it.trim().isEmpty() }
+
+def webAssets = tasks.register('syncWebAssets', Sync) {
+    from rootProject.projectDir.parentFile
+    into layout.buildDirectory.dir('generated/webAssets/web')
+    include '*.html', '*.css'
+    include 'src/**', 'home/**', 'lab/**', 'data/**', 'assets/**', 'vendor/**', 'v2/**', 'ufo/**', 'mem/**'
+    exclude '**/raw/**', '**/_cap/**', '**/BAK/**', '**/node_modules/**'
+    exclude '**/*.md', '**/*.log', '**/*.py', '**/*.ps1', '**/*.mp4'
+}
+
+def verifyReleaseSigning = tasks.register('verifyReleaseSigning') {
+    doLast {
+        if (!hasReleaseSigning) {
+            throw new GradleException('Release signing requires NARANHI_STORE_FILE, NARANHI_STORE_PASSWORD, NARANHI_KEY_ALIAS and NARANHI_KEY_PASSWORD. Keep the keystore and passwords outside the repository.')
+        }
+        if (!file(signingValues.NARANHI_STORE_FILE).isFile()) {
+            throw new GradleException('NARANHI_STORE_FILE does not point to a keystore file.')
+        }
+    }
+}
+
+android {
+    namespace 'app.naranhi.diary.demo'
+    compileSdk 35
+    buildToolsVersion '35.0.0'
+
+    defaultConfig {
+        applicationId 'app.naranhi.diary.demo'
+        minSdk 28
+        targetSdk 35
+        versionCode 1
+        versionName '1.0.0-demo'
+        testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
+    }
+
+    signingConfigs {
+        release {
+            if (hasReleaseSigning) {
+                storeFile file(signingValues.NARANHI_STORE_FILE)
+                storePassword signingValues.NARANHI_STORE_PASSWORD
+                keyAlias signingValues.NARANHI_KEY_ALIAS
+                keyPassword signingValues.NARANHI_KEY_PASSWORD
+            }
+        }
+    }
+
+    testBuildType 'release'
+
+    buildTypes {
+        debug { applicationIdSuffix '.debug'; versionNameSuffix '-debug' }
+        release {
+            signingConfig signingConfigs.release
+            minifyEnabled false
+            shrinkResources false
+            debuggable false
+        }
+    }
+
+    sourceSets.main.assets.srcDir(layout.buildDirectory.dir('generated/webAssets'))
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    buildFeatures { buildConfig true }
+    androidResources { noCompress += ['glb', 'woff2'] }
+    lint { abortOnError true; checkReleaseBuilds true }
+}
+
+tasks.configureEach {
+    if (name == 'preBuild') dependsOn webAssets
+    if (name == 'preReleaseBuild') dependsOn verifyReleaseSigning
+}
+
+dependencies {
+    implementation 'androidx.webkit:webkit:1.12.1'
+    androidTestImplementation 'androidx.test:runner:1.6.2'
+    androidTestImplementation 'androidx.test:core:1.6.1'
+    androidTestImplementation 'androidx.test.ext:junit:1.2.1'
+}
