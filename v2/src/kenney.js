@@ -10,7 +10,7 @@ export const LABEL = { sedan: '세단', 'sedan-sports': '스포츠 세단', 'hat
   truck: '트럭', 'truck-flat': '트럭(납작)', ambulance: '구급차', firetruck: '소방차', 'garbage-truck': '청소차', tractor: '트랙터', 'tractor-shovel': '삽 트랙터', 'tractor-police': '경찰 트랙터',
   race: '경주차', 'race-future': '미래 경주차', 'kart-oobi': '카트 1', 'kart-oodi': '카트 2', 'kart-ooli': '카트 3', 'kart-oopi': '카트 4', 'kart-oozi': '카트 5' };
 
-const BASE = new URL('../../assets/raw/x/kenney_car-kit/Models/GLB format/', import.meta.url).href;
+const BASE = new URL('../../assets/models/car/', import.meta.url).href;
 const TEX = new URL('../../assets/models/car/Textures/colormap.png', import.meta.url).href;
 const mgr = new THREE.LoadingManager();
 mgr.setURLModifier(u => (/colormap\.png$/i.test(u) ? TEX : u));   // 모델이 가리키는 공용 색 지도는 저장소의 한 장을 쓴다

@@ -1,4 +1,4 @@
-// v2 자산 불러오기 (2026-11-10): 저장소에 이미 있는 것만 쓴다 — 공룡 6종(Quaternius, 동작 포함) · 자연 키트 329(Kenney) · 차 25(Kenney). 전부 CC0.
+// v2 자산 불러오기 (2026-11-10): 저장소에 이미 있는 것만 쓴다 — 공룡 6종(Quaternius, 동작 포함) · 필요한 자연 모델(Kenney) · 차 25(Kenney). 전부 CC0.
 // 외곽선·덧씌운 무늬 재질은 쓰지 않는다(모델 재질에 단색만 준다 — 모델 파일에는 색이 없다).
 // 공룡 동작 보정(11/10 2차): ① 달리기·걷기 속도를 동작에서 직접 잰다(발이 땅에 닿아 있는 동안 뒤로 밀리는 속도 = 미끄러지지 않는 이동 속도)
 //   ② 동작을 다리(아래)와 몸통·머리(위)로 나눠, 달리면서 무는 동작을 겹친다(달리는 중에 선 자세로 미끄러지지 않게) ③ 발 박자는 0.55~1.6배 안에서만 바꾼다.
@@ -12,7 +12,7 @@ const mgr = new THREE.LoadingManager();
 mgr.setURLModifier(u => (/colormap\.png$/i.test(u) ? TEX : u));
 const loader = new GLTFLoader(mgr), cache = new Map(), ready = new Map();
 const load = url => { if (!cache.has(url)) cache.set(url, loader.loadAsync(url).then(g => { ready.set(url, g); return g; })); return cache.get(url); };
-const NAT = n => R(`raw/x/kenney_nature-kit/Models/GLTF format/${n}.glb`), CAR = n => R(`raw/x/kenney_car-kit/Models/GLB format/${n}.glb`), DIN = n => R(`models/dino/${n}.glb`);
+const NAT = n => R(`models/nature/${n}.glb`), CAR = n => R(`models/car/${n}.glb`), DIN = n => R(`models/dino/${n}.glb`);
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 // 자연 키트의 잎·풀 기본색은 청록에 가깝다 → 쥬라기 숲에 맞게 초록으로(재질 이름으로 고른다. 모양은 그대로)
 const LEAF = { leafsGreen: '#58b54c', leafsDark: '#3d9146', leafsFall: '#d9a03c', grass: '#72c152' };
