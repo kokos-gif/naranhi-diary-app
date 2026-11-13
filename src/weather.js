@@ -2,6 +2,7 @@
 // 시연 기록은 합성으로 표시하며, 실제 기록에서 신호가 없거나 불확실하면 맑음을 지어내지 않는다.
 // 와이퍼 단계는 그림의 빗줄기 연출만 고른다. 실제 강수량·강수 강도를 판정하지 않는다.
 import { journalOf, skyAt, clock } from './journal.js';
+import { unknownQuality, signalKnown, capabilityKnown } from './signal-quality.js';
 import { flatCard, weatherById, WEATHERS, SKIES } from '../lab/weather-card/flat.js';
 
 export { WEATHERS, SKIES };
@@ -10,13 +11,6 @@ const MIN_SEG = 120;                                                         // 
 const clockOf = clock;                                                       // 일기 글과 같은 시각 표기(새벽 · 오전 · 오후 · 저녁 · 밤)
 export const skyKo = (wId, skyId) => SKIES.find(s => s.id === skyId)?.ko ?? '';
 
-// 아직 SDK 수신 계약이 고정되지 않은 시안에서도 명시적으로 불확실한 값은 사용하지 않는다.
-const UNKNOWN = new Set(['unknown', 'stale', 'unsupported', 'none', 'missing', 'unavailable', 'invalid']);
-const unknownValue = v => v === null || (typeof v === 'string' && UNKNOWN.has(v.toLowerCase()));
-const unknownQuality = o => !!o && (o.supported === false || o.available === false || o.valid === false || o.stale === true
-  || ['q', 'quality', 'status'].some(k => Object.hasOwn(o, k) && (unknownValue(o[k]) || unknownValue(o[k]?.state) || unknownValue(o[k]?.status))));
-const signalKnown = e => !unknownQuality(e) && !['value', 'level'].some(k => Object.hasOwn(e, k) && (unknownValue(e[k]) || e[k] === false || (typeof e[k] === 'number' && !Number.isFinite(e[k]))));
-const capabilityKnown = (log, keys) => keys.every(k => !Object.hasOwn(log.capabilities ?? {}, k) || (log.capabilities[k] !== false && !unknownValue(log.capabilities[k]) && !unknownQuality(log.capabilities[k])));
 
 export function weatherCards(log) {
   if (!log?.records?.length || unknownQuality(log)) return [];

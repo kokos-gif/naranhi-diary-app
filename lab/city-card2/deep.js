@@ -101,8 +101,10 @@ let backMode = new URLSearchParams(location.search).get('back') === 'trip' ? 'tr
 const sync = () => { btnIn.classList.toggle('on', st.dive > 0.5); btnIn.textContent = st.dive > 0.5 ? '밖으로 나오기' : '안으로 들어가기'; btnFlip.classList.toggle('on', st.flip); btnSrc.classList.toggle('on', backMode === 'trip'); };
 btnSrc.addEventListener('click', async () => { backMode = backMode === 'trip' ? 'road' : 'trip'; await setCity(city.id); if (st.focus < 0) st.focus = 0; st.flip = true; sync(); });
 const side = () => (st.px < 0 ? 0 : 1);
-addEventListener('pointermove', e => { st.px = e.clientX / innerWidth * 2 - 1; st.py = -(e.clientY / innerHeight * 2 - 1); });
-canvas.addEventListener('click', () => { if (st.dive > 0.05) st.dive = 0; else st.focus = st.focus < 0 ? side() : -1; sync(); });
+// 터치 첫 탭에는 pointermove가 없을 수 있어 클릭 좌표도 직접 읽는다.
+const point = e => { if (!innerWidth || !innerHeight) return; st.px = e.clientX / innerWidth * 2 - 1; st.py = -(e.clientY / innerHeight * 2 - 1); };
+addEventListener('pointermove', point);
+canvas.addEventListener('click', e => { point(e); if (st.dive > 0.05) st.dive = 0; else st.focus = st.focus < 0 ? side() : -1; sync(); });
 canvas.addEventListener('wheel', e => { e.preventDefault(); if (st.focus < 0) st.focus = side(); if (st.flip) return; st.dive = clamp(st.dive - e.deltaY * 0.0011); sync(); }, { passive: false });
 btnIn.addEventListener('click', () => { if (st.focus < 0) st.focus = 0; st.flip = false; st.dive = st.dive > 0.5 ? 0 : 1; sync(); });
 btnFlip.addEventListener('click', () => { st.flip = !st.flip; st.dive = 0; sync(); });

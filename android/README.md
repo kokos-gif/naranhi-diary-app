@@ -30,7 +30,7 @@ Release는 저장소 밖의 서명키와 다음 환경 변수를 먼저 준비�
 .\gradlew.bat :app:assembleRelease :app:lintRelease
 ```
 
-Release 결과: `app/build/outputs/apk/release/app-release.apk`. 서명 설정이 빠지면 release 빌드를 중단합니다. 최종 제출 APK와 실제 설치 검증 결과는 저장소 최상위 README에서 안내합니다.
+Release 결과: `app/build/outputs/apk/release/app-release.apk`. 현재 버전은 `1.0.1-demo`(`versionCode 2`)입니다. 서명 설정이 빠지면 release 빌드를 중단합니다. 최종 제출 APK와 실제 설치 검증 결과는 저장소 최상위 README에서 안내합니다. 제출용 `build-release.ps1`은 소스 변경을 먼저 커밋해야 실행할 수 있습니다. 빌드 도중 소스가 바뀌거나 APK의 웹 파일이 소스와 다르면 기존 제출 APK를 교체하지 않고 중단합니다.
 
 `syncWebAssets` 작업이 저장소 최상위의 실행용 HTML·CSS·JS·데이터·그림·모델·라이브러리를 빌드 출력 폴더로 복사합니다. 원본 웹 파일을 Android 소스에 중복 보관하지 않습니다. 내부 문서·raw 자료·캡처·영상은 패키징하지 않습니다.
 
@@ -78,7 +78,7 @@ adb -s $deviceId install --user $androidUser -r -t app/build/outputs/apk/android
 ```powershell
 $evidenceDir = Join-Path $env:TEMP 'naranhi-apk-check'
 New-Item -ItemType Directory -Force $evidenceDir | Out-Null
-$checks = @('navigationAndNativeBack', 'pngBridgeValidatesBeforeOpeningDocumentPicker', 'memoryGameRequiresManualResume')
+$checks = @('navigationAndNativeBack', 'pngBridgeValidatesBeforeOpeningDocumentPicker', 'memoryGameRequiresManualResume', 'ownedCityNavigationAndFullSizePng')
 foreach ($checkMethod in $checks) {
     $testClass = "app.naranhi.diary.demo.ReleaseSmokeTest#$checkMethod"
     $logFile = Join-Path $evidenceDir "$checkMethod.log"
@@ -92,6 +92,7 @@ foreach ($checkMethod in $checks) {
 |---|---|
 | `navigationAndNativeBack` | 보이는 앱 창에서 홈→앨범→수집함 터치 이동, 상단 뒤로가기 활성화와 이전 URL 복귀, 메뉴 경계, 지도 자동 기울기 값의 시간에 따른 변화, 앨범 SVG의 실제 크기·경로, 날씨 그림의 원본·표시 크기 |
 | `pngBridgeValidatesBeforeOpeningDocumentPicker` | 잘못된 PNG·과도한 크기 차단. 정상 문서 저장창이 있으면 창 호출 후 테스트가 취소. Pleos처럼 저장창이 없으면 MediaStore에 PNG를 저장하고 동일한 바이트를 읽는지 확인 |
+| `ownedCityNavigationAndFullSizePng` | 도시 카드 보유 상태에서 9개 개별 클릭 대상, 실제 도시 상세 진입·이동 없는 첫 왼쪽 탭, 실제 저장 버튼으로 MediaStore에 1179×2556 PNG 저장. 기존 보유 데이터는 검사 후 복원 |
 | `memoryGameRequiresManualResume` | 카드 짝 찾기에서 **실제 Activity의 `onPause`·`onResume` 콜백을 계측 코드로 호출**해 판 상태 보존과 수동 재개를 확인. 자동차 OS에서 앱을 실제로 배경으로 보내거나 다시 띄우는 동작은 검사하지 않음 |
 
 이 검사는 실제 차량 SDK 수신이나 실차 주행 잠금 검증을 포함하지 않습니다. 설치 환경과 최종 APK의 검증 결과는 저장소 최상위 README를 참고합니다.

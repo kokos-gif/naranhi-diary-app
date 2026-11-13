@@ -125,8 +125,8 @@ function citySlot() {
     how = r.ok ? howBox('아직 모은 도시 카드가 없어요 · 놀이를 끝까지 하면 받아요', TRIP ? playAct('dino') : pickTrip(), 'cityHow') : howBox(FAIL, RETRY);
   }
   count = `<b>${r.ok ? list.length : '–'}</b><span>곳</span><small>카드를 모은 도시</small>${extra}`;
-  const href = top && cityHref(top), hit = href ? `<a class="hit" href="${href}" aria-label="${esc(top.name)} 여행 카드 보기"></a>` : '';
-  return { html: slotHTML('place', '01', 'CITY CARD', '도시 카드', r.ok ? 'deck' : top ? 'gS' : 'empty', face, count, how, hit, top ? '' : ' is-empty'), top };
+  // 각 도시 카드는 자체 상세 링크를 쓴다. 여행 링크는 아래 도시 칩에만 둔다.
+  return { html: slotHTML('place', '01', 'CITY CARD', '도시 카드', r.ok ? 'deck' : top ? 'gS' : 'empty', face, count, how, '', top ? '' : ' is-empty'), top };
 }
 // 대표 도시 카드에 그 여행 기록의 출발 → 도착 · 거리 · 경로를 얹는다(기록이 없으면 비워 둔다)
 async function fillCity(top) {

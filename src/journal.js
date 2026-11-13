@@ -6,6 +6,7 @@
 // 근거 원칙: 와이퍼만으로 비를 단정하지 않는다("비 온 것 같아"). 와이퍼 기록이 없다고 맑았다고 쓰지 않는다. 운전 행동(급제동·속도)은 쓰지 않는다.
 // 놀이를 하지 않아도 한 장이 완성된다: 놀이 흔적(스티커·도장)은 있을 때만 그리고, 빈 자리·미완료 표시는 만들지 않는다.
 import { DINOS } from './dinobook.js';
+import { unknownQuality, signalKnown, capabilityKnown } from './signal-quality.js';
 
 // ───────── 그림용 하늘 배색 (mood.js RAW 의 zen·hor 와 같은 색, LINE 과 같은 시각) ─────────
 const SKY = { night: ['#0e1838', '#3a4a82'], dawn: ['#5d8fd8', '#ffd9c2'], day: ['#3f8fe0', '#cfeaff'], gold: ['#4c86d6', '#ffe3b0'], dusk: ['#5a6fc4', '#ffc79a'], glow: ['#3b2f7a', '#ff7f8e'] };
@@ -50,18 +51,26 @@ export function journalOf(log) {
   const X = t => Math.min(1, Math.max(0, t / tEnd));
   const [sh, sm] = String(log.start ?? '12:00').split(':').map(Number), h0 = (sh || 0) + (sm || 0) / 60;
   const hourAt = t => h0 + t / 3600;
-  const spans = (a, b) => {
+  // 날씨 카드와 같은 신호 품질 규칙. 미수신 갱신은 이전 와이퍼 구간도 그 시점에서 끝낸다.
+  const vehicleKnown = !unknownQuality(log);
+  const spans = (a, b, capabilities = null) => {
+    if (capabilities && (!vehicleKnown || !capabilityKnown(log, capabilities))) return [];
     const out = []; let open = null;
-    for (const e of ev) {
-      if (e.event === a && !open) open = e;
-      else if (e.event === b && open) { out.push({ t1: open.t, t2: e.t, d1: open.dist, d2: e.dist }); open = null; }
+    const events = capabilities ? ev.filter(e => Number.isFinite(e.t)).slice().sort((a, b) => a.t - b.t) : ev;
+    for (const e of events) {
+      if (e.event !== a && e.event !== b) continue;
+      if (e.event === b || (capabilities && !signalKnown(e))) {
+        if (open) out.push({ t1: open.t, t2: e.t, d1: open.dist, d2: e.dist });
+        open = null;
+      } else if (!open) open = e;
     }
     if (open) out.push({ t1: open.t, t2: tEnd, d1: open.dist, d2: dEnd });   // 끝까지 켜져 있던 구간
-    return out.filter(s => s.t1 < tEnd).map(s => ({ ...s, x1: X(s.t1), x2: X(s.t2) }));
+    return out.filter(s => s.t1 < tEnd && s.t2 > s.t1).map(s => ({ ...s, x1: X(s.t1), x2: X(s.t2) }));
   };
-  const tunnels = spans('tunnel_in', 'tunnel_out'), rains = spans('rain_on', 'rain_off');
+  const tunnels = spans('tunnel_in', 'tunnel_out'), rains = spans('rain_on', 'rain_off', ['wiper', 'rain']);
   const rests = ev.filter(e => e.event === 'stop' && e.place === 'rest_area' && e.t < tEnd);
-  const windows = ev.filter(e => e.event === 'window_open' && e.t < tEnd);
+  const windows = vehicleKnown && capabilityKnown(log, ['window'])
+    ? ev.filter(e => e.event === 'window_open' && Number.isFinite(e.t) && e.t < tEnd && signalKnown(e)) : [];
   const stop = log.stop ?? { kind: 'park' };
   const syn = log.synthetic === true;   // 시연용 가상 기록 → 모든 줄의 품질 = 합성(source.js normalize 의 표시를 그대로 따른다)
   const sky = Array.from({ length: 25 }, (_, i) => ({ x: i / 24, ...skyAt(hourAt((tEnd * i) / 24)) }));

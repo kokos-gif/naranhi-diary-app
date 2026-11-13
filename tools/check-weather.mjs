@@ -5,6 +5,7 @@ import { buildLevel } from '../src/level.js';
 import { issue } from '../src/cards.js';
 import { normalize } from '../src/source.js';
 import { weatherCards } from '../src/weather.js';
+import { journalOf } from '../src/journal.js';
 import { frontStats, makeBack } from '../lab/weather-card/print.js';
 import { palette, WEATHERS, SKIES } from '../lab/weather-card/palette.js';
 
@@ -44,6 +45,57 @@ check('건강한 비 구간의 분 단위 합산 유지', () => {
   const [c] = weatherCards(fixture(false, [{ t: 0, event: 'rain_on' }, { t: 90, event: 'rain_off' }, { t: 200, event: 'rain_on' }, { t: 290, event: 'rain_off' }])); assert.equal(c.min, 3); assert.equal(c.w, 'drizzle');
 });
 check('같은 기록이면 같은 날씨 그림 결과', () => assert.deepEqual(weatherCards(fixture(false, rain)), weatherCards(fixture(false, rain))));
+// 같은 기록의 카드와 일기가 명시적으로 불확실한 차량 신호를 서로 다르게 취급하지 않는다.
+const noWiperFact = j => {
+  assert.equal(j.rain, false); assert.deepEqual(j.rains, []);
+  assert.ok(!j.clues.some(c => /와이퍼/.test(c.text)));
+  assert.ok(!j.lines.some(l => /와이퍼/.test(l.s)));
+  assert.ok(!j.scenes.some(c => c.id === 'rain'));
+};
+for (const quality of ['unknown', 'stale', 'unsupported', null]) {
+  check('일기도 ' + quality + ' 와이퍼 신호를 관측으로 쓰지 않음', () => {
+    for (const synthetic of [false, true]) {
+      const log = fixture(synthetic, [{ t: 0, event: 'rain_on', value: 3, quality }]);
+      assert.deepEqual(weatherCards(log), []); noWiperFact(journalOf(log));
+    }
+  });
+}
+check('일기의 와이퍼 신호 값 미수신·false도 그림과 관측 문장에서 제외', () => {
+  for (const value of ['unknown', null, false]) noWiperFact(journalOf(fixture(false, [{ t: 0, event: 'rain_on', value }])));
+});
+check('와이퍼 지원 불가와 기록 전체의 불확실 상태를 일기에도 적용', () => {
+  for (const extra of [{ capabilities: { wiper: false } }, { capabilities: { wiper: 'unsupported' } },
+    { quality: 'stale' }, { q: 'unknown' }, { stale: true }]) {
+    const log = fixture(false, rain, extra);
+    assert.deepEqual(weatherCards(log), []); noWiperFact(journalOf(log));
+  }
+});
+check('일기도 정상 와이퍼 구간을 미수신 시점에서 끊고 재수신 뒤 새로 시작', () => {
+  const log = fixture(false, [{ t: 0, event: 'rain_on' }, { t: 30, event: 'rain_on', q: 'unknown' },
+    { t: 200, event: 'rain_on' }, { t: 350, event: 'rain_off' }]);
+  const j = journalOf(log);
+  assert.deepEqual(j.rains.map(s => [s.t1, s.t2]), [[0, 30], [200, 350]]);
+  assert.equal(weatherCards(log)[0].min, 3);
+});
+check('정상 기존 와이퍼 기록은 일기에 유지하고 시연·관측 품질을 구분', () => {
+  for (const synthetic of [false, true]) {
+    const j = journalOf(fixture(synthetic, rain));
+    assert.deepEqual(j.rains.map(s => [s.t1, s.t2]), [[0, 600]]);
+    assert.equal(j.clues.find(c => c.text === '와이퍼 사용').q, synthetic ? 'syn' : 'obs');
+    assert.equal(j.lines.find(l => /와이퍼 작동/.test(l.s)).q, synthetic ? 'syn' : 'obs');
+  }
+});
+check('창문도 불확실한 신호·지원 불가이면 일기 사실과 장면에 넣지 않음', () => {
+  for (const [signal, extra] of [[{ quality: 'stale' }, {}], [{ value: null }, {}],
+    [{}, { capabilities: { window: false } }], [{}, { quality: 'unknown' }]]) {
+    const j = journalOf(fixture(false, [{ t: 100, event: 'window_open', ...signal }], extra));
+    assert.ok(!j.lines.some(l => /창문/.test(l.s)));
+    assert.ok(!j.marks.some(m => m.id === 'window'));
+    assert.ok(!j.scenes.some(c => c.id === 'window'));
+  }
+  const j = journalOf(fixture(false, [{ t: 100, event: 'window_open' }]));
+  assert.ok(j.lines.some(l => /창문 열림/.test(l.s) && l.q === 'obs'));
+});
 const P = palette(WEATHERS.find(w => w.id === 'downpour'), SKIES[0]);
 check('앞면 수치에 모두 예시 표기가 남음', () => assert.ok(frontStats(P).every(s => s.startsWith('예시 '))));
 check('뒷면 가상 수치가 관측 기관·실측을 사칭하지 않음', () => {

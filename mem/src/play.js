@@ -19,7 +19,7 @@ const NAME = Object.fromEntries(PLACES.map(p => [p.id, p.ko]));
 // 기록의 도착지 이름 → 3D 카드 이름표(예: '강릉시청' → gangneung). 없으면 null(오늘의 짝 없음)
 const placeOf = log => { const n = String(log?.to ?? '').replace(/(시청|군청|구청)$/, ''); return PLACES.find(p => p.ko === n)?.id ?? null; };
 
-let log = null, game = null, timer = 0, paused = false, suspended = false, zoomBusy = false, zoomEnd = null, round = 0, modeKey = MODES[q.get('mode')] ? q.get('mode') : 'normal', kidBot = BOT, saveRetry = null;
+let log = null, game = null, timer = 0, paused = false, suspended = false, zoomBusy = false, zoomEnd = null, round = 0, modeKey = MODES[q.get('mode')] ? q.get('mode') : 'normal', kidBot = BOT, saveRetry = null, savedParts = {};
 const faces = new Map();                                                    // `${곳}|${밤}` → 그림 주소(같은 판 안에서 두 장이 같은 그림)
 const faceUrl = (kind, night) => faces.get(`${kind}|${night ? 1 : 0}`);
 
@@ -66,6 +66,7 @@ $('again').addEventListener('click', () => { round++; $('result').hidden = true;
 // ── 판 준비: 씨앗 = 여정 · 그 여정의 놀이 횟수 · 이 화면의 판 번호(판마다 섞는 순서가 다르고, 같은 상태면 같은 판)
 function playsOf(id) { const r = readStore('escort-plays'); const v = r.ok ? r.v[id] : null; return typeof v === 'number' ? v : Number(v?.n) || 0; }
 async function begin() {
+  savedParts = {}; saveRetry = null;
   $('start').hidden = true; $('prep').hidden = false;
   const seed = `${log?.id ?? 'free'}|${log?.start ?? ''}|${log ? playsOf(log.id) : 0}|${round}`;
   game = makeGame(seed, modeKey, placeOf(log));
@@ -195,7 +196,6 @@ function finish() {
   const w = winner(game), { kid, app } = game.score;
   $('resTitle').textContent = w === 'kid' ? '이겼어요!' : w === 'app' ? '이번엔 앱이 이겼어요' : '비겼어요!';
   $('resScore').innerHTML = `<span class="k">나 ${kid}</span> : <span class="a">${app} 앱</span>`;
-  if (log && !BOT && (FROM === 'home' || FROM === 'diary')) stampPlay(log.id);
   paintReward();
   const others = game.kinds.filter(k => k !== placeOf(log));
   $('resPreview').innerHTML = `<p class="note">판에 나온 다른 곳 · 미리보기 — 그곳에 다녀오면 받을 수 있어요</p><div class="row">${others.map(k => `<img alt="${nm(k)}" title="${nm(k)}" src="${faceUrl(k, game.night[k])}">`).join('')}</div>`;
@@ -204,18 +204,24 @@ function finish() {
 }
 function paintReward() {
   const box = $('resReward'), c = log && cityOf(log), pid = placeOf(log);
-  $('retrySave').hidden = true; saveRetry = null;
-  if (!log) { box.innerHTML = '<p class="note">여행 기록 없이 연 판이라 상위 카드는 없어요</p>'; return; }
-  if (!c) { box.innerHTML = ''; return; }                                      // 상위 카드가 아직 없는 도착지: 줄 자체를 감춘다
-  if (!arrivedAtEnd(log)) { box.innerHTML = '<p class="note">중간 정차에서 끝난 기록이라 상위 카드 대상이 아니에요</p>'; return; }
+  // 도장과 상위 카드는 따로 저장한다. 성공한 구성은 재시도해도 다시 더하지 않는다.
+  if (log && !BOT && (FROM === 'home' || FROM === 'diary') && !savedParts.stamp?.ok) savedParts.stamp = stampPlay(log.id);
+  const show = html => {
+    const st = savedParts.stamp;
+    box.innerHTML = (st && !st.ok ? `<p class="fail">놀이 도장을 저장하지 못했어요 · ${WHY[st.why] ?? '다시 해 보세요'}</p>` : '') + html;
+    const failed = Object.values(savedParts).some(r => r && !r.ok);
+    $('retrySave').hidden = !failed; saveRetry = failed ? paintReward : null;
+  };
+  if (!log) { show('<p class="note">여행 기록 없이 연 판이라 상위 카드는 없어요</p>'); return; }
+  if (!c) { show(''); return; }                                               // 상위 카드가 없어도 도장 실패는 알린다
+  if (!arrivedAtEnd(log)) { show('<p class="note">중간 정차에서 끝난 기록이라 상위 카드 대상이 아니에요</p>'); return; }
   const img = pid ? (faceUrl(pid, false) ?? faceUrl(pid, true) ?? drawFace(pid, { width: 300 }).canvas.toDataURL('image/jpeg', 0.86)) : '';
-  if (BOT) { box.innerHTML = `<div class="reward">${img ? `<img alt="" src="${img}">` : ''}<div><p><b>${c.name} 상위 카드</b></p><p class="note">시험 판이라 보관하지 않았어요</p></div></div>`; return; }
-  const r = grantCity(log);
+  if (BOT) { show(`<div class="reward">${img ? `<img alt="" src="${img}">` : ''}<div><p><b>${c.name} 상위 카드</b></p><p class="note">시험 판이라 보관하지 않았어요</p></div></div>`); return; }
+  const r = savedParts.city?.ok ? savedParts.city : (savedParts.city = grantCity(log));
   const line = r.ok ? (r.dup ? `${c.name} 상위 카드는 이 여행으로 이미 받았어요` : `끝까지 해서 ${c.name} 상위 카드를 받았어요!`) : `보관하지 못했어요 · ${WHY[r.why] ?? '다시 해 보세요'}`;
-  box.innerHTML = `<div class="reward">${img ? `<img alt="" src="${img}">` : ''}<div><p><b>★ ${c.name} 상위 카드</b></p><p class="${r.ok ? '' : 'fail'}">${line}</p></div></div>`;
-  if (!r.ok) { $('retrySave').hidden = false; saveRetry = paintReward; }
+  show(`<div class="reward">${img ? `<img alt="" src="${img}">` : ''}<div><p><b>★ ${c.name} 상위 카드</b></p><p class="${r.ok ? '' : 'fail'}">${line}</p></div></div>`);
 }
-$('retrySave').addEventListener('click', () => saveRetry?.());
+$('retrySave').addEventListener('click', () => { if (gate.open && !suspended && !document.hidden) saveRetry?.(); });
 
 // ── 시작: 여정을 읽는다(없거나 못 읽어도 놀이는 된다 — 상위 카드만 없다)
 (async () => {

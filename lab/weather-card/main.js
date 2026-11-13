@@ -105,8 +105,10 @@ const under = () => {
   let best = -1, bd = 0.6; cards.forEach((c, i) => { const dd = Math.abs(c.x - wx); if (dd < bd) { bd = dd; best = i; } });
   return best;
 };
-addEventListener('pointermove', e => { if (!innerWidth || !innerHeight) return; st.px = e.clientX / innerWidth * 2 - 1; st.py = -(e.clientY / innerHeight * 2 - 1); });
-canvas.addEventListener('click', () => { if (st.dive > 0.05) st.dive = 0; else if (st.focus >= 0) st.focus = -1; else st.focus = under(); sync(); });
+// 터치 첫 탭에는 pointermove가 없을 수 있어 클릭 좌표도 직접 읽는다.
+const point = e => { if (!innerWidth || !innerHeight) return; st.px = e.clientX / innerWidth * 2 - 1; st.py = -(e.clientY / innerHeight * 2 - 1); };
+addEventListener('pointermove', point);
+canvas.addEventListener('click', e => { point(e); if (st.dive > 0.05) st.dive = 0; else if (st.focus >= 0) st.focus = -1; else st.focus = under(); sync(); });
 canvas.addEventListener('wheel', e => { e.preventDefault(); if (st.focus < 0) { const u = under(); if (u < 0) return; st.focus = u; } if (st.flip) return; st.dive = clamp(st.dive - e.deltaY * 0.0011); sync(); }, { passive: false });
 btnIn.addEventListener('click', () => { if (st.focus < 0) st.focus = 1; st.flip = false; st.dive = st.dive > 0.5 ? 0 : 1; sync(); });
 btnFlip.addEventListener('click', () => { st.flip = !st.flip; st.dive = 0; sync(); });

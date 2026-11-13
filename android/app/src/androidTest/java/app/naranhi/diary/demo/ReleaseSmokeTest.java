@@ -12,6 +12,7 @@ import android.provider.MediaStore;
 import android.content.IntentFilter;
 import android.content.pm.ApplicationInfo;
 import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.Color;
 import android.os.ParcelFileDescriptor;
 import android.os.Build;
@@ -253,6 +254,60 @@ public final class ReleaseSmokeTest {
         assertCleanConsole();
     }
 
+    @Test
+    public void ownedCityNavigationAndFullSizePng() throws Exception {
+        String oldCities = evaluate("localStorage.getItem('escort-ufo-cards')");
+        try {
+            evaluate("localStorage.setItem('escort-ufo-cards',JSON.stringify({gangneung:{visits:['G1'],last:'G1',at:'2026-11-15T13:00:00'}}))");
+            load("collect.html");
+            waitJs("document.querySelectorAll('.deck.d9 a[href*=\"city-card2/deep\"]').length >= 9", 45000);
+            JSONObject targets = new JSONObject(evaluate("(function(){const a=[...document.querySelector('.deck.d9').querySelectorAll('a')];return {count:a.length,targets:a.map(e=>{e.scrollIntoView({block:'center'});const r=e.getBoundingClientRect();return {href:e.getAttribute('href'),hit:document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)?.closest('a')?.getAttribute('href')};})};})()"));
+            assertEquals(9, targets.getInt("count"));
+            JSONArray links = targets.getJSONArray("targets");
+            for (int i=0;i<links.length();i++) {
+                JSONObject link=links.getJSONObject(i);
+                assertEquals("Each city must receive its own tap", link.getString("href"), link.getString("hit"));
+            }
+            write("owned-city-targets.json", targets.toString(2));
+            evaluate("document.querySelector('.deck.d9 a').scrollIntoView({block:'center'})");
+            tap(".deck.d9 a");
+            waitJs("location.pathname.endsWith('/deep.html') && window.__c3d?.cards === 2", 60000);
+            // No pointermove is sent: a first tap on the left must select palette 1.
+            evaluate("window.__testCardClicks=[];document.querySelector('#stage').addEventListener('click',e=>window.__testCardClicks.push(e.clientX),{capture:true})");
+            tapFraction(0.25f, 0.55f);
+            waitJs("window.__testCardClicks.length===1 && window.__testCardClicks[0]<innerWidth/2",10000);
+            String city = new JSONArray("[" + evaluate("window.__c3d.cityId") + "]").getString(0);
+            String filename = "나란히-다이어리-" + city + "-1.png";
+            JSONObject previous = findSavedImage(filename);
+            String previousUri = previous == null ? "" : previous.getString("uri");
+            tap("#wall");
+            JSONObject saved = null;
+            long until=SystemClock.uptimeMillis()+60000;
+            do {
+                saved=findSavedImage(filename);
+                if(saved!=null && !saved.getString("uri").equals(previousUri)) break;
+                SystemClock.sleep(150);
+            } while(SystemClock.uptimeMillis()<until);
+            assertNotNull("The left card must save with palette 1 in its filename", saved);
+            assertNotEquals("A new image must be created", previousUri, saved.getString("uri"));
+            Uri savedUri=Uri.parse(saved.getString("uri"));
+            try (java.io.InputStream input=instrumentation.getTargetContext().getContentResolver().openInputStream(savedUri)) {
+                assertNotNull(input);
+                BitmapFactory.Options options=new BitmapFactory.Options(); options.inJustDecodeBounds=true;
+                byte[] actual = readBytes(input);
+                BitmapFactory.decodeByteArray(actual,0,actual.length,options);
+                Files.write(new File(evidence,"full-size-card.png").toPath(),actual);
+                emitEvidence(new File(evidence,"full-size-card.png"));
+                assertEquals(1179,options.outWidth); assertEquals(2556,options.outHeight);
+                write("full-size-card-png.json",saved.put("width",options.outWidth).put("height",options.outHeight)
+                        .put("leftTapWithoutMove",true).toString(2));
+            }
+            assertCleanConsole();
+        } finally {
+            evaluate("(function(){const old="+oldCities+";if(old===null)localStorage.removeItem('escort-ufo-cards');else localStorage.setItem('escort-ufo-cards',old);})()");
+        }
+    }
+
     private JSONObject findSavedImage(String filename) throws Exception {
         if (Build.VERSION.SDK_INT < 29) return null;
         String[] columns = {MediaStore.Images.Media._ID, MediaStore.Images.Media.SIZE,
@@ -260,7 +315,8 @@ public final class ReleaseSmokeTest {
                 MediaStore.Images.Media.IS_PENDING};
         try (Cursor cursor = instrumentation.getTargetContext().getContentResolver().query(
                 MediaStore.Images.Media.EXTERNAL_CONTENT_URI, columns,
-                MediaStore.Images.Media.DISPLAY_NAME + " = ?", new String[]{filename}, null)) {
+                MediaStore.Images.Media.DISPLAY_NAME + " = ? OR " + MediaStore.Images.Media.DISPLAY_NAME + " LIKE ?",
+                new String[]{filename, filename.replace(".png", " (%).png")}, MediaStore.Images.Media._ID + " DESC")) {
             if (cursor == null || !cursor.moveToFirst() || cursor.getLong(1) <= 0 || cursor.getInt(4) != 0) return null;
             Uri uri = ContentUris.withAppendedId(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, cursor.getLong(0));
             return new JSONObject().put("uri", uri.toString()).put("bytes", cursor.getLong(1))
@@ -355,6 +411,18 @@ public final class ReleaseSmokeTest {
         instrumentation.sendPointerSync(up);
         down.recycle(); up.recycle();
         progress("tap " + selector + ": dispatched");
+    }
+
+    private void tapFraction(float x, float y) {
+        float[] xy=new float[2];
+        onActivity(activity -> {
+            WebView web=activity.findViewById(R.id.demo_web); int[] at=new int[2]; web.getLocationOnScreen(at);
+            xy[0]=at[0]+x*web.getWidth(); xy[1]=at[1]+y*web.getHeight();
+        });
+        long now=SystemClock.uptimeMillis();
+        MotionEvent down=MotionEvent.obtain(now,now,MotionEvent.ACTION_DOWN,xy[0],xy[1],0);
+        MotionEvent up=MotionEvent.obtain(now,now+90,MotionEvent.ACTION_UP,xy[0],xy[1],0);
+        instrumentation.sendPointerSync(down); instrumentation.sendPointerSync(up); down.recycle(); up.recycle();
     }
 
     private void captureAlbumCoverLayout() throws Exception {
