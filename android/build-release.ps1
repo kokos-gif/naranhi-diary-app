@@ -1,4 +1,4 @@
-﻿$ErrorActionPreference = 'Stop'
+$ErrorActionPreference = 'Stop'
 $repoRoot = Split-Path -Parent $PSScriptRoot
 foreach ($name in @('JAVA_HOME', 'ANDROID_HOME', 'NARANHI_STORE_FILE', 'NARANHI_STORE_PASSWORD', 'NARANHI_KEY_ALIAS', 'NARANHI_KEY_PASSWORD')) {
     if (-not [Environment]::GetEnvironmentVariable($name)) { throw "Required environment variable: $name" }
@@ -44,14 +44,14 @@ try {
 if ((Get-ReleaseSource) -ne $sourceCommit) { throw 'Source changed during verification. APK was not published.' }
 $apkDirectory = Join-Path $repoRoot 'apk'
 New-Item -ItemType Directory -Path $apkDirectory -Force | Out-Null
-$apkName = '나란히다이어리_demo_release.apk'
+$apkName = '나란히다이어리_release.apk'
 $apkPath = Join-Path $apkDirectory $apkName
 Copy-Item -LiteralPath $builtApk -Destination $apkPath -Force
 $hash = (Get-FileHash -LiteralPath $apkPath -Algorithm SHA256).Hash.ToLowerInvariant()
 $info = [ordered]@{
     file = $apkName
     package = 'app.naranhi.diary.demo'
-    version = '1.0.3-demo'
+    version = '1.0.4-demo'
     sourceCommit = $sourceCommit
     sourceDirty = $false
     verifiedWebFiles = $webFileCount

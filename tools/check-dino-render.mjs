@@ -106,14 +106,50 @@ check('일시정지·숨김 등 비활성 상태는 준비와 저성능 누적�
   assert.equal(controller.maxRenderHeight, 1080);
   assert.equal(feed(controller, 0.05, 20), 1);
 });
-check('250ms 초과 정지와 잘못된 시간값은 평균·준비에 포함하지 않음', () => {
+check('정상 프레임 사이의 단발 긴 정지는 해상도를 낮추지 않음', () => {
   const controller = createDinoQualityController();
-  for (const dt of [0.251, 1, NaN, Infinity, -1, 0]) assert.equal(feed(controller, dt, 100), 0);
-  assert.equal(feed(controller, 0.05, 100), 0);
-  assert.equal(feed(controller, 0.05, 20), 0);
-  assert.equal(feed(controller, 1, 100), 0);
+  for (let i = 0; i < 20; i++) {
+    assert.equal(controller.sample(i % 2 ? 0.3 : 1, true), false);
+    assert.equal(feed(controller, 1 / 60, 60), 0);
+  }
   assert.equal(controller.maxRenderHeight, 1080);
-  assert.equal(feed(controller, 0.05, 20), 1);
+});
+for (const seconds of [0.3, 1]) {
+  check(`${seconds * 1000}ms 프레임이 계속되면 4fps 미만에서도 한 번 조정`, () => {
+    const controller = createDinoQualityController();
+    // 처음 두 긴 프레임은 제외한다. 이후 250ms씩 준비 5초와 저성능 2초를 확인한다.
+    assert.equal(feed(controller, seconds, 29), 0);
+    assert.equal(controller.maxRenderHeight, 1080);
+    assert.equal(controller.sample(seconds, true), true);
+    assert.equal(controller.maxRenderHeight, 900);
+    assert.equal(feed(controller, seconds, 100), 0);
+  });
+}
+check('정상 프레임이 끼면 긴 프레임의 연속 판정을 초기화', () => {
+  const controller = createDinoQualityController(); warm(controller);
+  assert.equal(feed(controller, 0.05, 20), 0); // 저성능 1초
+  assert.equal(feed(controller, 0.3, 2), 0);
+  assert.equal(controller.sample(0.02, true), false);
+  assert.equal(feed(controller, 0.3, 2), 0); // 다시 처음 두 긴 프레임이므로 제외
+  assert.equal(feed(controller, 0.05, 19), 0);
+  assert.equal(controller.maxRenderHeight, 1080);
+  assert.equal(controller.sample(0.05, true), true);
+});
+check('비활성 상태는 긴 프레임 연속 판정과 준비 시간을 함께 초기화', () => {
+  const controller = createDinoQualityController();
+  assert.equal(feed(controller, 0.3, 2), 0);
+  assert.equal(controller.sample(1, false), false);
+  assert.equal(feed(controller, 0.3, 29), 0);
+  assert.equal(controller.sample(0.3, true), true);
+});
+check('잘못된 시간값은 긴 프레임 연속 판정을 끊고 준비에 포함하지 않음', () => {
+  for (const invalid of [0, -1, NaN, Infinity]) {
+    const controller = createDinoQualityController();
+    assert.equal(feed(controller, 0.3, 2), 0);
+    assert.equal(controller.sample(invalid, true), false);
+    assert.equal(feed(controller, 0.3, 29), 0);
+    assert.equal(controller.sample(0.3, true), true);
+  }
 });
 check('한 번 낮춘 뒤 프레임 회복·일시정지에도 재조정하지 않음', () => {
   const controller = createDinoQualityController(); warm(controller);

@@ -12,16 +12,18 @@ const WINDOW_SECONDS = 1;
 const SLOW_FRAME_SECONDS = 0.045;
 const SLOW_SECONDS = 2;
 const STALL_SECONDS = 0.25;
+const LONG_FRAME_CONFIRM_COUNT = 3;
 const EPSILON = 1e-9;
 
 export function createDinoQualityController() {
   let maxRenderHeight = DINO_QUALITY.maxRenderHeight;
-  let warmup = 0, elapsed = 0, frames = 0, slowElapsed = 0;
+  let warmup = 0, elapsed = 0, frames = 0, slowElapsed = 0, longFrames = 0;
   function resetSamples() {
     warmup = 0;
     elapsed = 0;
     frames = 0;
     slowElapsed = 0;
+    longFrames = 0;
   }
   return Object.freeze({
     get maxRenderHeight() { return maxRenderHeight; },
@@ -29,13 +31,21 @@ export function createDinoQualityController() {
     sample(rawSeconds, active) {
       if (!active) { resetSamples(); return false; }
       if (maxRenderHeight !== DINO_QUALITY.maxRenderHeight) return false;
-      if (!Number.isFinite(rawSeconds) || rawSeconds <= 0 || rawSeconds > STALL_SECONDS) return false;
+      if (!Number.isFinite(rawSeconds) || rawSeconds <= 0) { longFrames = 0; return false; }
+      let seconds = rawSeconds;
+      if (rawSeconds > STALL_SECONDS) {
+        // 단발 정지는 제외하되 연속 3회부터는 지속 저성능으로 판정한다.
+        // 긴 한 프레임이 준비·평균 구간을 한꺼번에 채우지 않도록 250ms만 반영한다.
+        longFrames = Math.min(LONG_FRAME_CONFIRM_COUNT, longFrames + 1);
+        if (longFrames < LONG_FRAME_CONFIRM_COUNT) return false;
+        seconds = STALL_SECONDS;
+      } else longFrames = 0;
       if (warmup < WARMUP_SECONDS) {
-        warmup = Math.min(WARMUP_SECONDS, warmup + rawSeconds);
+        warmup = Math.min(WARMUP_SECONDS, warmup + seconds);
         if (WARMUP_SECONDS - warmup < EPSILON) warmup = WARMUP_SECONDS;
         return false;
       }
-      elapsed += rawSeconds;
+      elapsed += seconds;
       frames++;
       if (elapsed + EPSILON < WINDOW_SECONDS) return false;
       const average = elapsed / frames;

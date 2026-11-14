@@ -308,6 +308,79 @@ public final class ReleaseSmokeTest {
         }
     }
 
+    @Test
+    public void dinosaurLaunchPauseAndDrivingLock() throws Exception {
+        // Use a stable diary URL so Android's native history returns to the same diary.
+        load("index.html?diary=G1");
+        waitJs("document.querySelector('#diary')?.hidden === false && document.querySelector('#diary [data-play=\"dino\"]')?.disabled === false", 45000);
+        evaluate("document.querySelector('#diary [data-play=\"dino\"]').scrollIntoView({block:'center'})");
+        tap("#diary [data-play='dino']");
+        waitJs("location.pathname.endsWith('/v2/play.html') && location.search.includes('log=G1') && location.search.includes('from=diary') && document.querySelector('#go')?.disabled === false", 90000);
+        assertNativeToolbar(true);
+        assertEquals("Release gameplay must not expose test controls", "true", evaluate("typeof window.__v2 === 'undefined'"));
+        assertEquals("Dinosaur canvas must have a drawing buffer", "true", evaluate("document.querySelector('#view').width > 0 && document.querySelector('#view').height > 0"));
+
+        String snapshot = "(function(){const c=document.querySelector('#view');return {clock:document.querySelector('#clock').textContent,score:document.querySelector('#score').textContent,progress:document.querySelector('#progBar').style.width,canvasWidth:c.width,canvasHeight:c.height,viewportWidth:innerWidth,viewportHeight:innerHeight};})()";
+        String frozenHud = "JSON.stringify({clock:document.querySelector('#clock').textContent,score:document.querySelector('#score').textContent,progress:document.querySelector('#progBar').style.width,hp:document.querySelector('#hpNum').textContent})";
+        JSONObject report = new JSONObject().put("beforeStart", new JSONObject(evaluate(snapshot)));
+        String beforeStartClock = report.getJSONObject("beforeStart").getString("clock");
+        tap("#firePick [data-fire='auto']");
+        waitJs("document.querySelector('#firePick [data-fire=\"auto\"]').classList.contains('on')", 5000);
+        tap("#go");
+        waitJs("document.querySelector('#start').hidden && document.querySelector('#pauseMenu').hidden", 10000);
+        waitJs("document.querySelector('#clock').textContent !== " + JSONObject.quote(beforeStartClock)
+                + " && Number(document.querySelector('#score').textContent.replaceAll(',', '')) > 0", 90000);
+        report.put("playing", new JSONObject(evaluate(snapshot)));
+        capture("dinosaur-real-gameplay");
+
+        tap("#pauseGame");
+        waitJs("!document.querySelector('#pauseMenu').hidden && !document.querySelector('#resumeGame').disabled", 10000);
+        String pausedState = evaluate(frozenHud);
+        SystemClock.sleep(1800);
+        assertEquals("Pause must freeze the visible clock, score, progress and health", pausedState, evaluate(frozenHud));
+        String pausedClock = new JSONObject(evaluate(snapshot)).getString("clock");
+        tap("#resumeGame");
+        waitJs("document.querySelector('#pauseMenu').hidden && document.querySelector('#clock').textContent !== "
+                + JSONObject.quote(pausedClock), 30000);
+
+        tap("#pauseGame");
+        waitJs("!document.querySelector('#pauseMenu').hidden", 10000);
+        tap("#pauseMenu summary");
+        waitJs("document.querySelector('#pauseMenu details').open && !document.querySelector('#demoGear').hidden", 5000);
+        tap("#demoGear");
+        waitJs("document.querySelector('#demoGear').textContent.includes('(D)') && document.querySelector('#resumeGame').disabled && document.querySelector('#go').disabled", 10000);
+        assertEquals("Driving status must be explained", "true", evaluate("document.querySelector('#pauseTitle').textContent === '주행 중'"));
+        waitJs("!document.querySelector('#gateLock').hidden && document.querySelector('#gateLock').dataset.state === 'restricted' && document.querySelector('#pauseMenu').inert && document.querySelector('#view').inert", 10000);
+        String drivingState = evaluate(frozenHud);
+        SystemClock.sleep(1800);
+        assertEquals("Driving lock must freeze gameplay behind the inert controls", drivingState, evaluate(frozenHud));
+        assertEquals("Driving lock must keep the pause dialog open", "true", evaluate("!document.querySelector('#pauseMenu').hidden"));
+        report.put("drivingLocked", new JSONObject(evaluate(snapshot)));
+
+        // The driving overlay owns the P control; the pause menu is deliberately inert.
+        tap("#gateDemo");
+        waitJs("document.querySelector('#gateLock').hidden && !document.querySelector('#pauseMenu').inert && !document.querySelector('#view').inert && document.querySelector('#demoGear').textContent.includes('(P)') && !document.querySelector('#resumeGame').disabled", 10000);
+        String parkedState = evaluate(frozenHud);
+        SystemClock.sleep(1800);
+        assertEquals("Returning to P must not resume automatically", parkedState, evaluate(frozenHud));
+        assertEquals("P must retain the explicit resume dialog", "true", evaluate("!document.querySelector('#pauseMenu').hidden"));
+        String parkedClock = new JSONObject(evaluate(snapshot)).getString("clock");
+        tap("#resumeGame");
+        waitJs("document.querySelector('#pauseMenu').hidden && document.querySelector('#clock').textContent !== "
+                + JSONObject.quote(parkedClock), 30000);
+        report.put("afterManualResume", new JSONObject(evaluate(snapshot)));
+        assertEquals("No test handle may appear during gameplay", "true", evaluate("typeof window.__v2 === 'undefined'"));
+
+        nativeBack();
+        waitJs("location.pathname.endsWith('/index.html') && location.search.includes('diary=G1') && document.querySelector('#diary')?.hidden === false && document.querySelector('#diary [data-play=\"dino\"]')?.disabled === false", 45000);
+        report.put("naturalGameClock", true).put("automaticFireSelectedThroughUi", true)
+                .put("pauseFreezesVisibleState", true).put("drivingDisablesAndInertsControls", true)
+                .put("parkingRequiresManualResume", true).put("nativeBackReturnsToG1Diary", true)
+                .put("scope", "Release WebView, normal animation loop and native touch input; partial gameplay only, no full round or real vehicle integration assertion");
+        write("dinosaur-launch-pause-driving.json", report.toString(2));
+        assertCleanConsole();
+    }
+
     private JSONObject findSavedImage(String filename) throws Exception {
         if (Build.VERSION.SDK_INT < 29) return null;
         String[] columns = {MediaStore.Images.Media._ID, MediaStore.Images.Media.SIZE,

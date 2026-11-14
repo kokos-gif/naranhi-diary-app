@@ -36,8 +36,8 @@ android {
         applicationId 'app.naranhi.diary.demo'
         minSdk 28
         targetSdk 35
-        versionCode 4
-        versionName '1.0.3-demo'
+        versionCode 5
+        versionName '1.0.4-demo'
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
     }
 
