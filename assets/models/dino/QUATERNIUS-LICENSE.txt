@@ -1,0 +1,20 @@
+Animated LowPoly Dinosaurs — Quaternius
+
+This note was written by the project. It is not a file from the original
+download: the archive we received held only six .blend files and no
+license file.
+
+Pack      : Animated LowPoly Dinosaurs by Quaternius
+Source    : https://quaternius.itch.io/animated-lowpoly-dinosaurs
+            https://quaternius.com/packs/animateddinosaurs.html
+License   : Creative Commons Zero (CC0 1.0), as stated by the author on
+            the itch.io page above (checked 2026-12-06)
+            https://creativecommons.org/publicdomain/zero/1.0/
+
+Files     : Apatosaurus, Parasaurolophus, Stegosaurus, Trex, Triceratops,
+            Velociraptor (.glb)
+Changes   : converted from the original .blend files to GLB in Blender
+            (project record). Because of the conversion the GLB files
+            cannot be byte-matched to the original download.
+
+Crediting Quaternius is not required by CC0; we credit the author anyway.
