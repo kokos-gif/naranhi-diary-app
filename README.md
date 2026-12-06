@@ -15,7 +15,7 @@
 
 ## Android 시연 APK
 
-APK는 `apk/나란히다이어리_release.apk`이며, 해시와 빌드 기준 커밋은 `apk/build-info.json`에 기록합니다. Android 9(API 28) 이상과 OpenGL ES 3.0이 필요합니다. 앱 이름은 **나란히 다이어리 · 시연**, 패키지는 `app.naranhi.diary.demo`입니다.
+APK 파일은 용량(약 96MB) 때문에 이 저장소에 넣지 않았습니다. `android/build-release.ps1`로 빌드하면 `apk/나란히다이어리_release.apk`와 해시·빌드 기준 커밋 기록(`apk/build-info.json`)이 만들어집니다. Android 9(API 28) 이상과 OpenGL ES 3.0이 필요합니다. 앱 이름은 **나란히 다이어리 · 시연**, 패키지는 `app.naranhi.diary.demo`입니다.
 
 ```sh
 adb install -r apk/나란히다이어리_release.apk
@@ -75,7 +75,7 @@ node server.mjs
 | 저장 | 웹은 현재 브라우저, APK는 해당 앱 WebView의 localStorage·sessionStorage. 계정·클라우드 동기화 없음 |
 | SDK 수신·여정 저장 | 기존 Kotlin 설계 뼈대는 보존하되 APK 빌드에서 제외. 실제 차량 수신은 미연동 |
 | Pleos Connect 에뮬레이터 | v2.1.0 / Android 14(API 34) / 2560×1440 / Pleos WebView 131.0.6752.0. 차량 패널을 제외한 앱 영역에서 실행 |
-| APK 위치 / Release | `apk/나란히다이어리_release.apk`, 서명된 시연용 release |
+| APK 위치 / Release | 빌드하면 `apk/나란히다이어리_release.apk`(서명된 시연용 release). 저장소에는 포함하지 않음 |
 
 공룡·UFO·카드 짝 찾기는 공통 이용 상태와 잠금 화면을 사용합니다. PC 웹과 Android 시연 앱의 시연 모드에서만 P/D 전환을 조작할 수 있습니다. 네이티브 모드에서는 상태 미확인으로 시작해 호스트의 허용 응답을 받을 때만 놀이를 엽니다. 호스트 구분을 저장하거나 읽지 못해도 시연 모드로 내려가지 않고 잠금을 유지합니다. 화면이 숨겨지거나 복귀하면 이전 허용 상태를 재사용하지 않고 호스트에 다시 확인합니다.
 

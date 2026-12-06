@@ -32,3 +32,6 @@ assets/raw/
 android/.gradle/
 android/**/build/
 android/local.properties
+
+# 빌드한 APK는 저장소에 넣지 않는다(용량)
+apk/
